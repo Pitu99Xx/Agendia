@@ -224,10 +224,12 @@ Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar 
 
 ## Pendiente
 
-- **Fase 1, en curso.** Escrito: la base (`Nucleo`, con sus pruebas), el proyecto de Xcode, los permisos, la vista Hoy en modo lectura y la pantalla Pruebas. La app compila con Xcode 27.3 y Hoy se ha revisado en claro y oscuro con datos de ejemplo. Abierta con las cuentas reales, funciona bien.
+- **Fase 1, cerrada** (30 de diciembre de 2026). La app compila con Xcode 27.3, se entra con correo o con Google y Hoy enseña el día real, solo en lectura.
 - **Pruebas en las cuentas reales, superadas** (30 de diciembre de 2026). En Google, la universidad e iCloud se puede crear, mover, leer y borrar un evento; la marca de bloque se conserva y ni el identificador del Mac ni el del servidor cambian tras unos 25 segundos de sincronización. Crear, completar y borrar recordatorios funciona en iCloud.
 - **Fecha de los recordatorios:** Recordatorios ofrece una sola fecha, y Agendia usa esa.
-- **Firebase:** proyecto creado, con correo y Google activados y la base de datos cerrada a quien no ha entrado. El inicio de sesión, con correo y con Google, compila en el Mac. Falta entrar con una cuenta real, publicar `firestore.rules` y pasar la prueba «Nube».
+- **Firebase, comprobado con una cuenta real:** entrar, guardar, leer y borrar funcionan, y lo de otra persona está cerrado. Se puede entrar sin haber confirmado el correo; es a propósito.
+- Poner «Agendia» como nombre en la pantalla de Google, que ahora muestra el número del proyecto. Se cambia en la consola, no en la app. Sin prisa.
+- Cerrar el alta de cuentas nuevas en Firebase mientras la app sea de uso personal.
 - La transformación completa de la entrada (la barra del logo que pasa a ser «Ahora») queda para el repaso final de movimiento; de momento es un fundido suave.
 - Decidir en qué calendario se guardan los bloques.
 - Sin dibujar todavía: el resto de pestañas de Ajustes. Se diseñan antes de programarlas.
