@@ -132,7 +132,7 @@ private struct NotasCaja: View {
 
     var body: some View {
         Caja(titulo: "Notas") {
-            TextField("Notas", text: $notas, prompt: Text("Añadir"), axis: .vertical).textFieldStyle(.plain).font(.system(size: 13.5)).lineLimit(1...12)
+            TextField("Notas", text: $notas, prompt: Text("Añadir").foregroundStyle(.secondary), axis: .vertical).textFieldStyle(.plain).font(.system(size: 13.5)).lineLimit(1...12)
         }
     }
 }
@@ -153,7 +153,7 @@ private struct SubtareasCaja: View {
             }
             HStack(spacing: 9) {
                 Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).frame(width: 19)
-                TextField("Subtarea nueva", text: $nueva, prompt: Text("Añadir")).textFieldStyle(.plain).font(.system(size: 13.5)).focused($dentro)
+                TextField("Subtarea nueva", text: $nueva, prompt: Text("Añadir").foregroundStyle(.secondary)).textFieldStyle(.plain).font(.system(size: 13.5)).focused($dentro)
                     .onSubmit {
                         let t = nueva.trimmingCharacters(in: .whitespaces)
                         guard !t.isEmpty else { return }

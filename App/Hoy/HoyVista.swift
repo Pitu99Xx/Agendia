@@ -87,7 +87,7 @@ struct AhoraVista: View {
             }
             .font(.system(size: 13)).opacity(0.7)
             Text(elemento.titulo).font(.system(size: 22, weight: .semibold)).lineLimit(2)
-            Text([elemento.lugar, elemento.coleccion.nombre].compactMap { $0 }.joined(separator: " · "))
+            Text([elemento.lugar, elemento.coleccion.nombreVisible].compactMap { $0 }.joined(separator: " · "))
                 .font(.system(size: 13)).opacity(0.7).lineLimit(1)
             Capsule().fill(Color.ahoraTexto.opacity(0.22)).frame(height: 5)
                 .overlay {
@@ -137,7 +137,7 @@ struct SinHoraVista: View {
     }
 
     private func detalle(_ e: Elemento) -> String {
-        guard let i = e.inicio, i < comienzo else { return e.coleccion.nombre }
+        guard let i = e.inicio, i < comienzo else { return e.coleccion.nombreVisible }
         return i.formatted(.dateTime.day().month(.abbreviated))
     }
 }
@@ -286,7 +286,7 @@ struct FilaVista: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(elemento.titulo).font(.system(size: 15.5, weight: .semibold)).lineLimit(1).tachado(elemento.hecho)
-                    Text([elemento.coleccion.nombre, elemento.lugar].compactMap { $0 }.joined(separator: " · "))
+                    Text([elemento.coleccion.nombreVisible, elemento.lugar].compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 13)).opacity(0.65).lineLimit(1)
                 }
                 Spacer(minLength: 8)
