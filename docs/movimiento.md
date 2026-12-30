@@ -48,7 +48,7 @@ La opacidad no usa muelle: de 110 a 260 ms con salida suave.
 | Año | El mes se encoge hasta su sitio entre los doce; al pulsar un mes, crece desde ahí | `scaleEffect` y `offset`; cada mes se dibuja en un `Canvas` |
 | Pintar un periodo | El color sigue al puntero día a día, con las fechas al lado | `DragGesture` |
 | Arrastrar un evento | Se eleva y un hueco marca dónde caerá, cada 15 minutos | `DragGesture` |
-| Por lista o por fecha | Las filas se reagrupan | Una sola lista con identidad estable; la marca de selección conoce la altura de cada fila |
+| Por lista o por fecha | Las filas se reagrupan | Cada fila conoce su sitio y se mueve con `offset`; solo existen las que se ven, y los textos no se funden (`contentTransition(.identity)`) |
 | Nueva lista | Se abre un hueco en la barra lateral con nombre y color; al guardar, el hueco pasa a ser la lista | `Doblez`, un `Layout` que ocupa solo parte de su altura |
 | Abrir una nota | La tarjeta se expande hasta ser la página | `matchedGeometryEffect` con recorte |
 | Tablero y tabla | Las fichas se convierten en filas | `Layout` propio |

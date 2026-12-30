@@ -4,7 +4,6 @@ import SwiftUI
 /// A la izquierda, los recordatorios por lista o por fecha; a la derecha, lo elegido.
 struct RecordatoriosVista: View {
     let modelo: Modelo
-    @State private var ancho = 0.0
 
     var body: some View {
         let r = modelo.recordatorios
@@ -30,6 +29,8 @@ struct RecordatoriosVista: View {
             }
         }
         .padding(.top, 10)
+        // Los textos cambian de golpe: fundirlos letra a letra cuesta un redibujado por fotograma y ya se mueven sus filas.
+        .contentTransition(.identity)
     }
 
     private func cabecera(_ r: Recordatorios) -> some View {
