@@ -11,7 +11,7 @@ const I = {
   gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', plus: '<path d="M12 5v14M5 12h14"/>', left: '<path d="m14 6-6 6 6 6"/>', right: '<path d="m10 6 6 6-6 6"/>', down: '<path d="m6 10 6 6 6-6"/>',
   panel: '<rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M15 5v14"/>', check: '<path d="m6 12.500 4 4 8-9"/>', page: '<path d="M7 3h7l4 4v14H7ZM14 3v4h4"/>', board: '<rect x="4" y="5" width="4.500" height="14" rx="1.500"/><rect x="10" y="5" width="4.500" height="9" rx="1.500"/><rect x="16" y="5" width="4.500" height="11" rx="1.500"/>',
   table: '<rect x="4" y="5" width="16" height="14" rx="2.500"/><path d="M4 10h16M10 10v9"/>', head: '<path d="M6 5v14M18 5v14M6 12h12"/>', text: '<path d="M5 6h14M12 6v13"/>', sq: '<rect x="4" y="4" width="16" height="16" rx="5"/><path d="m8 12.500 3 3 5-6"/>', bulb: '<path d="M9 18h6M10 21h4M8.500 15a6 6 0 1 1 7 0Z"/>',
-  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15ZM10 21h4"/>', pin: '<path d="M12 21s-6-5.500-6-11a6 6 0 0 1 12 0c0 5.500-6 11-6 11Z"/><circle cx="12" cy="10" r="2"/>', clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>', flag: '<path d="M6 21V4h11l-2 4 2 4H6"/>', rep: '<path d="M5 11a7 7 0 0 1 12-4l2 2M19 5v4h-4M19 13a7 7 0 0 1-12 4l-2-2M5 19v-4h4"/>'
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15ZM10 21h4"/>', pin: '<path d="M12 21s-6-5.500-6-11a6 6 0 0 1 12 0c0 5.500-6 11-6 11Z"/><circle cx="12" cy="10" r="2"/>', pen: '<path d="m5 19 1-4L16 5l3 3L9 18ZM14 7l3 3"/>', bin: '<path d="M5 7h14M10 7V4.500h4V7M7 7l1 12.500h8L17 7"/>', clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>', flag: '<path d="M6 21V4h11l-2 4 2 4H6"/>', rep: '<path d="M5 11a7 7 0 0 1 12-4l2 2M19 5v4h-4M19 13a7 7 0 0 1-12 4l-2-2M5 19v-4h4"/>'
 };
 const ic = (n, s = 18, w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 
@@ -72,6 +72,10 @@ const seg = (host, opts, val, cb, glass = true) => {
 
 /* ───────── datos de ejemplo. Día 0 = lunes 28 de diciembre de 2026; hoy es el 2 ───────── */
 const C = { Personal: '#3E7BFA', Universidad: '#8A5CF0', Trabajo: '#E08A1E', Viajes: '#1E9E8A', Casa: '#D6567A', Familia: '#1E9E8A' };
+/* listas de recordatorios: independientes de los calendarios. «o» es su orden en la vista por lista */
+const PAL = ['#3E7BFA', '#8A5CF0', '#E08A1E', '#1E9E8A', '#D6567A', '#D6452B', '#6B7684'], CAL = ['Personal', 'Universidad', 'Trabajo', 'Familia'];
+let LS = [['Personal', 1], ['Universidad', 0], ['Trabajo', 2], ['Viajes', 3], ['Casa', 4]].map(([n, o]) => ({ n, o, c: C[n] }));
+const col = x => x.kind === 're' ? LS.find(l => l.n === x.cal)?.c ?? '#6B7684' : C[x.cal];
 const HOY = 2, NOW = 635, DW = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'], MN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const D = n => new Date(2026, 11, 28 + n), cap = s => s[0].toUpperCase() + s.slice(1), hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 const FEST = { '-3': 'Navidad', 4: 'Año Nuevo', 9: 'Reyes' };
@@ -110,15 +114,17 @@ const low = () => {
   if (k !== lowK) {
     lowK = k;
     L.innerHTML = k === 'notas' ? '<h2>Páginas</h2>' + TREE.map(([g, c]) => `<button data-g aria-expanded="true"><i style="rotate:90deg;transition:rotate var(--vivo)">${ic('right', 13, 2.2)}</i><span>${g}</span></button><div class="fold"><div>${c.map(p => `<button class="ch" data-p="${p}"><span>${PG[p].t}</span></button>`).join('')}</div></div>`).join('') + `<button data-p="proyectos">${ic('board', 15)}<span>Proyectos</span></button><button data-p="diario">${ic('page', 15)}<span>Diario</span></button>`
-      : `<h2>${k === 'cal' ? 'Calendarios' : 'Listas'}</h2>` + (k === 'cal' ? ['Personal', 'Universidad', 'Trabajo', 'Familia'] : ['Personal', 'Universidad', 'Trabajo', 'Viajes', 'Casa']).map(c => `<button data-${k}="${c}" style="--c:${C[c]}"><i class="dot" style="transition:scale var(--vivo),opacity .2s"></i><span>${c}</span><em></em></button>`).join('');
+      : k === 'cal' ? '<h2>Calendarios</h2>' + CAL.map(c => `<button data-cal="${c}" style="--c:${C[c]}"><i class="dot" style="transition:scale var(--vivo),opacity .2s"></i><span>${c}</span><em></em></button>`).join('')
+        : `<h2>Listas<button class="ad" data-nueva aria-label="Nueva lista" title="Nueva lista">${ic('plus', 15, 2.2)}</button></h2>`;
+    if (k === 'list') LS.forEach(l => L.append(mkL(l)));
     $$('button', L).forEach((b, i) => go(b, [{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], 'suave', { delay: i * 16 }));
   }
-  if (k === 'list') $$('[data-list]', L).forEach(b => roll($('em', b), items.filter(x => x.kind === 're' && !x.done && x.cal === b.dataset.list).length || ''));
+  if (k === 'list') $$('button[data-list]', L).forEach(b => roll($('em', b), items.filter(x => x.kind === 're' && !x.done && x.cal === b.dataset.list).length || ''));
   if (k === 'cal') $$('[data-cal]', L).forEach(b => { const o = S.off[b.dataset.cal]; b.ariaPressed = !o; $('.dot', b).style.cssText += `;scale:${o ? .5 : 1};opacity:${o ? .4 : 1}`; });
 };
 const left = () => items.filter(x => x.d === HOY && (x.kind === 'ev' ? x.e > NOW : !x.done));
 const moveSel = still => {
-  const t = S.sec === 'rec' && S.list ? $(`[data-list="${S.list}"]`) : S.sec === 'notas' && S.sub ? $(`#low>[data-p="${S.sub}"],#low .fold:not(.no) [data-p="${S.sub}"]`) ?? $('[data-s=notas]') : $(`[data-s="${S.sec}"]`), s = $('#sel');
+  const t = S.sec === 'rec' && S.list ? Lb(S.list) : S.sec === 'notas' && S.sub ? $(`#low>[data-p="${S.sub}"],#low .fold:not(.no) [data-p="${S.sub}"]`) ?? $('[data-s=notas]') : $(`[data-s="${S.sec}"]`), s = $('#sel');
   $$('#side [aria-current]').forEach(n => n.removeAttribute('aria-current')); t.setAttribute('aria-current', 'page');
   const y = rect(t).y - rect($('#side')).y, pos = Math.round(y) + 'px'; if (still) s.style.transition = 'none';
   if (s.dataset.y !== pos && !still) go(s, [{ scale: '1 1' }, { scale: '.985 1.22', offset: .2 }, { scale: '1 1' }], 'vivo');
@@ -126,7 +132,7 @@ const moveSel = still => {
 };
 const side = () => { low(); roll($('[data-s=hoy] em'), left().length); moveSel(); };
 $('#side').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return; const { s, list, cal, p } = b.dataset;
+  const b = e.target.closest('button'); if (!b) return; const { s, list, cal, p } = b.dataset; if ('nueva' in b.dataset) return edL();
   if (s === 'buscar') return openCmd('buscar', b);
   if (s) { if (s === 'rec') S.list = null; if (s === 'notas' && S.sec === 'notas' && S.sub) return closeSub(); return show(s, s === 'rec'); }
   if (list) { S.list = S.list === list && S.sec === 'rec' ? null : list; return show('rec', true); }
@@ -135,8 +141,55 @@ $('#side').addEventListener('click', e => {
   if ('g' in b.dataset) { const f = b.nextElementSibling, o = f.classList.toggle('no'); b.ariaExpanded = !o; b.firstChild.style.rotate = o ? '0deg' : '90deg'; wait(330).then(() => moveSel()); }
 });
 
+/* ───────── crear, editar y borrar listas ───────── */
+const mkL = l => el(`<button data-list="${esc(l.n)}" style="--c:${l.c}"><i class="dot"></i><span>${esc(l.n)}</span><em></em></button>`);
+const Lb = n => $$('#low [data-list]').find(b => b.dataset.list === n && b.offsetParent);
+const fold = (n, on, sp = 'suave') => { const h = n.offsetHeight + 'px', z = { height: '0px', opacity: 0, overflow: 'clip' }, a = { height: h, opacity: 1, overflow: 'clip' }; return go(n, on ? [z, a] : [a, z], sp, on ? {} : { fill: 'forwards' }).end; };
+const shake = n => go(n, [{ translate: '0' }, { translate: '-6px' }, { translate: '5px' }, { translate: '-3px' }, { translate: '0' }], 0, { ms: 300 });
+/* el mismo hueco sirve para una lista nueva (sin l) y para editar una que ya existe */
+const edL = l => {
+  if ($('.nw')) return $('.nw input').focus(); let c = l?.c ?? PAL.find(x => !LS.some(y => y.c === x)) ?? PAL[LS.length % PAL.length], done = false; const b = l && Lb(l.n);
+  const f = el(`<form class="nw" style="--c:${c}"><div class="rw"${l ? ` data-list="${esc(l.n)}"` : ''}><i class="dot"></i><input aria-label="Nombre de la lista" placeholder="Nombre de la lista" maxlength="24" autocomplete="off" value="${esc(l?.n ?? '')}"></div><div class="cs"><div class="sw" role="group" aria-label="Color">${PAL.map((x, i) => `<button type="button" data-c="${x}" style="--c:${x}" aria-label="Color ${i + 1}"></button>`).join('')}</div></div></form>`), q = $('input', f), cs = $('.cs', f);
+  if (b) { b.after(f); b.style.display = 'none'; fold(cs, true); } else { $('#low').append(f); fold(f, true); }
+  $$('.sw button', f).forEach((x, i) => go(x, [{ opacity: 0, scale: .3 }, { opacity: 1, scale: 1 }], 'vivo', { delay: 70 + i * 22 }));
+  const mark = () => $$('.sw button', f).forEach(x => { x.classList.toggle('on', x.dataset.c === c); x.ariaPressed = x.dataset.c === c; }); mark(); q.focus({ preventScroll: true }); q.select();
+  const shut = async () => { done = true; if (b) { $('.rw', f).remove(); b.style.display = ''; await fold(cs, false); } else await fold(f, false, 'vivo'); f.remove(); };
+  const save = nav => {
+    const n = q.value.trim(); if (!n) { q.focus(); return shake(q); }
+    if (LS.some(x => x !== l && x.n.toLowerCase() === n.toLowerCase())) { if (!$('.er', f)) { const e = el('<p class="er" role="alert">Ya tienes una lista con ese nombre.</p>'); cs.append(e); fold(e, true, 'vivo'); } q.focus(); return shake(q); }
+    done = true; let t = b; $('.rw', f).remove();
+    if (l) { const o = l.n; items.forEach(x => { if (x.kind === 're' && x.cal === o) x.cal = n; }); if (S.list === o) S.list = n; if (calI.re === o) calI.re = n; l.n = n; l.c = c; t.dataset.list = n; t.style.setProperty('--c', c); $('span', t).textContent = n; t.style.display = ''; }
+    else { LS.push({ n, c, o: Math.max(...LS.map(x => x.o)) + 1 }); t = mkL(LS.at(-1)); f.before(t); if (nav) S.list = n; }
+    go($('.dot', t), [{ scale: 1 }, { scale: 1.9, offset: .3 }, { scale: 1 }], 'suave'); fold(cs, false).then(() => f.remove()); asK = null; full();
+    nav ? show('rec', true) : S.sec === 'rec' ? (RN.rec(true), side()) : repaint(true);
+  };
+  f.onsubmit = e => { e.preventDefault(); save(true); }; q.oninput = () => $('.er', f)?.remove();
+  q.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } };
+  $('.sw', f).onpointerdown = e => e.preventDefault(); $('.sw', f).onclick = e => { const x = e.target.closest('button'); if (!x) return; c = x.dataset.c; f.style.setProperty('--c', c); mark(); go($('.dot', f), [{ scale: 1 }, { scale: 1.7, offset: .3 }, { scale: 1 }], 'vivo'); };
+  /* al salir del campo: con nombre se guarda, vacío se descarta */
+  f.addEventListener('focusout', () => setTimeout(() => { if (done || f.contains(document.activeElement)) return; q.value.trim() && !$('.er', f) ? save(false) : shut(); }, 90));
+};
+/* en el prototipo caben diez; la app real tendrá desplazamiento */
+const full = () => $('#low .ad')?.toggleAttribute('hidden', LS.length > 9);
+const delL = l => {
+  const i = LS.indexOf(l), gone = items.filter(x => x.kind === 're' && x.cal === l.n), b = Lb(l.n), was = S.list === l.n; if (!b || LS.length < 2) return; LS.splice(i, 1); items = items.filter(x => !gone.includes(x)); if (was) S.list = null; if (calI.re === l.n) calI.re = LS[0].n; full(); b.inert = true;
+  const see = () => { asK = null; S.sec === 'rec' ? RN.rec(true) : repaint(true); side(); }; fold(b, false).then(() => { b.remove(); moveSel(); }); see();
+  toast(`Lista eliminada${gone.length ? ` con ${gone.length} ${gone.length === 1 ? 'recordatorio' : 'recordatorios'}` : ''}`, 'Deshacer', () => { b.remove(); LS.splice(i, 0, l); items.push(...gone); full(); if (lowK === 'list') { const n = mkL(l), nx = LS[i + 1] && $$('#low button[data-list]').find(x => x.dataset.list === LS[i + 1].n); nx ? nx.before(n) : $('#low').append(n); fold(n, true).then(() => moveSel()); } if (was && S.sec === 'rec') S.list = l.n; see(); });
+};
+let ctx = null; const menu = (x, y, opts) => {
+  shutMenu(); const m = ctx = el(`<div class="slash glass ctx" role="menu" style="left:${x}px;top:${y}px"><i></i>${opts.map(([i, t]) => `<button role="menuitem">${ic(i, 17)}${t}</button>`).join('')}</div>`); win.append(m); const B = $$('button', m), on = j => { B.forEach((b, i) => b.classList.toggle('on', i === j)); m.firstChild.style.opacity = j < 0 ? 0 : 1; if (j >= 0) m.firstChild.style.translate = `0 ${B[j].offsetTop}px`; }; on(-1);
+  B.forEach((b, i) => { b.onpointermove = b.onfocus = () => on(i); b.onclick = () => { shutMenu(); opts[i][2](); }; go(b, [{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], 'vivo', { delay: 30 + i * 22 }); }); m.onpointerleave = () => on(-1); m.onkeydown = e => { if (/^Arrow/.test(e.key)) { e.preventDefault(); B[mod(B.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1), B.length)].focus(); } }; m.tabIndex = -1; m.focus({ preventScroll: true });
+  go(m, [{ opacity: 0, scale: .86 }, { opacity: 1, scale: 1 }], 'vivo');
+};
+const shutMenu = () => { if (!ctx) return; const m = ctx; ctx = null; go(m, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: .94 }], 0, { ms: 120, fill: 'forwards' }).end.then(() => m.remove()); };
+$('#side').addEventListener('contextmenu', e => {
+  const b = e.target.closest('button[data-list]'); if (!b) return; e.preventDefault(); const l = LS.find(x => x.n === b.dataset.list), w = rect(win), r = rect(b); if (!l) return;
+  menu(e.clientX ? e.clientX / sc - w.x + 4 : r.x - w.x + 60, e.clientY ? e.clientY / sc - w.y + 4 : r.y - w.y + 30, [['pen', 'Cambiar nombre y color', () => { S.list = l.n; show('rec', true); edL(l); }], ['bin', 'Eliminar lista', () => delL(l)]]);
+});
+document.addEventListener('pointerdown', e => { if (ctx && !e.target.closest('.ctx')) shutMenu(); }, true);
+
 /* ───────── cambio de sección ───────── */
-const HINT = { hoy: 'Completa una tarea, pasa el recordatorio de ayer a hoy o pulsa la tarjeta negra.', cal: 'Arrastra un evento, estíralo por abajo o cambia de Semana a Mes.', rec: 'Cambia entre lista y fecha, o elige una lista en la barra lateral.', notas: 'Abre una nota y escribe «/» al final, o entra en Proyectos y mueve una ficha.', aj: 'En Aspecto puedes cambiar el tema y el color.', out: 'Pulsa Entrar.' };
+const HINT = { hoy: 'Completa una tarea, pasa el recordatorio de ayer a hoy o pulsa la tarjeta negra.', cal: 'Arrastra un evento, estíralo por abajo o cambia de Semana a Mes.', rec: 'Crea una lista con «+», edítala con el clic derecho o cambia entre lista y fecha.', notas: 'Abre una nota y escribe «/» al final, o entra en Proyectos y mueve una ficha.', aj: 'En Aspecto puedes cambiar el tema y el color.', out: 'Pulsa Entrar.' };
 const hint = () => roll($('#hint'), HINT[stage.classList.contains('out') ? 'out' : S.sec]);
 const chrome = () => {
   win.classList.toggle('con', S.sec === 'rec' || (S.sec === 'hoy' && S.aside)); $('#bar').classList.toggle('fab', !['hoy', 'rec'].includes(S.sec)); $('#hA').ariaPressed = S.aside; side(); hint();
@@ -154,12 +207,12 @@ const show = (sec, force) => {
 /* ───────── filas ───────── */
 const CK = `<button class="ck"><i>${ic('check', 13, 2.8)}</i></button>`;
 const mkRow = (x, rec) => {
-  const n = el(`<div class="it" data-k="${x.id}" style="--c:${C[x.cal]}">${rec ? '' : '<time></time>'}${x.kind === 're' ? CK : '<span class="stripe"></span>'}<span class="t"><span></span></span><span class="m"></span></div>`);
+  const n = el(`<div class="it" data-k="${x.id}" style="--c:${col(x)}">${rec ? '' : '<time></time>'}${x.kind === 're' ? CK : '<span class="stripe"></span>'}<span class="t"><span></span></span><span class="m"></span></div>`);
   $('.ck', n)?.addEventListener('click', e => { e.stopPropagation(); toggle(x.id); });
   n.addEventListener('click', () => rec ? pick(x.id) : openSheet(x, n)); return n;
 };
 const upRow = (n, x, rec) => {
-  n.classList.toggle('done', !!x.done); $('.t span', n).textContent = x.t; n.style.setProperty('--c', C[x.cal]); const c = $('.ck', n); if (c) c.ariaLabel = (x.done ? 'Desmarcar: ' : 'Completar: ') + x.t;
+  n.classList.toggle('done', !!x.done); $('.t span', n).textContent = x.t; n.style.setProperty('--c', col(x)); const c = $('.ck', n); if (c) c.ariaLabel = (x.done ? 'Desmarcar: ' : 'Completar: ') + x.t;
   if (rec) $('.m', n).textContent = when(x); else { $('time', n).textContent = x.s != null ? hm(x.s) : ''; $('.m', n).textContent = x.lim ? 'Límite ' + x.lim : x.kind === 'ev' ? ((x.e - x.s) / 60 + ' h').replace('.', ',') : x.cal; }
 };
 const toggle = id => {
@@ -213,7 +266,7 @@ const aside = () => {
     const N = $('.nxs', A); if (N.dataset.h !== h) { N.dataset.h = h; N.innerHTML = h; $$('*', N).forEach((n, i) => go(n, [{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], 'suave', { delay: i * 14 })); $$('[data-x]', N).forEach(b => b.onclick = () => openSheet($i(b.dataset.x), b)); }
     return;
   }
-  if (asK === k) return; const same = asK?.startsWith('r:' + S.rs), x = $i(S.rs); asK = k; if (!x || same) return;
+  if (asK === k) return; const same = asK?.startsWith('r:' + S.rs), x = $i(S.rs); asK = k; if (!x) A.innerHTML = ''; if (!x || same) return;
   A.innerHTML = `<h2>${esc(x.t)}</h2>` + F('list', 'Lista', x.cal) + F('cal', 'Fecha', dayName(x.d)) + (x.lim ? F('flag', 'Límite', x.lim) : '') + F('bell', 'Aviso', x.s != null ? 'A las ' + hm(x.s) : 'A las 9:00') + F('rep', 'Repetir', 'Nunca') + (x.nota ? F('note', 'Nota', PG[x.nota].t, 'data-n') : '') + (x.sub ? `<div class="box"><h4>Subtareas</h4>${x.sub.map((s, i) => `<div class="todo${s[1] ? ' done' : ''}" data-i="${i}">${CK}<span><span>${s[0]}</span></span></div>`).join('')}</div>` : '');
   $$('.todo', A).forEach(n => $('.ck', n).onclick = () => { const s = x.sub[n.dataset.i]; s[1] = !s[1]; n.classList.toggle('done', s[1]); }); $('[data-n]', A)?.addEventListener('click', () => { show('notas'); openSub(x.nota); });
   [...A.children].forEach((n, i) => go(n, [{ opacity: 0, translate: '14px 0' }, { opacity: 1, translate: '0 0' }], 'suave', { delay: i * 22 }));
@@ -247,7 +300,7 @@ const apply = ({ m = S.mode, via = false, only = null, wave = false } = {}) => {
   for (const [d, L] of Object.entries(by)) {
     lanes(L); L.forEach((x, i) => {
       let e = evN.get(x.id); if (!e) { e = mkEv(x); evN.set(x.id, e); cal.append(e); e.classList.add('st'); V(e, ...evGeo(x, i, m, via)); e.offsetWidth; e.classList.remove('st'); }
-      if (only && !only(+d)) return; const g = evGeo(x, i, m, via); if (S.off[x.cal]) g[4] = 0; V(e, ...g); e.toggleAttribute('data-off', !g[4]); e.tabIndex = g[4] ? 0 : -1; e.style.setProperty('--dl', dl(+d)); e.style.setProperty('--c', C[x.cal]); e.classList.toggle('tall', g[3] > 44); $('b', e).textContent = x.t; $('small', e).textContent = `${hm(x.s)} – ${hm(x.e)}`; e.ariaLabel = `${x.t}, ${when(x)}`;
+      if (only && !only(+d)) return; const g = evGeo(x, i, m, via); if (S.off[x.cal]) g[4] = 0; V(e, ...g); e.toggleAttribute('data-off', !g[4]); e.tabIndex = g[4] ? 0 : -1; e.style.setProperty('--dl', dl(+d)); e.style.setProperty('--c', col(x)); e.classList.toggle('tall', g[3] > 44); $('b', e).textContent = x.t; $('small', e).textContent = `${hm(x.s)} – ${hm(x.e)}`; e.ariaLabel = `${x.t}, ${when(x)}`;
     });
   }
   evN.forEach((e, id) => { if (!$i(id)) { evN.delete(id); go(e, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: .8 }], 'vivo', { fill: 'forwards' }).end.then(() => e.remove()); } });
@@ -288,7 +341,7 @@ const mkEv = x => {
     if (e.button) return; e.stopPropagation(); const p0 = at(e), r = rect(n), c = rect(cal), o = { x: r.x - c.x, y: r.y - c.y, h: r.h }, sz = S.mode !== 'mes' && p0.y > o.y + o.h - 9 && o.h > 18, len = x.e - x.s; let on = false, t = null;
     track(e, n, v => {
       const p = at(v), dx = p.x - p0.x, dy = p.y - p0.y; if (!on && Math.hypot(dx, dy) < 4) return;
-      if (!on) { on = true; n.style.setProperty('--dl', '0s'); n.classList.add('lift'); n.classList.toggle('sz', sz); slot.style.setProperty('--c', C[x.cal]); }
+      if (!on) { on = true; n.style.setProperty('--dl', '0s'); n.classList.add('lift'); n.classList.toggle('sz', sz); slot.style.setProperty('--c', col(x)); }
       if (sz) { t = { d: x.d, s: x.s, e: clamp(snap(o.y + o.h + dy), x.s + 15, 1320) }; n.style.setProperty('--h', Math.max(12, o.h + dy) + 'px'); }
       else { V(n, o.x + dx, o.y + dy); const d = dayAt(o.x + dx + (S.mode === 'mes' ? p0.x - o.x : r.w / 2), p.y), s = S.mode === 'mes' ? x.s : clamp(snap(o.y + dy), 480, 1320 - len); t = { d, s, e: s + len }; }
       const g = geo(t.d, S.mode); if (S.mode === 'mes') V(slot, g.x + 1, g.y + 2, g.w - 4, g.rh - 4); else V(slot, g.x + 2, HD + (t.s / 60 - 8) * HH + 1, g.w - 9, (t.e - t.s) / 60 * HH - 2);
@@ -308,10 +361,12 @@ cal.onpointerdown = e => {
 const rsel = el('<div class="rsel" data-fix="1"></div>'); $('#rL').append(rsel);
 const rS = () => { const n = items.filter(x => x.kind === 're' && !x.done && (!S.list || x.cal === S.list)).length; roll($('#rS'), n === 1 ? '1 pendiente' : `${n} pendientes`); };
 const recList = () => {
+  $('#rL .none')?.remove();
   const L = items.filter(x => x.kind === 're' && (!S.list || x.cal === S.list)), g = new Map(), rows = [];
-  (S.by === 'lista' ? ['Universidad', 'Personal', 'Trabajo', 'Viajes', 'Casa'].map(c => [c, L.filter(x => x.cal === c)]) : [['Ayer', L.filter(x => x.d < HOY)], ['Hoy', L.filter(x => x.d === HOY)], ['Más adelante', L.filter(x => x.d > HOY)]]).forEach(([t, l]) => { if (l.length) { rows.push({ k: 'h-' + t, h: t }); l.sort((a, b) => (a.s ?? 9999) - (b.s ?? 9999)).forEach(x => rows.push({ k: x.id, x, up: n => upRow(n, x, true) })); } });
-  sync($('#rL'), rows, r => r.h ? el(`<h2 data-k="${r.k}" style="--c:${C[r.h] ?? 'transparent'}">${C[r.h] ? '<i class="dot"></i>' : ''}${r.h}</h2>`) : mkRow(r.x, true));
+  (S.by === 'lista' ? [...LS].sort((a, b) => a.o - b.o).map(l => [l.n, L.filter(x => x.cal === l.n), l]) : [['Ayer', L.filter(x => x.d < HOY)], ['Hoy', L.filter(x => x.d === HOY)], ['Más adelante', L.filter(x => x.d > HOY)]]).forEach(([t, l, li]) => { if (l.length) { rows.push({ k: 'h-' + (li?.o ?? t), h: t, li, up: n => { n.lastChild.textContent = t; if (li) n.style.setProperty('--c', li.c); } }); l.sort((a, b) => (a.s ?? 9999) - (b.s ?? 9999)).forEach(x => rows.push({ k: x.id, x, up: n => upRow(n, x, true) })); } });
+  sync($('#rL'), rows, r => r.h ? el(`<h2 data-k="${r.k}">${r.li ? '<i class="dot"></i>' : ''}<span></span></h2>`) : mkRow(r.x, true));
   if (!L.some(x => x.id === S.rs)) S.rs = L[0]?.id; selRow();
+  if (!L.length) { const n = el('<p class="none">Lista vacía. Pulsa + para añadir el primer recordatorio.</p>'); $('#rL').append(n); go(n, [{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], 'suave', { delay: 90 }); }
 };
 const selRow = () => { const n = $(`#rL .it[data-k="${S.rs}"]`); if (n) rsel.style.translate = `0 ${n.offsetTop}px`; rsel.style.opacity = n ? 1 : 0; };
 const pick = id => { S.rs = id; selRow(); aside(); };
@@ -331,11 +386,11 @@ const openSheet = (x, n, edit) => {
   [...sheet.firstChild.children].forEach((c, i) => go(c, [{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], 'suave', { delay: 70 + i * 24 }));
   const T = $('#shT'); T.oninput = () => { x.t = T.value || 'Sin título'; if (evN.get(x.id)) $('b', evN.get(x.id)).textContent = x.t; }; if (edit) { T.focus({ preventScroll: true }); T.select(); }
   const cyc = (q, L, f) => $(q, sheet).onclick = e => { const b = $('b', e.currentTarget), v = L[(L.indexOf(b.dataset.v ?? b.textContent) + 1) % L.length]; b.dataset.v ??= b.textContent; roll(b, v); f?.(v); };
-  cyc('[data-c]', Object.keys(C), v => { x.cal = v; repaint(); }); cyc('[data-a]', ['10 min antes', '30 min antes', '1 hora antes', 'A la hora']);
+  cyc('[data-c]', x.kind === 'ev' ? CAL : LS.map(l => l.n), v => { x.cal = v; repaint(); }); cyc('[data-a]', ['10 min antes', '30 min antes', '1 hora antes', 'A la hora']);
   $('[data-ok]', sheet).onclick = () => closeSheet(); $('[data-del]', sheet).onclick = () => { items = items.filter(y => y !== x); closeSheet(true); toast('Eliminado', 'Deshacer', () => { items.push(x); repaint(true); }); };
   $('[data-n]', sheet)?.addEventListener('click', () => { closeSheet(); show('notas'); openSub(x.nota); });
 };
-const repaint = f => { hS(); if (S.sec === 'hoy') f ? flip($('#hL'), hoyList) : hoyList(); if (S.sec === 'rec') f ? flip($('#rL'), recList) : recList(); if (S.sec === 'cal') apply(); side(); if (S.sec === 'hoy') aside(); };
+const repaint = f => { hS(); rS(); if (S.sec === 'hoy') f ? flip($('#hL'), hoyList) : hoyList(); if (S.sec === 'rec') f ? flip($('#rL'), recList) : recList(); if (S.sec === 'cal') apply(); side(); if (S.sec === 'hoy' || S.sec === 'rec') aside(); };
 const closeSheet = async del => {
   if (sheet.hidden || sheet.dataset.x) return; sheet.dataset.x = 1; scrim.className = 'scrim cl'; const n = src, a = inWin(sheet); document.activeElement?.blur?.();
   if (!del) repaint(true); const ok = !del && n.isConnected && n.offsetParent, show1 = () => n.getAnimations().filter(z => z.id === 'hid').forEach(z => z.cancel());
@@ -351,7 +406,7 @@ const toast = (t, b, f) => {
 };
 
 /* ───────── crear y buscar: la barra crece y se convierte en el panel ───────── */
-const cmd = $('#cmd'); let cm = null, cSrc = null, kind = 'ev', calI = 'Personal', idx = 0, acts = [];
+const cmd = $('#cmd'); let cm = null, cSrc = null, kind = 'ev', calI = { ev: 'Personal', re: 'Personal' }, idx = 0, acts = [];
 $('#bar .ph').innerHTML = ic('search') + 'Busca o escribe algo nuevo'; $('#bar .pl').innerHTML = ic('plus', 20, 2);
 const parse = t => {
   const mk = [], put = m => { if (!m || mk.some(([a, b]) => m.index < a + b && m.index + m[0].length > a)) return null; mk.push([m.index, m[0].length]); return m; }; let d = null, s = null, e = null, m;
@@ -372,7 +427,7 @@ const crear = (txt = '') => {
     const L = []; if (p.d != null) L.push({ k: 'd', i: 'cal', t: dayName(p.d) }); if (p.s != null) L.push({ k: 's', i: 'clock', t: kind === 'ev' || p.e - p.s !== 60 ? `${hm(p.s)} – ${hm(p.e)}` : hm(p.s) }); if (!w.value) ['Revisar informes mañana a las 17', 'Comprar pan el viernes'].forEach((t, i) => L.push({ k: 'g' + i, g: t }));
     const ch = $('.chips', cmd); flip(ch, () => sync(ch, L.map(x => ({ ...x, up: n => { if (!x.g) roll($('span', n), x.t); } })), x => x.g ? Object.assign(el(`<button class="eg" data-k="${x.k}">${x.g}</button>`), { onclick: () => type(w, x.g) }) : el(`<div data-k="${x.k}">${ic(x.i, 15)}<span></span></div>`)), 'vivo');
     const on = kind === 'ev' ? [['list', 'Calendario'], ['pin', 'Lugar', 'Añadir'], ['bell', 'Aviso', '10 min antes'], ['note', 'Nota', 'Vincular']] : [['list', 'Lista'], ['flag', 'Límite', 'Añadir'], ['bell', 'Aviso', p.s != null ? 'A la hora' : 'Ninguno'], ['note', 'Nota', 'Vincular']];
-    flip(F2, () => sync(F2, on.map(([i, a, b]) => ({ k: a, i, a, b, up: n => { if (b) roll($('b', n), b); } })), x => { const n = el(F(x.i, x.a, x.b ?? calI, `data-k="${x.a}"`)); if (!x.b) n.onclick = () => { const K = Object.keys(C); calI = K[(K.indexOf(calI) + 1) % K.length]; roll($('b', n), calI); }; else $('b', n).dataset.v = x.b, $('b', n).innerHTML = `<span>${x.b}</span>`; return n; }));
+    flip(F2, () => sync(F2, on.map(([i, a, b]) => ({ k: a, i, a, b, up: n => { if (b) roll($('b', n), b); } })), x => { const n = el(F(x.i, x.a, x.b ?? calI[kind], `data-k="${x.a}"`)); if (!x.b) n.onclick = () => { const K = kind === 'ev' ? CAL : LS.map(l => l.n); calI[kind] = K[(K.indexOf(calI[kind]) + 1) % K.length]; roll($('b', n), calI[kind]); }; else $('b', n).dataset.v = x.b, $('b', n).innerHTML = `<span>${x.b}</span>`; return n; }));
     const ok = $('[data-ok]', cmd); roll(ok, kind === 'ev' ? 'Crear evento' : 'Crear recordatorio'); ok.style.opacity = p.t ? 1 : .45;
   };
   w.value = txt; w.oninput = up; w.onscroll = () => $('.wr div', cmd).scrollLeft = w.scrollLeft; up(); w.onkeydown = e => { if (e.key === 'Enter') save(); }; $('[data-x]', cmd).onclick = () => closeCmd(); $('[data-ok]', cmd).onclick = () => save();
@@ -380,7 +435,7 @@ const crear = (txt = '') => {
 const type = async (w, t) => { w.focus({ preventScroll: true }); for (const c of t) { if (!w.isConnected) return; w.value += c; w.dispatchEvent(new Event('input')); await wait(c === ' ' ? 60 : 24 + Math.random() * 30); } };
 const save = async () => {
   const w = $('#what'), p = parse(w.value); if (!p.t) return go(w, [{ translate: '0' }, { translate: '-7px' }, { translate: '6px' }, { translate: '-3px' }, { translate: '0' }], 0, { ms: 300 });
-  const id = 'n' + Date.now(), x = kind === 'ev' ? E(id, p.t, calI, p.d ?? HOY, p.s ?? 660, p.e ?? 720) : { ...R(id, p.t, calI, p.d ?? HOY), ...(p.s != null ? { s: p.s, ...(p.e - p.s !== 60 ? { e: p.e } : {}) } : {}) }; x.t = cap(x.t); items.push(x); repaint(true);
+  const id = 'n' + Date.now(), x = kind === 'ev' ? E(id, p.t, calI.ev, p.d ?? HOY, p.s ?? 660, p.e ?? 720) : { ...R(id, p.t, calI.re, p.d ?? HOY), ...(p.s != null ? { s: p.s, ...(p.e - p.s !== 60 ? { e: p.e } : {}) } : {}) }; x.t = cap(x.t); items.push(x); repaint(true);
   const n = S.sec === 'cal' ? (onCal(x) && !evN.get(id)?.hasAttribute('data-off') ? evN.get(id) : null) : $(`#v-${S.sec} .it[data-k="${id}"]`), sd = x.kind === 'ev' ? 'cal' : 'rec', to = n ?? $(`[data-s=${sd}]`);
   if (n) n.getAnimations().forEach(a => a.cancel()); await closeCmd(to, true); (n ? glow : z => go(z, [{ scale: 1 }, { scale: 1.05, offset: .3 }, { scale: 1 }], 'vivo'))(to);
   if (!n) toast(`Creado: ${when(x).toLowerCase()}`, 'Ver', () => reveal(x));
@@ -404,7 +459,7 @@ const buscar = () => {
   q.oninput = () => up(); q.onkeydown = e => { if (/^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); idx = mod(idx + (e.key === 'ArrowDown' ? 1 : -1), acts.length); mark(); } if (e.key === 'Enter') run(idx); }; up(true);
 };
 const openCmd = (m, n) => {
-  if (!cmd.hidden || stage.classList.contains('out')) return; if (!sheet.hidden) closeSheet(); cSrc = n; const a = inWin(n), w = m === 'crear' ? 560 : 620; kind = S.sec === 'rec' ? 're' : 'ev'; cmd.hidden = false; cmd.style.cssText = `width:${w}px;left:${(1280 - w) / 2}px;top:104px`; m === 'crear' ? crear() : buscar();
+  if (!cmd.hidden || stage.classList.contains('out')) return; if (!sheet.hidden) closeSheet(); cSrc = n; const a = inWin(n), w = m === 'crear' ? 560 : 620; kind = S.sec === 'rec' ? 're' : 'ev'; if (S.sec === 'rec' && S.list) calI.re = S.list; cmd.hidden = false; cmd.style.cssText = `width:${w}px;left:${(1280 - w) / 2}px;top:104px`; m === 'crear' ? crear() : buscar();
   if (m === 'crear') segFit(); const b = inWin(cmd); scrim.className = 'scrim on'; morph(cmd, a, b, 25, 28); go(cmd, [{ opacity: 0 }, { opacity: 1 }], 0, { ms: 120 }); if (n.id === 'bar') go(n, [{ opacity: 1 }, { opacity: 0 }], 0, { ms: 90, fill: 'forwards' }).id = 'hid';
   (m === 'crear' ? [...cmd.firstChild.children] : [$('.srch', cmd), ...$('.res', cmd).children]).forEach((c, i) => go(c, c.tagName === 'I' ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }], 'suave', { delay: 80 + (c.tagName === 'I' ? 3 : i) * 32 })); $('input', cmd).focus({ preventScroll: true });
 };
@@ -539,7 +594,7 @@ const Pp = $('#pop'), mbi = $('#mbi');
 const pop = on => {
   if (on === !Pp.hidden || Pp.dataset.x) return; mbi.ariaExpanded = on;
   if (!on) { Pp.dataset.x = 1; return go(Pp, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: .93 }], 0, { ms: 140, fill: 'forwards' }).end.then(() => { Pp.hidden = true; Pp.getAnimations().forEach(a => a.cancel()); delete Pp.dataset.x; }); }
-  const nx = left().filter(x => x.s != null && x.s > NOW).sort((a, b) => a.s - b.s).slice(0, 5); Pp.innerHTML = `<div class="now" style="margin:0"><span class="a"><small>Ahora</small><b>Reunión de departamento</b></span><span class="z"><small>Quedan 25 min</small></span><i><u></u></i></div><ul>${nx.map(x => `<li style="--c:${C[x.cal]}"><span>${hm(x.s)}</span><i></i><span>${esc(x.t)}</span></li>`).join('')}</ul><button class="op">Abrir Agendia</button>`;
+  const nx = left().filter(x => x.s != null && x.s > NOW).sort((a, b) => a.s - b.s).slice(0, 5); Pp.innerHTML = `<div class="now" style="margin:0"><span class="a"><small>Ahora</small><b>Reunión de departamento</b></span><span class="z"><small>Quedan 25 min</small></span><i><u></u></i></div><ul>${nx.map(x => `<li style="--c:${col(x)}"><span>${hm(x.s)}</span><i></i><span>${esc(x.t)}</span></li>`).join('')}</ul><button class="op">Abrir Agendia</button>`;
   Pp.hidden = false; const r = rect(mbi); Pp.style.left = r.x + r.w - 300 + 'px'; Pp.style.transformOrigin = `${300 - r.w / 2}px -8px`; go(Pp, [{ opacity: 0, scale: .72 }, { opacity: 1, offset: .25 }, { opacity: 1, scale: 1 }], 'suave');
   $$('li,.op', Pp).forEach((n, i) => go(n, [{ opacity: 0, translate: '0 -8px' }, { opacity: 1, translate: '0 0' }], 'suave', { delay: 70 + i * 26 })); go($('u', Pp), [{ width: 0 }, { width: '58.3%' }], 0, { ms: 800, ease: 'cubic-bezier(.2,.7,.1,1)', delay: 80 }); $('.op', Pp).onclick = () => { pop(false); mini(false); };
 };
@@ -552,7 +607,7 @@ document.addEventListener('pointerdown', e => { if (!Pp.hidden && !e.target.clos
 
 /* ───────── teclado, tamaño y controles ───────── */
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!cmd.hidden) return closeCmd(); if (!sheet.hidden) return closeSheet(); if (!Pp.hidden) return pop(false); if (S.sub) return closeSub(); }
+  if (e.key === 'Escape') { if (ctx) return shutMenu(); if (!cmd.hidden) return closeCmd(); if (!sheet.hidden) return closeSheet(); if (!Pp.hidden) return pop(false); if (S.sub) return closeSub(); }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return openCmd('buscar', $('#bar')); } if (e.target.matches('input') || e.metaKey || e.ctrlKey || e.altKey || !cmd.hidden || !sheet.hidden || stage.classList.contains('out')) return;
   if (e.key === 'n') { e.preventDefault(); openCmd('crear', $('#bar')); } if (/^[1-4]$/.test(e.key)) show(ORD[e.key - 1]); if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const k = e.key === 'ArrowLeft' ? -1 : 1; if (S.sec === 'hoy') setDay(S.hd + k); if (S.sec === 'cal') pan(k); }
 });
@@ -576,7 +631,7 @@ const tour = async () => {
     await tap('#now'); await W8(1500); await tap('#sheet [data-ok]'); await W8(700);
     await tap('[data-s=cal]'); await W8(1100); await drag(evN.get('comida'), colW('semana'), -HH * 3.5); await W8(900); await tap('#cM [data-v=mes]'); await W8(1300); await tap(dayN.find(x => x[0] === 3)[1].children[1]); await W8(1200); await tap('#cM [data-v=semana]'); await W8(1000);
     await tap('#bar'); await W8(700); await type($('#what'), 'Revisar informes mañana a las 17'); await W8(800); await tap('#cmd [data-ok]'); await W8(1500);
-    await tap('[data-s=rec]'); await W8(900); await tap('#rM [data-v=fecha]'); await W8(1200);
+    await tap('[data-s=rec]'); await W8(900); await tap('#low .ad'); await W8(500); await type($('.nw input'), 'Compras'); await W8(300); $('.nw')?.requestSubmit(); await W8(1200); await tap('[data-s=rec]'); await W8(700); await tap('#rM [data-v=fecha]'); await W8(1200);
     await tap('[data-s=notas]'); await W8(900); await tap('.nc[data-p=memoria]'); await W8(1300); await tap('#wr'); $('#wr').focus({ preventScroll: true }); await type($('#wr'), '/'); await W8(900); await tap('.slash button:nth-of-type(3)'); await W8(900); await tap('.sub [data-b]'); await W8(900);
     await tap('.nr[data-p=proyectos]'); await W8(1300); await drag($$('#kb .k')[0], 333, 60, 900); await W8(800); await tap('#kM [data-v=tabla]'); await W8(1400);
     await tap('[data-s=hoy]'); await W8(900); await tap('#mbi'); await W8(1600); pop(false); await tap('#theme'); await W8(1800); await tap('#theme'); await W8(900);

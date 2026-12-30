@@ -76,6 +76,18 @@ button:active{scale:.965}
 .side .low{margin-top:20px;position:relative;z-index:1}
 .side h2{font-size:13px;font-weight:600;margin:0 0 5px 12px}
 .low button{height:33px}
+.low h2{position:relative}
+.low .ad{position:absolute;right:4px;top:-5px;width:28px;height:28px;padding:0;justify-content:center;border-radius:14px;color:var(--mut);transition:background-color .2s,color .2s,scale var(--vivo)}
+.low .ad:hover{background:var(--sel);color:var(--ink)}.low .ad[hidden]{display:none}
+.low .dot{transition:background-color .25s,scale var(--vivo),opacity .2s}
+.nw .rw{display:flex;align-items:center;gap:11px;height:33px;padding:0 12px}
+.nw input{flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:500;outline:none;caret-color:var(--c);user-select:text;-webkit-user-select:text}
+.nw input::placeholder{color:var(--mut);opacity:1}
+.nw .sw{gap:8px;padding:7px 0 9px 14px}
+.nw .sw button{width:17px;height:17px;padding:0;border-radius:9px;flex:none;background:var(--c)}
+.nw .sw .on{box-shadow:0 0 0 2px light-dark(#E6EDF3,#1D242B),0 0 0 3.500px var(--c)}
+.nw .er{margin:0;padding:0 8px 8px 12px;font-size:12.500px;line-height:1.35;color:light-dark(#B3261E,#FF9A92)}
+.ctx{z-index:13;width:236px;transform-origin:0 0;outline:none}.ctx>i{transition:translate var(--vivo),opacity .14s}
 .low .ch{padding-left:44px}
 .sel{position:absolute;left:14px;top:0;width:204px;height:36px;border-radius:12px;background:var(--sel);transition:translate var(--vivo),height var(--vivo)}
 .dot{width:9px;height:9px;border-radius:5px;background:var(--c);flex:none;margin:0 4px}

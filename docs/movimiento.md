@@ -38,6 +38,7 @@ La opacidad no usa muelle: de 110 a 260 ms con salida suave.
 | Día, Semana y Mes | Los mismos días y eventos cambian de forma | `Layout` propio con cambio animado |
 | Arrastrar un evento | Se eleva y un hueco marca dónde caerá, cada 15 minutos | `DragGesture` |
 | Por lista o por fecha | Las filas se reagrupan | Identidad estable en la lista |
+| Nueva lista | Se abre un hueco en la barra lateral con nombre y color; al guardar, el hueco pasa a ser la lista | Cambio de altura animado y `matchedGeometryEffect` |
 | Abrir una nota | La tarjeta se expande hasta ser la página | `matchedGeometryEffect` con recorte |
 | Tablero y tabla | Las fichas se convierten en filas | `Layout` propio |
 | Tema | El nuevo tema se abre en círculo desde el cursor | Máscara circular; por probar |

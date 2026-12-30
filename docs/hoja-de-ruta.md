@@ -68,6 +68,8 @@ Apple no abre todo a otras apps. Por eso sustituirlas al 100 % no es posible, au
 | Etiquetas y secciones de Recordatorios | No accesibles | Versión propia, visible solo en Agendia |
 | Subtareas de Recordatorios | Sin acceso conocido | Versión propia, visible solo en Agendia |
 | Invitar a personas a un evento | Se ven los invitados, no se añaden | Abrir ese evento en Calendario o en Google |
+| Crear, renombrar, colorear y borrar listas | Disponible | Completo en Agendia |
+| Agrupar listas en carpetas | No accesible | Versión propia, si se echa en falta |
 | Compartir listas o calendarios | No accesible | Se hace una vez en la app de Apple |
 | Fecha límite de Recordatorios, distinta de la fecha | Sin acceso documentado que hayamos encontrado | Probar en la fase 1; si no se puede, versión propia |
 
@@ -120,7 +122,7 @@ Vistas de día, semana, mes y año; crear, mover y alargar arrastrando; repetici
 
 ### Fase 3 · Recordatorios
 
-Listas, fechas, prioridad, repeticiones, avisos por hora y lugar, completados; subtareas, etiquetas y secciones propias; listas inteligentes.
+Crear, renombrar, cambiar de color y borrar listas (con «+» y clic derecho en la barra lateral); fechas, prioridad, repeticiones, avisos por hora y lugar, completados; subtareas, etiquetas y secciones propias; listas inteligentes.
 
 **Se cierra cuando** pasas una semana sin abrir Recordatorios, salvo para compartir una lista.
 
