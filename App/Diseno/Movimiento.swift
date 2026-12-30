@@ -31,7 +31,9 @@ struct Rueda: View {
             }
             .accessibilityElement(children: .ignore).accessibilityLabel(texto)
             .onChange(of: texto) {
-                antes = ahora; ahora = texto; paso = 0
+                antes = ahora; paso = 0
+                // Lo que tiene al lado se recoloca a la vez, sin montarse encima.
+                withAnimation(quieto ? nil : .vivo) { ahora = texto }
                 trasPintar { withAnimation(quieto ? .easeOut(duration: 0.14) : .vivo) { paso = 1 } }
             }
     }

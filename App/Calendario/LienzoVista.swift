@@ -51,7 +51,7 @@ struct LienzoVista: View {
                         .gesture(arrastrar)
                         .onTapGesture(coordinateSpace: .named("horas")) { p in tocar(p) }
                         .onContinuousHover(coordinateSpace: .named("horas")) { f in
-                            let si = if case .active(let p) = f, case .alargar = coger(p) { true } else { false }
+                            let si = if !m.enMes, case .active(let p) = f, case .alargar = coger(p) { true } else { false }
                             if si != enBorde { enBorde = si }
                         }
                         .pointerStyle(enBorde ? .frameResize(position: .bottom) : nil)
@@ -94,7 +94,8 @@ struct LienzoVista: View {
         }
     }
 
-    static func nombre(_ dia: Int) -> String { Almanaque.actual.fecha(dia).formatted(.dateTime.weekday(.abbreviated)).lowercased() }
+    static func nombre(_ dia: Int) -> String { nombres[Almanaque.diaDeSemana(dia)] }
+    private static let nombres = (0..<7).map { Almanaque.actual.fecha($0).formatted(.dateTime.weekday(.abbreviated)).lowercased() }
 
     // MARK: Todo el día
 
@@ -261,16 +262,25 @@ struct LienzoVista: View {
 
     // MARK: Gestos
 
+    /// Mientras la hoja se corre, lo que se ve bajo el puntero está en otro sitio.
+    private func punto(_ p: CGPoint) -> CGPoint {
+        p.x > m.margen ? CGPoint(x: p.x + agenda.corrido.width * m.columna, y: p.y + agenda.corrido.height * m.fila) : p
+    }
+
+    private func dia(_ p: CGPoint) -> Int { m.dia(p) + Int(agenda.corrido.width) + Int(agenda.corrido.height) * 7 }
+    private func aLaVista(_ dia: Int) -> Bool { agenda.camara.visibles.contains(dia) }
+
     /// Qué hay debajo del puntero. El último pintado queda encima.
     private func coger(_ p: CGPoint) -> Cogido {
         guard p.x > m.margen else { return .fijo }
-        if let x = agenda.rejilla.piezas.last(where: { m.visible($0.dia) && marco($0).contains(p) && cabe($0) }) {
+        let q = punto(p)
+        if let x = agenda.rejilla.piezas.last(where: { aLaVista($0.dia) && marco($0).contains(q) && cabe($0) }) {
             guard x.elemento.modificable else { return .fijo }
             let r = marco(x)
-            if !m.enMes, x.esFin, r.height > 26, p.y > r.maxY - 8 { return .alargar(x) }
+            if !m.enMes, x.esFin, r.height > 26, q.y > r.maxY - 8 { return .alargar(x) }
             return x.esInicio ? .mover(x) : .fijo
         }
-        if m.enMes, let b = agenda.rejilla.barras.last(where: { m.marco(dias: $0.desde...$0.hasta, linea: $0.hueco).contains(p) && cabe($0) }) {
+        if m.enMes, let b = agenda.rejilla.barras.last(where: { m.marco(dias: $0.desde...$0.hasta, linea: $0.hueco).contains(q) && cabe($0) }) {
             return b.elemento.modificable ? .barra(b) : .fijo
         }
         return .nada
@@ -278,13 +288,13 @@ struct LienzoVista: View {
 
     private func tocar(_ p: CGPoint) {
         guard p.x > m.margen else { return agenda.soltar() }
-        let doble = NSEvent.esDobleClic
-        let tocado = agenda.rejilla.piezas.last { m.visible($0.dia) && marco($0).contains(p) && cabe($0) }.map { ($0.elemento, $0.id) }
-            ?? (m.enMes ? agenda.rejilla.barras.last { m.marco(dias: $0.desde...$0.hasta, linea: $0.hueco).contains(p) && cabe($0) }.map { ($0.elemento, $0.id) } : nil)
+        let doble = NSEvent.esDobleClic, q = punto(p)
+        let tocado = agenda.rejilla.piezas.last { aLaVista($0.dia) && marco($0).contains(q) && cabe($0) }.map { ($0.elemento, $0.id) }
+            ?? (m.enMes ? agenda.rejilla.barras.last { m.marco(dias: $0.desde...$0.hasta, linea: $0.hueco).contains(q) && cabe($0) }.map { ($0.elemento, $0.id) } : nil)
         if let (e, id) = tocado { return doble ? agenda.abrirFicha(e, en: id) : agenda.seleccionar(e, en: id) }
         agenda.soltar()
         guard doble else { return }
-        let dia = m.dia(p)
+        let dia = dia(p)
         if m.enMes { return withAnimation(.vivo) { agenda.crear(en: dia) } }
         let a = (m.minuto(p.y) / 30).rounded(.down) * 30
         withAnimation(.vivo) { agenda.pintarBorrador(agenda.rejilla.hueco(dia: dia, de: a, a: a + 60)) }
@@ -293,7 +303,7 @@ struct LienzoVista: View {
 
     private func diasRecorridos(_ v: DragGesture.Value) -> Int {
         if m.camara.modo == .dia { return 0 }
-        return m.enMes ? m.dia(v.location) - m.dia(v.startLocation) : Int((v.translation.width / m.columna).rounded())
+        return m.enMes ? dia(v.location) - dia(v.startLocation) : Int((v.translation.width / m.columna).rounded())
     }
 
     private var arrastrar: some Gesture {
@@ -309,7 +319,7 @@ struct LienzoVista: View {
                 case .barra(let b): trasladar(b.elemento, id: b.id, v)
                 case .nada where !m.enMes:
                     withAnimation(.vivo) {
-                        agenda.pintarBorrador(agenda.rejilla.hueco(dia: m.dia(v.startLocation), de: m.minuto(v.startLocation.y), a: m.minuto(v.location.y)))
+                        agenda.pintarBorrador(agenda.rejilla.hueco(dia: dia(v.startLocation), de: m.minuto(v.startLocation.y), a: m.minuto(v.location.y)))
                     }
                 default: break
                 }
@@ -338,7 +348,7 @@ struct LienzoVista: View {
     private func trasladar(_ e: Elemento, id: String, _ v: DragGesture.Value) {
         let n = diasRecorridos(v)
         withAnimation(arrastre == nil ? .vivo : nil) {
-            arrastre = Arrastre(id: id, traslado: v.translation, propuesta: n == 0 ? e : agenda.rejilla.mover(e, dias: n), destino: m.enMes ? casilla(m.dia(v.location)) : nil)
+            arrastre = Arrastre(id: id, traslado: v.translation, propuesta: n == 0 ? e : agenda.rejilla.mover(e, dias: n), destino: m.enMes ? casilla(dia(v.location)) : nil)
         }
     }
 
@@ -366,19 +376,19 @@ private struct DiaVista: View {
 
     var body: some View {
         let fecha = Almanaque.actual.fecha(dia), hoy = dia == Almanaque.hoy
-            ZStack(alignment: .leading) {
-                Text(LienzoVista.nombre(dia)).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize().opacity(enMes ? 0 : 1)
-                Text(fecha, format: .dateTime.day()).font(.system(size: 14, weight: .semibold)).monospacedDigit()
-                    .frame(width: 28, height: 28)
-                    .foregroundStyle(hoy ? .white : .primary)
-                    .background(hoy ? Color.accentColor : .clear, in: .circle)
-                    .opacity(fuera ? 0.35 : 1)
-                    .offset(x: enMes ? 0 : 30)
-            }
-            .frame(width: enMes ? 28 : 60, height: 28, alignment: .leading)
-            .contentShape(.rect)
-            .onTapGesture(perform: abrir)
-            .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityAction(.default, abrir)
+        ZStack(alignment: .leading) {
+            Text(LienzoVista.nombre(dia)).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize().opacity(enMes ? 0 : 1)
+            Text(fecha, format: .dateTime.day()).font(.system(size: 14, weight: .semibold)).monospacedDigit()
+                .frame(width: 28, height: 28)
+                .foregroundStyle(hoy ? .white : .primary)
+                .background(hoy ? Color.accentColor : .clear, in: .circle)
+                .opacity(fuera ? 0.35 : 1)
+                .offset(x: enMes ? 0 : 30)
+        }
+        .frame(width: enMes ? 28 : 60, height: 28, alignment: .leading)
+        .contentShape(.rect)
+        .onTapGesture(perform: abrir)
+        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityAction(.default, abrir)
         .accessibilityLabel(Text(fecha, format: .dateTime.weekday(.wide).day().month(.wide)))
     }
 }

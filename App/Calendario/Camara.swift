@@ -47,10 +47,11 @@ struct Medidas: Equatable {
     /// Lo que estaba desplazado el día por horas: en el mes, las semanas se pintan a partir de ahí.
     var altura: Double
     let mes: Mes
+    let visibles: ClosedRange<Int>
 
     init(tamano: CGSize, camara: Camara, altura: Double) {
         self.tamano = tamano; self.camara = camara; self.altura = altura
-        mes = camara.mes
+        mes = camara.mes; visibles = camara.visibles
     }
 
     var enMes: Bool { camara.lienzo == .mes }
@@ -61,7 +62,7 @@ struct Medidas: Equatable {
     /// Cuántas líneas de eventos caben en un día del mes.
     var lineas: Int { max(1, Int((fila - Self.numero) / Self.linea)) }
 
-    func visible(_ dia: Int) -> Bool { camara.visibles.contains(dia) }
+    func visible(_ dia: Int) -> Bool { visibles.contains(dia) }
     private func semana(_ dia: Int) -> Int { Int((Double(dia - mes.inicio) / 7).rounded(.down)) }
 
     func x(_ dia: Int) -> Double {
@@ -77,7 +78,7 @@ struct Medidas: Equatable {
 
     func dia(_ p: CGPoint) -> Int {
         let c = min(max(Int(((p.x - margen) / columna).rounded(.down)), 0), camara.lienzo == .dia ? 0 : 6)
-        guard enMes else { return camara.visibles.lowerBound + c }
+        guard enMes else { return visibles.lowerBound + c }
         return mes.inicio + min(max(Int(((p.y - altura + Self.colchon) / fila).rounded(.down)), 0), mes.filas - 1) * 7 + c
     }
 

@@ -5,6 +5,7 @@ import Foundation
 public struct Almanaque: Sendable {
     public let calendario: Calendar
     private let origen: Date
+    private let hechos = Hechos()
 
     public init(_ calendario: Calendar = .current) {
         self.calendario = calendario
@@ -19,7 +20,9 @@ public struct Almanaque: Sendable {
 
     public func comienzoSemana(_ dia: Int) -> Int { dia - Self.diaDeSemana(dia - (calendario.firstWeekday + 5) % 7) }
 
-    public func mes(de dia: Int) -> Mes {
+    public func mes(de dia: Int) -> Mes { hechos.mes(dia) { calcular($0) } }
+
+    private func calcular(_ dia: Int) -> Mes {
         let c = calendario.dateComponents([.year, .month], from: fecha(dia))
         let primero = numero(calendario.date(from: c)!)
         let ultimo = primero + calendario.range(of: .day, in: .month, for: fecha(dia))!.count - 1
@@ -29,6 +32,21 @@ public struct Almanaque: Sendable {
 
     /// El mismo día de otro mes; si no existe, el último que haya.
     public func sumar(meses n: Int, a dia: Int) -> Int { numero(calendario.date(byAdding: .month, value: n, to: fecha(dia))!) }
+}
+
+/// Los meses ya calculados: al pintar se preguntan muchas veces por fotograma.
+private final class Hechos: @unchecked Sendable {
+    private let cerrojo = NSLock()
+    private var meses: [Int: Mes] = [:]
+
+    func mes(_ dia: Int, _ calcular: (Int) -> Mes) -> Mes {
+        cerrojo.lock()
+        defer { cerrojo.unlock() }
+        if let m = meses[dia] { return m }
+        let m = calcular(dia)
+        for d in m.dias { meses[d] = m }
+        return m
+    }
 }
 
 /// Un mes y las semanas enteras que lo cubren.
