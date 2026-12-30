@@ -45,27 +45,49 @@ struct RecordatoriosVista: View {
     }
 }
 
+/// Cada línea sabe su sitio y solo existen las que están a la vista: al cambiar de lista o de orden se mueven sin volver a medir nada.
 private struct ListaVista: View {
+    /// Por dónde va. No se observa: cambia en cada fotograma al desplazarse.
+    private final class Hueco { var arriba = 0.0, abajo = 800.0 }
+    private static let paso = 240.0
+
     let modelo: Modelo
+    @State private var hueco = Hueco()
+    @State private var tramo = 0...4
+    @State private var posicion = ScrollPosition(edge: .top)
 
     var body: some View {
         let r = modelo.recordatorios, vacia = r.lineas.count <= 1
-        ScrollViewReader { lector in
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(r.lineas) { l in linea(l, r, vacia).frame(height: l.alto).transition(.offset(y: 10).combined(with: .opacity)) }
+        let desde = Double(tramo.lowerBound - 1) * Self.paso, hasta = Double(tramo.upperBound + 2) * Self.paso
+        ScrollView {
+            ZStack(alignment: .top) {
+                if let l = r.lineas.first(where: { $0.id == r.seleccion }) {
+                    RoundedRectangle(cornerRadius: 14).fill(Color.marca.opacity(0.65)).frame(height: l.alto).padding(.horizontal, 16)
+                        .offset(y: l.y).transition(.opacity)
                 }
-                .background(alignment: .top) {
-                    if let l = r.lineas.first(where: { $0.id == r.seleccion }) {
-                        RoundedRectangle(cornerRadius: 14).fill(Color.marca.opacity(0.65)).frame(height: l.alto).padding(.horizontal, 16)
-                            .offset(y: l.y).transition(.opacity)
-                    }
+                ForEach(r.lineas.filter { $0.y + $0.alto > desde && $0.y < hasta }) { l in
+                    linea(l, r, vacia).frame(height: l.alto).offset(y: l.y).transition(.offset(y: 10).combined(with: .opacity))
                 }
             }
-            .scrollIndicators(.never)
-            .safeAreaPadding(.bottom, 74)
-            .onChange(of: r.seleccion) { _, id in if let id { withAnimation(.vivo) { lector.scrollTo(id) } } }
+            .frame(maxWidth: .infinity).frame(height: r.lineas.last.map { $0.y + $0.alto } ?? 0, alignment: .top)
         }
+        .scrollIndicators(.never)
+        .safeAreaPadding(.bottom, 74)
+        .scrollPosition($posicion)
+        .onScrollGeometryChange(for: ClosedRange<Int>.self) { [hueco] g in
+            let a = g.contentOffset.y + g.contentInsets.top, b = max(a, g.contentOffset.y + g.containerSize.height - g.contentInsets.bottom)
+            MainActor.assumeIsolated { hueco.arriba = a; hueco.abajo = b }
+            return Int((a / Self.paso).rounded(.down))...Int((b / Self.paso).rounded(.down))
+        } action: { _, nuevo in tramo = nuevo }
+        .onChange(of: r.seleccion) { ensenar(r) }
+    }
+
+    /// Se desplaza lo justo para que se vea lo elegido, con su título si es el primero.
+    private func ensenar(_ r: Recordatorios) {
+        guard let i = r.lineas.firstIndex(where: { $0.id == r.seleccion }) else { return }
+        let l = r.lineas[i], arriba = i > 0 && r.lineas[i - 1].elemento == nil ? r.lineas[i - 1].y : l.y, abajo = l.y + l.alto
+        guard arriba < hueco.arriba || abajo > hueco.abajo else { return }
+        withAnimation(.vivo) { posicion.scrollTo(y: arriba < hueco.arriba ? arriba : abajo - (hueco.abajo - hueco.arriba)) }
     }
 
     @ViewBuilder private func linea(_ l: Recordatorios.Linea, _ r: Recordatorios, _ vacia: Bool) -> some View {
