@@ -147,9 +147,12 @@ final class Agenda {
         if nueva.modo == .ano { conAno = true }
         let lejos = nueva.modo != .ano && antes.modo != .ano && Self.lejos(antes, nueva)
         let corre = !lejos && antes.modo == nueva.modo && nueva.modo != .ano && (nueva.modo != .mes || nueva.mes.filas == ancla.mes.filas)
-        if !lejos {
+        if corre {
             rango = ancla.rango.unido(antes.rango).unido(nueva.rango)
-            if rango.count > 120 { rango = nueva.rango }
+            recargar()
+        } else if !lejos, antes.modo != nueva.modo {
+            // Al cambiar de vista solo viaja lo que se ve; lo demás aparece directamente en su sitio.
+            rango = ancla.visibles
             recargar()
         }
         Task {
@@ -165,7 +168,8 @@ final class Agenda {
                     ancla = nueva; corrido = .zero
                 }
                 desliz.centrar()
-                if lejos { hoja += 1; rango = nueva.rango; recargar() }
+                if lejos { hoja += 1 }
+                if !corre { rango = nueva.rango; recargar() }
             } completion: { [self] in
                 guard camara == nueva, destino == nil else { return }
                 asentar()

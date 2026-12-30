@@ -114,8 +114,8 @@ struct AnoVista: View {
                 let dx = r.minX - o.minX, dy = r.minY - o.minY, lejos = (dx * dx + dy * dy).squareRoot()
                 MesPequeno(mes: mes, periodos: lista, hot: hot, senalado: senalado.flatMap { mes.dias.contains($0) ? $0 : nil }, hoy: mes.dias.contains(hoy) ? hoy : nil, fila: m.fila) { agenda.abrir(mes.dias.contains(hoy) ? hoy : mes.primero, en: .mes) }
                     .frame(width: r.width, height: r.height, alignment: .top)
-                    // El elegido crece desde el tamaño del calendario; los demás se abren a su alrededor.
-                    .scaleEffect(si || quieto ? CGSize(width: 1, height: 1) : n == origen ? CGSize(width: tamano.width / max(r.width, 1), height: tamano.height / max(r.height, 1)) : CGSize(width: 1.25, height: 1.25), anchor: .topLeading)
+                    // El elegido crece desde el tamaño del calendario; los demás se abren a su alrededor, sin escala: redibujarla en cada fotograma se nota.
+                    .scaleEffect(si || quieto ? CGSize(width: 1, height: 1) : n == origen ? CGSize(width: tamano.width / max(r.width, 1), height: tamano.height / max(r.height, 1)) : CGSize(width: 1, height: 1), anchor: .topLeading)
                     .offset(x: r.minX + (si || quieto ? 0 : n == origen ? -r.minX : dx * 0.35), y: r.minY + (si || quieto ? 0 : n == origen ? -r.minY : dy * 0.35))
                     .opacity(si ? 1 : 0)
                     .animation(quieto ? .easeOut(duration: 0.14) : .amplio.delay(si && n != origen ? 0.04 + lejos * 0.00005 : 0), value: si)
