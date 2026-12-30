@@ -128,20 +128,15 @@ struct FichaVista: View {
 
     private func calendario(_ e: Elemento, _ puede: Bool) -> some View {
         Fila("calendar", "Calendario", abierta: panel == .calendario, pulsar: puede ? { abrir(.calendario) } : nil) {
-            HStack(spacing: 7) {
-                Circle().fill(Color(e.coleccion.tinte)).frame(width: 9, height: 9)
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(e.coleccion.nombreVisible).lineLimit(1)
-                    // Dos calendarios se pueden llamar igual: la cuenta los distingue.
-                    if !e.coleccion.cuenta.isEmpty { Text(e.coleccion.cuenta).font(.system(size: 11, weight: .regular)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
-                }
-            }
+            Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(.tertiary)
+                .rotationEffect(.degrees(panel == .calendario ? 180 : 0)).opacity(puede ? 1 : 0)
         } debajo: {
             EligeCalendario(agenda: agenda, elegido: e.coleccion) { c in
                 agenda.edicion?.coleccion = c
                 withAnimation(.suave) { panel = nil }
             }
         }
+        .con(e.coleccion)
     }
 
     private func opciones(_ e: Elemento, _ i: Int) -> [Int] {

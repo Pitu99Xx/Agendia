@@ -8,7 +8,7 @@ Está en tu carpeta Aplicaciones (la de tu usuario), ya abierto.
 
 1. **Icono:** aparece en el Dock.
 2. **Barra lateral:** pasa varias veces de Hoy a Calendario. No parpadea.
-3. **Hoy:** ← y → cambian de día; las flechas de la semana, de semana; con dos dedos sobre los días, avanza hacia la izquierda.
+3. **Hoy:** ← y → cambian de día; las flechas de la semana, de semana; con dos dedos sobre los días, la marca va hacia donde van los dedos.
 4. **Semana con el trackpad:** despacio, con impulso y varias veces seguidas. Puede quedar empezando en cualquier día; ← y → la devuelven al lunes.
 5. **Vibraciones:** una por día, que se note sin molestar. Al soltar y seguir por inercia no debe vibrar.
 6. **Ficha del evento:** se lee bien en claro y en oscuro; cambia fecha, hora, aviso y repetición.

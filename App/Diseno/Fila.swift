@@ -23,6 +23,8 @@ struct Fila<Valor: View, Debajo: View, Opciones: View>: View {
     var menu: Opciones?
     let valor: Valor
     var debajo: Debajo?
+    /// En lugar del icono y el nombre de la fila, el color y el nombre del calendario, con todo el ancho para ellos.
+    var coleccion: Coleccion?
     @State private var encima = false
     @Environment(\.isEnabled) private var puede
 
@@ -50,15 +52,27 @@ struct Fila<Valor: View, Debajo: View, Opciones: View>: View {
         .animation(.easeOut(duration: 0.15), value: encima)
     }
 
+    func con(_ c: Coleccion) -> Self { var f = self; f.coleccion = c; return f }
+
     private var linea: some View {
         HStack(spacing: 11) {
-            Image(systemName: icono).font(.system(size: 14)).foregroundStyle(.secondary).frame(width: 18)
-            Text(titulo).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+            if let c = coleccion {
+                Circle().fill(Color(c.tinte)).frame(width: 11, height: 11).frame(width: 18)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(c.nombreVisible).fontWeight(.semibold).lineLimit(1)
+                    // Dos calendarios se pueden llamar igual: la cuenta los distingue.
+                    if !c.cuenta.isEmpty { Text(c.cuenta).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
+                }
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(titulo): \(c.nombreVisible), \(c.cuenta)")
+            } else {
+                Image(systemName: icono).font(.system(size: 14)).foregroundStyle(.secondary).frame(width: 18)
+                Text(titulo).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+            }
             Spacer(minLength: 8)
             valor.fontWeight(.semibold)
         }
         .font(.system(size: 13.5))
-        .padding(.horizontal, 13).frame(minHeight: 42).contentShape(.rect)
+        .padding(.horizontal, 13).frame(minHeight: coleccion == nil ? 42 : 52).contentShape(.rect)
     }
 }
 

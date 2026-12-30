@@ -1,7 +1,7 @@
 import AppKit
 
 /// Deslizar con dos dedos sobre los días de Hoy: cada tramo pasa un día, con un toque del trackpad.
-/// Va en el mismo sentido que el calendario: los dedos hacia la izquierda traen el día siguiente.
+/// Los días no se mueven, se mueve la marca: va hacia donde van los dedos. En el calendario es al revés, porque allí se arrastran los días.
 @MainActor
 final class DeslizDias {
     private static let tramo = 46.0
@@ -30,7 +30,7 @@ final class DeslizDias {
             muescas.empezar(en: 0)
             if lateral == false { return false }
         }
-        let posicion = -recorrido.width / Self.tramo
+        let posicion = recorrido.width / Self.tramo
         if muescas.cruza(posicion) {
             let n = Int(posicion.rounded()) - pasados
             pasados += n
