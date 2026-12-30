@@ -22,6 +22,7 @@ struct Teclas: ViewModifier {
 
     private static func rueda(_ ev: NSEvent, _ modelo: Modelo) -> Bool {
         let agenda = modelo.agenda
+        if modelo.seccion == .hoy, ev.window?.attachedSheet == nil { return modelo.deslizDias.atender(ev) { modelo.pasarDia($0) } }
         guard modelo.seccion == .calendario, agenda.ficha == nil, agenda.pregunta == nil, ev.window?.attachedSheet == nil else { return false }
         return agenda.desliz.atender(ev)
     }

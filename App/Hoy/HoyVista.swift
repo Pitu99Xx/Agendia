@@ -37,7 +37,7 @@ struct HoyVista: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.suave, value: modelo.dia.conHora)
         .animation(.suave, value: modelo.dia.sinHora)
-        .task(id: modelo.fecha) { await modelo.cargar() }
+        .task(id: modelo.fecha) { await modelo.cargarDia() }
     }
 
     /// Lo que llega entra por el lado al que se va; lo que sale se aparta antes y menos.
@@ -182,6 +182,7 @@ struct SemanaVista: View {
                     .transition(.asymmetric(insertion: .offset(x: 48 * s).combined(with: .opacity).animation(.suave.delay(0.03)),
                                             removal: .offset(x: -40 * s).combined(with: .opacity).animation(.easeOut(duration: 0.16))))
             }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { modelo.deslizDias.zona = $0 }
             flecha("chevron.right", "Semana siguiente", 7)
         }
     }

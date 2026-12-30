@@ -23,6 +23,8 @@ final class Desliz: NSObject {
     @ObservationIgnored private var enlace: CADisplayLink?
     @ObservationIgnored private var muelle = (meta: 0.0, a: 0.0, b: 0.0, inicio: 0.0)
 
+    @ObservationIgnored private var muescas = Muescas()
+
     private enum Eje { case nada, lateral, vertical }
     /// Días de sobra que hay cargados: antes de agotarlos se recoloca el origen.
     private var holgura: Double { modo == .dia ? 2 : 6 }
@@ -45,7 +47,7 @@ final class Desliz: NSObject {
             recorrido.width += dx; recorrido.height += dy
             if eje == .nada, max(abs(recorrido.width), abs(recorrido.height)) > 3 {
                 eje = abs(recorrido.width) > abs(recorrido.height) ? .lateral : .vertical
-                if eje == .lateral, modo == .dia || modo == .semana { agenda?.empezarADesplazar(); parar(); mover(recorrido.width - dx) }
+                if eje == .lateral, modo == .dia || modo == .semana { agenda?.empezarADesplazar(); parar(); muescas.empezar(en: posicion); mover(recorrido.width - dx) }
             }
             if modo == .mes || modo == .ano { pasoEntero(); return true }
             guard eje == .lateral else { return false }
@@ -85,7 +87,11 @@ final class Desliz: NSObject {
         x += dx
         if abs(x) > holgura * columna { recolocar() }
         agenda?.asomar(dias: -Int((x / columna).rounded()))
+        if modo == .semana, muescas.cruza(posicion) { Toque.dia() }
     }
+
+    /// El primer día a la vista, con decimales. No cambia al recolocar el origen.
+    private var posicion: Double { Double(agenda?.camara.primero ?? 0) - x / columna }
 
     /// El origen pasa al día que está a la izquierda. En pantalla no se mueve nada.
     private func recolocar() {
