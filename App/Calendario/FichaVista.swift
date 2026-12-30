@@ -14,8 +14,8 @@ extension View {
         }
     }
 
-    /// Un clic selecciona y dos abren la ficha. Es un solo gesto: con uno aparte para el doble,
-    /// el primer clic y el arrastre se quedarían esperando.
+    /// Un clic selecciona y dos abren la ficha. Es un solo gesto, así seleccionar
+    /// no espera a saber si habrá un segundo clic.
     func tocable(_ agenda: Agenda, _ e: Elemento, id: String) -> some View {
         onTapGesture { NSEvent.esDobleClic ? agenda.abrirFicha(e, en: id) : agenda.seleccionar(e, en: id) }
             .accessibilityAddTraits(agenda.seleccion?.elemento.id == e.id ? [.isButton, .isSelected] : .isButton)
@@ -58,7 +58,7 @@ struct FichaVista: View {
                         Picker("Calendario", selection: campo(\.coleccion, e.coleccion)) {
                             ForEach(puede ? agenda.editables : [e.coleccion]) { Text("\($0.nombre) (\($0.cuenta))").tag($0) }
                         }
-                        .labelsHidden().frame(maxWidth: 200)
+                        .labelsHidden().frame(maxWidth: 200, alignment: .leading)
                     }
                     fila("Lugar") { TextField("Añadir lugar", text: lugar).textFieldStyle(.plain) }
                 }

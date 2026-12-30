@@ -34,7 +34,7 @@ final class Modelo {
     func cargar() async {
         permisos = .actuales
         listas = mac.colecciones().filter { $0.tipo == .lista }
-        withAnimation(.suave) { agenda.recargar() }
+        agenda.refrescar()
         let pedida = fecha
         let elementos = await mac.elementos(del: pedida)
         // Si mientras tanto se ha cambiado de día, esta respuesta ya no sirve.

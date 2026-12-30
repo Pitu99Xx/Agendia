@@ -61,14 +61,16 @@ final class Agenda {
         pintar()
     }
 
+    func refrescar() { animar(.suave) { recargar() } }
+
     // MARK: Calendarios
 
     func alternar(_ c: Coleccion) {
         if ocultos.remove(c.id) == nil { ocultos.insert(c.id) }
-        recargar()
+        animar(.vivo) { recargar() }
     }
-    func mostrarSolo(_ c: Coleccion) { ocultos = Set(calendarios.map(\.id)).subtracting([c.id]); recargar() }
-    func mostrarTodos() { ocultos = []; recargar() }
+    func mostrarSolo(_ c: Coleccion) { ocultos = Set(calendarios.map(\.id)).subtracting([c.id]); animar(.vivo) { recargar() } }
+    func mostrarTodos() { ocultos = []; animar(.vivo) { recargar() } }
 
     func colorear(_ c: Coleccion, _ tinte: Tinte) {
         intentar {
@@ -102,7 +104,7 @@ final class Agenda {
         // La dirección tiene que estar puesta antes de que salga lo antiguo.
         Task {
             await Task.yield()
-            withAnimation(.amplio) {
+            animar(.amplio) {
                 elegido = d
                 if cambiaSemana {
                     rejilla = Rejilla(semanaDe: d, elementos: [])
@@ -224,13 +226,19 @@ final class Agenda {
     }
 
     /// Al cancelar una pregunta, todo vuelve a como está guardado.
-    func cancelarPregunta() { withAnimation(.suave) { recargar() } }
+    func cancelarPregunta() { refrescar() }
 
     private func intentar(_ accion: () throws -> Void) {
-        withAnimation(.suave) {
+        animar(.suave) {
             do { try accion() } catch { avisar(error.localizedDescription) }
             recargar()
         }
+    }
+
+    /// Un evento que reaparece animado puede no recibir clics hasta que la vista se refresca:
+    /// se refresca siempre al terminar.
+    private func animar(_ curva: Animation, _ accion: () -> Void) {
+        withAnimation(curva, accion) { [self] in recargar() }
     }
 
     // MARK: Avisos
