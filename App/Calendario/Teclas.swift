@@ -1,28 +1,46 @@
 import AppKit
+import Nucleo
 import SwiftUI
 
-/// Retroceso, Intro y Esc para el evento seleccionado. Se escuchan en la ventana, y no con atajos,
+/// Las teclas sueltas y el desplazamiento lateral. Se escuchan en la ventana, y no con atajos,
 /// para que funcionen aunque el foco siga en la barra lateral.
 struct Teclas: ViewModifier {
-    let agenda: Agenda
-    @State private var escucha: Any?
+    let modelo: Modelo
+    @State private var escuchas: [Any] = []
 
     func body(content: Content) -> some View {
         content
             .onAppear {
-                guard escucha == nil else { return }
-                escucha = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [agenda] ev in
-                    MainActor.assumeIsolated { Self.atender(ev, agenda) } ? nil : ev
-                }
+                guard escuchas.isEmpty else { return }
+                escuchas = [
+                    NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [modelo] ev in MainActor.assumeIsolated { Self.tecla(ev, modelo) } ? nil : ev },
+                    NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [modelo] ev in MainActor.assumeIsolated { Self.rueda(ev, modelo) } ? nil : ev },
+                ].compactMap { $0 }
             }
-            .onDisappear { escucha.map(NSEvent.removeMonitor); escucha = nil }
+            .onDisappear { escuchas.forEach(NSEvent.removeMonitor); escuchas = [] }
     }
 
-    private static func atender(_ ev: NSEvent, _ agenda: Agenda) -> Bool {
-        // Con la ficha abierta o escribiendo, las teclas son del texto.
-        guard agenda.seleccion != nil, agenda.edicion == nil, agenda.pregunta == nil,
-              ev.modifierFlags.isDisjoint(with: [.command, .option, .control]),
-              ev.window?.isKeyWindow == true, ev.window?.attachedSheet == nil, !(ev.window?.firstResponder is NSText) else { return false }
+    private static func rueda(_ ev: NSEvent, _ modelo: Modelo) -> Bool {
+        let agenda = modelo.agenda
+        guard modelo.seccion == .calendario, agenda.ficha == nil, agenda.pregunta == nil, ev.window?.attachedSheet == nil else { return false }
+        return agenda.desliz.atender(ev)
+    }
+
+    private static func tecla(_ ev: NSEvent, _ modelo: Modelo) -> Bool {
+        let agenda = modelo.agenda, enCalendario = modelo.seccion == .calendario
+        guard ev.modifierFlags.isDisjoint(with: [.command, .option, .control]), ev.window?.isKeyWindow == true, ev.window?.attachedSheet == nil, agenda.pregunta == nil else { return false }
+        // Escribiendo o con la ficha abierta, las teclas son del texto; Esc la cierra.
+        if enCalendario, ev.keyCode == 53, agenda.edicion != nil || ev.window?.firstResponder is NSText { agenda.escapar(); return true }
+        guard agenda.edicion == nil, !(ev.window?.firstResponder is NSText) else { return false }
+        switch ev.keyCode {
+        case 123, 124:
+            let n = ev.keyCode == 123 ? -1 : 1
+            if enCalendario { agenda.avanzar(n) } else if modelo.seccion == .hoy { modelo.pasarDia(n) } else { return false }
+            return true
+        case 53 where enCalendario && agenda.seleccion == nil: agenda.escapar(); return true
+        default: break
+        }
+        guard enCalendario, agenda.seleccion != nil else { return false }
         switch ev.keyCode {
         case 51, 117:
             // Mantenerla pulsada no debe borrar nada más.
@@ -34,3 +52,23 @@ struct Teclas: ViewModifier {
         return true
     }
 }
+
+/// Los atajos con ⌘. Viven fuera de las secciones, que siguen vivas aunque no se vean.
+struct Atajos: View {
+    let modelo: Modelo
+
+    var body: some View {
+        let agenda = modelo.agenda, enCalendario = modelo.seccion == .calendario
+        Group {
+            Button("Hoy") { enCalendario ? agenda.ir(a: Almanaque.hoy) : modelo.ir(aDia: .now) }.keyboardShortcut("t")
+            Button("Deshacer") { agenda.deshacer() }.keyboardShortcut("z").disabled(!enCalendario || !agenda.puedeDeshacer || agenda.edicion != nil)
+            Button("Anterior") { enCalendario ? agenda.avanzar(-1) : modelo.pasarDia(-7) }.keyboardShortcut(.leftArrow)
+            Button("Siguiente") { enCalendario ? agenda.avanzar(1) : modelo.pasarDia(7) }.keyboardShortcut(.rightArrow)
+            ForEach(Array(Agenda.Modo.allCases.enumerated()), id: \.offset) { i, m in
+                Button(m.rawValue) { modelo.ir(a: .calendario); agenda.ver(m) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
+            }
+        }
+        .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+    }
+}
+

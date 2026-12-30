@@ -11,51 +11,59 @@ struct HoyVista: View {
             let dia = modelo.dia
             HStack(alignment: .top, spacing: 36) {
                 VStack(alignment: .leading, spacing: 24) {
-                    FechaVista(fecha: modelo.fecha)
+                    FechaVista(fecha: modelo.fecha, sentido: modelo.sentidoDia).escalon(0)
                     if let actual = dia.ahora(reloj.date) {
                         AhoraVista(elemento: actual, momento: reloj.date)
                             .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                            .escalon(1)
                     }
                     SinHoraVista(elementos: dia.sinHora, comienzo: dia.fecha)
-                    Text(dia.resumen(ahora: reloj.date)).foregroundStyle(.secondary)
+                        .id(dia.fecha)
+                        .transition(paso(26))
+                        .escalon(2)
+                    Rueda(dia.resumen(ahora: reloj.date), sentido: modelo.sentidoDia).foregroundStyle(.secondary)
                 }
                 .frame(width: 336)
                 VStack(alignment: .leading, spacing: 18) {
-                    SemanaVista().frame(maxWidth: .infinity, alignment: .trailing)
+                    SemanaVista().frame(maxWidth: .infinity, alignment: .trailing).escalon(1)
                     LineaVista(dia: dia, momento: reloj.date)
                         .id(dia.fecha)
-                        .transition(quieto ? .opacity : .asymmetric(insertion: .offset(x: 46 * Double(modelo.sentidoDia)).combined(with: .opacity),
-                                                                    removal: .offset(x: -30 * Double(modelo.sentidoDia)).combined(with: .opacity).animation(.easeOut(duration: 0.16))))
+                        .transition(paso(44))
                 }
             }
             .padding(.horizontal, 28)
             .padding(.vertical, 22)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color.fondo.ignoresSafeArea())
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .animation(.suave, value: modelo.dia.conHora)
         .animation(.suave, value: modelo.dia.sinHora)
         .task(id: modelo.fecha) { await modelo.cargar() }
+    }
+
+    /// Lo que llega entra por el lado al que se va; lo que sale se aparta antes y menos.
+    private func paso(_ x: Double) -> AnyTransition {
+        let s = Double(modelo.sentidoDia)
+        return quieto ? .opacity : .asymmetric(insertion: .offset(x: x * s).combined(with: .opacity).animation(.suave.delay(0.05)),
+                                               removal: .offset(x: -34 * s).combined(with: .opacity).animation(.easeOut(duration: 0.15)))
     }
 }
 
 struct FechaVista: View {
     let fecha: Date
+    let sentido: Int
 
     var body: some View {
         HStack(spacing: 15) {
-            Text(fecha, format: .dateTime.day())
+            Rueda("\(Calendar.current.component(.day, from: fecha))", sentido: sentido)
                 .font(.system(size: 60, weight: .bold)).tracking(-3).monospacedDigit()
-                .contentTransition(.numericText())
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 7) {
-                    Text(fecha.formatted(.dateTime.weekday(.wide)).primeraMayuscula).font(.system(size: 23, weight: .bold))
+                    Rueda(fecha.formatted(.dateTime.weekday(.wide)).primeraMayuscula, sentido: sentido).font(.system(size: 23, weight: .bold))
                     if Calendar.current.isDateInToday(fecha) {
-                        Circle().fill(.tint).frame(width: 9, height: 9).accessibilityHidden(true)
+                        Circle().fill(.tint).frame(width: 9, height: 9).accessibilityHidden(true).transition(.scale.combined(with: .opacity))
                     }
                 }
-                Text(fecha.formatted(.dateTime.month(.wide).year()).primeraMayuscula).font(.system(size: 15)).foregroundStyle(.secondary)
+                Rueda(fecha.formatted(.dateTime.month(.wide).year()).primeraMayuscula, sentido: sentido).font(.system(size: 15)).foregroundStyle(.secondary)
             }
         }
         .frame(height: 58)
@@ -151,53 +159,71 @@ struct MarcaVista: View {
     }
 }
 
+/// Las flechas traen otra semana, que entra por su lado; pulsar un día desliza la marca.
 struct SemanaVista: View {
     @Environment(Modelo.self) private var modelo
-    @Namespace private var marca
+    @Environment(\.accessibilityReduceMotion) private var quieto
 
     var body: some View {
-        let cal = Calendar.current
+        let cal = Calendar.current, esHoy = cal.isDateInToday(modelo.fecha), s = quieto ? 0 : Double(modelo.sentidoDia)
         let lunes = cal.dateInterval(of: .weekOfYear, for: modelo.fecha)?.start ?? modelo.fecha
         HStack(spacing: 4) {
-            Button("Hoy") { ir(.now) }
-                .buttonStyle(.glass)
-                .opacity(cal.isDateInToday(modelo.fecha) ? 0 : 1)
-                .disabled(cal.isDateInToday(modelo.fecha))
-                .padding(.trailing, 6)
+            Button { modelo.ir(aDia: .now) } label: {
+                Text("Hoy").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 14).frame(height: 32).background(Color.marca, in: .capsule).contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .opacity(esHoy ? 0 : 1).scaleEffect(esHoy ? 0.9 : 1).disabled(esHoy).accessibilityHidden(esHoy)
+            .animation(.vivo, value: esHoy)
+            .padding(.trailing, 6)
             flecha("chevron.left", "Semana anterior", -7)
-            ForEach(0..<7, id: \.self) { i in
-                let d = cal.date(byAdding: .day, value: i, to: lunes)!
-                let elegido = cal.isDate(d, inSameDayAs: modelo.fecha)
-                Button { ir(d) } label: {
-                    VStack(spacing: 1) {
-                        Text(d.formatted(.dateTime.weekday(.abbreviated)).lowercased()).font(.system(size: 12)).opacity(0.65)
-                        Text(d, format: .dateTime.day()).font(.system(size: 17, weight: .semibold)).monospacedDigit()
-                    }
-                    .frame(width: 50, height: 58)
-                    .foregroundStyle(elegido ? Color.ahoraTexto : cal.isDateInToday(d) ? Color.accentColor : .primary)
-                    .background {
-                        if elegido {
-                            RoundedRectangle(cornerRadius: 17).fill(Color.ahora).matchedGeometryEffect(id: "dia", in: marca)
-                        }
-                    }
-                    .contentShape(.rect(cornerRadius: 17))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(d, format: .dateTime.weekday(.wide).day().month(.wide)))
-                .accessibilityAddTraits(elegido ? .isSelected : [])
+            ZStack {
+                DiasDeSemana(lunes: lunes, fecha: modelo.fecha) { modelo.ir(aDia: $0) }
+                    .id(lunes)
+                    .transition(.asymmetric(insertion: .offset(x: 48 * s).combined(with: .opacity).animation(.suave.delay(0.03)),
+                                            removal: .offset(x: -40 * s).combined(with: .opacity).animation(.easeOut(duration: 0.16))))
             }
             flecha("chevron.right", "Semana siguiente", 7)
         }
     }
 
     private func flecha(_ icono: String, _ nombre: String, _ dias: Int) -> some View {
-        Button { ir(Calendar.current.date(byAdding: .day, value: dias, to: modelo.fecha)!) } label: {
+        Button { modelo.pasarDia(dias) } label: {
             Image(systemName: icono).frame(width: 32, height: 44).contentShape(.rect)
         }
         .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(nombre)
     }
+}
 
-    private func ir(_ d: Date) { withAnimation(.vivo) { modelo.fecha = Calendar.current.startOfDay(for: d) } }
+private struct DiasDeSemana: View {
+    let lunes: Date
+    let fecha: Date
+    let ir: (Date) -> Void
+    private static let ancho = 50.0, hueco = 4.0
+
+    var body: some View {
+        let cal = Calendar.current, elegido = cal.dateComponents([.day], from: lunes, to: fecha).day ?? 0
+        HStack(spacing: Self.hueco) {
+            ForEach(0..<7, id: \.self) { i in
+                let d = cal.date(byAdding: .day, value: i, to: lunes)!, es = i == elegido
+                Button { ir(d) } label: {
+                    VStack(spacing: 1) {
+                        Text(d.formatted(.dateTime.weekday(.abbreviated)).lowercased()).font(.system(size: 12)).opacity(0.65)
+                        Text(d, format: .dateTime.day()).font(.system(size: 17, weight: .semibold)).monospacedDigit()
+                    }
+                    .frame(width: Self.ancho, height: 58)
+                    .foregroundStyle(es ? Color.ahoraTexto : cal.isDateInToday(d) ? Color.accentColor : .primary)
+                    .contentShape(.rect(cornerRadius: 17))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(d, format: .dateTime.weekday(.wide).day().month(.wide)))
+                .accessibilityAddTraits(es ? .isSelected : [])
+            }
+        }
+        .background(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 17).fill(Color.ahora).frame(width: Self.ancho)
+                .offset(x: Double(elegido) * (Self.ancho + Self.hueco)).animation(.vivo, value: elegido)
+        }
+    }
 }
 
 struct LineaVista: View {
@@ -218,8 +244,8 @@ struct LineaVista: View {
                 if dia.conHora.isEmpty {
                     Text("Nada con hora. Un día entero para ti.").foregroundStyle(.secondary).padding(.vertical, 20)
                 }
-                ForEach(dia.tramos(ahora: momento)) { tramo in
-                    switch tramo {
+                ForEach(Array(dia.tramos(ahora: momento).enumerated()), id: \.element.id) { i, tramo in
+                    Group { switch tramo {
                     case .parte(let p):
                         HStack(spacing: 0) {
                             Text(p.nombre).font(.system(size: 14, weight: .semibold)).frame(width: 104, alignment: .leading)
@@ -230,7 +256,8 @@ struct LineaVista: View {
                         Text(Texto.libre(minutos)).font(.system(size: 13)).foregroundStyle(.secondary).padding(.leading, 116)
                     case .elemento(let e):
                         FilaVista(elemento: e, enCurso: dia.ahora(momento)?.id == e.id)
-                    }
+                    } }
+                    .escalon(i + 2)
                 }
             }
             .backgroundPreferenceValue(PuntosClave.self) { puntos in

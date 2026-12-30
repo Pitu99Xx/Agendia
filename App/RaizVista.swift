@@ -21,61 +21,50 @@ struct RaizVista: View {
 
 struct DentroVista: View {
     @Environment(Modelo.self) private var modelo
-    @Environment(\.accessibilityReduceMotion) private var quieto
-
-    /// Lo que sale se va antes y se mueve menos que lo que llega.
-    private var paso: AnyTransition {
-        let s = Double(modelo.sentidoSeccion)
-        return quieto ? .opacity : .asymmetric(insertion: .offset(y: 26 * s).combined(with: .opacity),
-                                               removal: .offset(y: -14 * s).combined(with: .opacity).animation(.easeOut(duration: 0.16)))
-    }
+    /// Las secciones se quedan hechas: cambiar de una a otra no crea nada en mitad de la animación.
+    @State private var hechas: Set<Seccion> = [.hoy]
 
     var body: some View {
-        @Bindable var modelo = modelo
         NavigationSplitView {
-            List(selection: $modelo.seccion) {
-                ForEach(Seccion.allCases) { Label($0.rawValue, systemImage: $0.icono).tag($0) }
-                if modelo.seccion == .calendario {
-                    CalendariosLista(agenda: modelo.agenda)
-                } else if !modelo.listas.isEmpty {
-                    Section("Listas") {
-                        ForEach(modelo.listas) { lista in
-                            Label { Text(lista.nombre) } icon: {
-                                Circle().fill(Color(lista.tinte)).frame(width: 9, height: 9)
-                            }
-                            .selectionDisabled()
-                        }
-                    }
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                Menu(modelo.cuenta.sesion?.correo ?? "") {
-                    Button("Cerrar sesión") { modelo.cuenta.salir() }
-                }
-                .menuStyle(.borderlessButton).foregroundStyle(.secondary).padding(14)
-            }
-            .navigationSplitViewColumnWidth(232)
+            BarraLateral(modelo: modelo).navigationSplitViewColumnWidth(232)
         } detail: {
             ZStack {
-            if modelo.vista == .pruebas {
-                PruebasVista(mac: modelo.mac).transition(paso)
-            } else if !modelo.permisos.completos {
-                PermisosVista().transition(paso)
-            } else if modelo.vista == .calendario {
-                CalendarioVista(agenda: modelo.agenda).transition(paso)
-            } else {
-                HoyVista().transition(paso)
-            }
+                ForEach(Seccion.allCases.filter { hechas.contains($0) || $0 == modelo.seccion }) { s in
+                    contenido(s)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .environment(\.llegada, modelo.llegadas[s] ?? 0)
+                        .modifier(Escena(activa: modelo.seccion == s, sentido: modelo.sentidoSeccion))
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.fondo.ignoresSafeArea())
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         }
-        .animation(.suave, value: modelo.seccion)
-        .task(id: modelo.seccion) { await modelo.cambiarSeccion() }
-        .task { await modelo.cargar() }
+        .modifier(Teclas(modelo: modelo))
+        .background { Atajos(modelo: modelo) }
+        .onChange(of: modelo.seccion) { hechas.insert(modelo.seccion) }
+        .task {
+            await modelo.cargar()
+            try? await Task.sleep(for: .milliseconds(500))
+            hechas.insert(.calendario)
+        }
         .task { await modelo.vigilarCambios() }
+        .onChange(of: modelo.cuenta.sesion?.usuario, initial: true) { modelo.usarCuenta() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            modelo.periodos.sincronizar()
             Task { await modelo.cargar() }
+        }
+    }
+
+    @ViewBuilder private func contenido(_ s: Seccion) -> some View {
+        if s == .pruebas {
+            PruebasVista(mac: modelo.mac)
+        } else if !modelo.permisos.completos {
+            PermisosVista()
+        } else if s == .calendario {
+            CalendarioVista(agenda: modelo.agenda, periodos: modelo.periodos)
+        } else {
+            HoyVista()
         }
     }
 }

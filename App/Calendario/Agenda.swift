@@ -6,7 +6,7 @@ import SwiftUI
 /// Lo que se ve en Calendario y todo lo que lo cambia. No sabe de qué servicio vienen los eventos.
 @MainActor @Observable
 final class Agenda {
-    enum Modo: String, CaseIterable { case dia = "Día", semana = "Semana" }
+    enum Modo: String, CaseIterable { case dia = "Día", semana = "Semana", mes = "Mes", ano = "Año" }
 
     struct Pregunta: Identifiable {
         struct Opcion: Identifiable { let id = UUID(); var texto: String; var destruye = false; var accion: @MainActor () -> Void }
@@ -21,9 +21,19 @@ final class Agenda {
     static let idBorrador = "borrador"
 
     private let fuente: any FuenteAgenda
-    var modo = Modo.semana
-    private(set) var elegido = Calendar.current.startOfDay(for: .now)
+    private(set) var camara: Camara
     private(set) var rejilla: Rejilla
+    /// Días que asoman mientras se desplaza con el trackpad, antes de soltar.
+    private(set) var asomo = 0
+    /// Cambia cuando se salta lejos: en vez de recorrerlo todo, entra una hoja nueva.
+    private(set) var hoja = 0
+    @ObservationIgnored let desliz = Desliz()
+    /// Desplazamiento vertical del día por horas.
+    @ObservationIgnored private(set) var altura = 8 * Medidas.hora
+    /// El que había al pasar al mes: sus semanas se pintan a partir de ahí.
+    private(set) var alturaMes = 8 * Medidas.hora
+    @ObservationIgnored private var destino: Camara?
+    @ObservationIgnored private var rango: ClosedRange<Int>
     private(set) var calendarios: [Coleccion] = []
     /// 1 si se avanza, -1 si se retrocede: decide por qué lado entra lo nuevo.
     private(set) var sentido = 1
@@ -31,8 +41,13 @@ final class Agenda {
     private(set) var borrador: Elemento?
     private(set) var original: Elemento?
     var edicion: Elemento?
-    private(set) var ficha: Pieza.ID?
+    /// El último contenido de la ficha, para que no se vacíe mientras se recoge.
+    private(set) var fantasma: Elemento?
+    private(set) var ficha: String?
     var pregunta: Pregunta?
+    /// Cambia al pulsar Esc, para lo que se cierra y no es la ficha de un evento.
+    private(set) var cierra = 0
+    func escapar() { edicion == nil ? (cierra += 1) : cerrarFicha() }
     private(set) var aviso: Aviso?
     private var ultimo: Aviso?
     private var elementos: [Elemento] = []
@@ -43,17 +58,25 @@ final class Agenda {
 
     var puedeDeshacer: Bool { ultimo?.deshacer != nil }
     var editables: [Coleccion] { calendarios.filter(\.editable) }
+    /// Los que más se usan al crear, el último primero.
+    var recientes: [Coleccion] {
+        (UserDefaults.standard.stringArray(forKey: "calendariosUsados") ?? []).compactMap { id in editables.first { $0.id == id } }
+    }
 
     init(fuente: any FuenteAgenda) {
         self.fuente = fuente
-        rejilla = Rejilla(semanaDe: .now, elementos: [])
+        let hoy = Almanaque.hoy
+        let c = Camara(modo: .semana, elegido: hoy, primero: Almanaque.actual.comienzoSemana(hoy))
+        camara = c; rango = c.rango
+        rejilla = Rejilla(dias: c.rango, elementos: [])
+        desliz.agenda = self
     }
 
     // MARK: Moverse
 
     func recargar() {
         calendarios = fuente.colecciones().filter { $0.tipo == .calendario }
-        elementos = fuente.eventos(desde: rejilla.dias[0], hasta: rejilla.fin).filter { !ocultos.contains($0.coleccion.id) }
+        elementos = fuente.eventos(desde: Almanaque.actual.fecha(rango.lowerBound), hasta: Almanaque.actual.fecha(rango.upperBound + 1)).filter { !ocultos.contains($0.coleccion.id) }
         if let s = seleccion {
             let vivo = elementos.first { $0.id == s.elemento.id }
             seleccion = vivo.map { ($0, s.pieza) }
@@ -67,6 +90,12 @@ final class Agenda {
 
     func alternar(_ c: Coleccion) {
         if ocultos.remove(c.id) == nil { ocultos.insert(c.id) }
+        animar(.vivo) { recargar() }
+    }
+    /// Todos los de una cuenta a la vez.
+    func alternar(_ c: Cuentas) {
+        let ids = Set(c.colecciones.map(\.id))
+        if ids.isSubset(of: ocultos) { ocultos.subtract(ids) } else { ocultos.formUnion(ids) }
         animar(.vivo) { recargar() }
     }
     func mostrarSolo(_ c: Coleccion) { ocultos = Set(calendarios.map(\.id)).subtracting([c.id]); animar(.vivo) { recargar() } }
@@ -94,34 +123,114 @@ final class Agenda {
     }
     func abrirSeleccion() { if let s = seleccion { abrirFicha(s.elemento, en: s.pieza) } }
 
-    func ir(a fecha: Date) {
-        let d = Calendar.current.startOfDay(for: fecha)
-        guard d != elegido else { return }
+    /// Mueve la cámara. Antes de animar se cargan los días de salida y los de llegada, para que los eventos
+    /// ya estén en su sitio de partida y solo tengan que deslizarse.
+    private func mirar(_ nueva: Camara) {
+        let pedida = destino ?? camara
+        guard nueva != pedida else { return }
         cerrarFicha()
-        soltar()
-        sentido = d > elegido ? 1 : -1
-        let cambiaSemana = Rejilla.comienzo(de: d) != rejilla.dias[0]
-        // La dirección tiene que estar puesta antes de que salga lo antiguo.
+        if nueva.elegido != pedida.elegido { soltar() }
+        let ancla = { (c: Camara) in c.modo == .semana && nueva.modo == pedida.modo ? c.primero : c.elegido }
+        sentido = ancla(nueva) >= ancla(pedida) ? 1 : -1
+        destino = nueva
+        let antes = camara
+        if antes.lienzo != .mes, alturaMes != altura { alturaMes = altura }
+        // Detrás del año, el mes cambia sin que se vea: así crece desde su propia casilla.
+        if antes.modo == .ano, nueva.modo != .ano { camara.elegido = nueva.elegido }
+        let lejos = nueva.modo != .ano && antes.modo != .ano && Self.lejos(antes, nueva)
+        if !lejos {
+            rango = camara.rango.unido(nueva.rango)
+            if rango.count > 120 { rango = nueva.rango }
+            recargar()
+        }
         Task {
             await Task.yield()
-            animar(.amplio) {
-                elegido = d
-                if cambiaSemana {
-                    rejilla = Rejilla(semanaDe: d, elementos: [])
-                    recargar()
-                }
+            guard destino == nueva else { return }
+            destino = nil
+            withAnimation(.amplio) {
+                camara = nueva
+                desliz.centrar()
+                if lejos { hoja += 1; rango = nueva.rango; recargar() }
+            } completion: { [self] in
+                guard camara == nueva, destino == nil else { return }
+                rango = nueva.rango
+                recargar()
             }
         }
     }
 
-    func avanzar(_ n: Int) { ir(a: Calendar.current.date(byAdding: .day, value: modo == .dia ? n : n * 7, to: elegido)!) }
-
-    func abrirDia(_ d: Date) {
-        ir(a: d)
-        withAnimation(.amplio) { modo = .dia }
+    /// De dónde se parte: si se estaba desplazando, el día más cercano.
+    private var salida: Camara {
+        desliz.anular()
+        return destino ?? camara
     }
 
-    private func pintar() { rejilla = Rejilla(semanaDe: rejilla.dias[0], elementos: elementos + [borrador].compactMap { $0 }) }
+    private static func lejos(_ a: Camara, _ b: Camara) -> Bool {
+        let x = a.visibles, y = b.visibles
+        return max(y.lowerBound - x.upperBound, x.lowerBound - y.upperBound) > (a.lienzo == .mes || b.lienzo == .mes ? 14 : 10)
+    }
+
+    func ir(a dia: Int) {
+        var c = salida
+        c.elegido = dia
+        if c.modo == .semana, dia != camara.elegido || !(c.primero...(c.primero + 6)).contains(dia) || dia == Almanaque.hoy { c.primero = Almanaque.actual.comienzoSemana(dia) }
+        mirar(c)
+    }
+
+    func avanzar(_ n: Int) {
+        let alm = Almanaque.actual
+        var c = salida
+        switch c.modo {
+        case .dia: c.elegido += n
+        case .semana:
+            // Si la semana no empezaba en lunes, la flecha la endereza.
+            let lunes = alm.comienzoSemana(c.primero), nuevo = lunes + (lunes != c.primero && n < 0 ? n + 1 : n) * 7
+            c.elegido += nuevo - c.primero
+            c.elegido = min(max(c.elegido, nuevo), nuevo + 6)
+            c.primero = nuevo
+        case .mes, .ano:
+            let hoy = Almanaque.hoy, primero = alm.sumar(meses: c.modo == .ano ? n * 12 : n, a: c.mes.primero), mes = alm.mes(de: primero)
+            c.elegido = mes.dias.contains(hoy) ? hoy : primero
+        }
+        mirar(c)
+    }
+
+    func ver(_ modo: Modo) {
+        var c = salida
+        c.modo = modo
+        if modo == .semana, !(c.primero...(c.primero + 6)).contains(c.elegido) { c.primero = Almanaque.actual.comienzoSemana(c.elegido) }
+        mirar(c)
+    }
+
+    func abrir(_ dia: Int, en modo: Modo) {
+        var c = salida
+        c.elegido = dia; c.modo = modo
+        mirar(c)
+    }
+
+    // MARK: Desplazar
+
+    func anotar(altura y: Double) {
+        altura = y
+        if camara.lienzo == .mes, alturaMes != y { alturaMes = y }
+    }
+
+    func asomar(dias: Int) { if asomo != dias { asomo = dias } }
+
+    /// Mientras se desplaza, el origen salta unos días y se cargan los que faltan. En pantalla no cambia nada.
+    func recolocar(dias: Int) {
+        var sinAnimar = Transaction()
+        sinAnimar.disablesAnimations = true
+        withTransaction(sinAnimar) {
+            asomo -= dias
+            camara.elegido += dias
+            camara.primero += dias
+            rango = camara.rango
+            recargar()
+        }
+    }
+
+    private func pintar() { rejilla = Rejilla(dias: rango, elementos: elementos + [borrador].compactMap { $0 }) }
 
     // MARK: Crear
 
@@ -139,6 +248,12 @@ final class Agenda {
         borrador?.inicio = hueco.inicio
         borrador?.fin = hueco.fin
         pintar()
+    }
+
+    /// En el mes no hay horas: el evento nace a las 9:00 y se ajusta en la ficha.
+    func crear(en dia: Int) {
+        pintarBorrador(rejilla.hueco(dia: dia, de: 540, a: 600))
+        terminarBorrador()
     }
 
     func terminarBorrador() {
@@ -162,6 +277,7 @@ final class Agenda {
     func cerrarFicha(descartar: Bool = false) {
         guard var e = edicion else { return }
         let antes = original
+        fantasma = e
         ficha = nil; edicion = nil; original = nil
         e.titulo = e.titulo.trimmingCharacters(in: .whitespacesAndNewlines)
         if e.lugar?.trimmingCharacters(in: .whitespaces).isEmpty == true { e.lugar = nil }
@@ -173,6 +289,8 @@ final class Agenda {
         borrador = nil
         guard !descartar, !e.titulo.isEmpty else { return withAnimation(.suave) { pintar() } }
         UserDefaults.standard.set(e.coleccion.id, forKey: "calendario")
+        let usados = (UserDefaults.standard.stringArray(forKey: "calendariosUsados") ?? []).filter { $0 != e.coleccion.id }
+        UserDefaults.standard.set(Array(([e.coleccion.id] + usados).prefix(3)), forKey: "calendariosUsados")
         // Lo que se acaba de crear tiene que verse.
         ocultos.remove(e.coleccion.id)
         intentar {
@@ -243,7 +361,7 @@ final class Agenda {
 
     // MARK: Avisos
 
-    private func avisar(_ texto: String, deshacer: (@MainActor () throws -> Void)? = nil) {
+    func avisar(_ texto: String, deshacer: (@MainActor () throws -> Void)? = nil) {
         let a = Aviso(texto: texto, deshacer: deshacer)
         withAnimation(.suave) { aviso = a }
         ultimo = a

@@ -22,6 +22,32 @@ public struct Coleccion: Identifiable, Hashable, Sendable {
         self.id = id; self.nombre = nombre; self.cuenta = cuenta
         self.tipo = tipo; self.tinte = tinte; self.editable = editable
     }
+
+    /// El calendario principal de muchas cuentas se llama como la dirección de correo, que no cabe ni dice nada.
+    public var nombreVisible: String {
+        guard nombre.contains("@") else { return nombre }
+        return nombre == cuenta ? "Principal" : String(nombre.prefix { $0 != "@" })
+    }
+}
+
+/// Los calendarios de una cuenta, juntos.
+public struct Cuentas: Identifiable, Hashable, Sendable {
+    public var nombre: String
+    public var colecciones: [Coleccion]
+    public var id: String { nombre }
+
+    /// Se busca por el nombre o por la cuenta, sin mirar tildes ni mayúsculas.
+    public static func agrupar(_ c: [Coleccion], buscando texto: String = "") -> [Cuentas] {
+        let t = texto.trimmingCharacters(in: .whitespaces)
+        let salen = t.isEmpty ? c : c.filter { x in [x.nombre, x.nombreVisible, x.cuenta].contains { $0.range(of: t, options: [.caseInsensitive, .diacriticInsensitive]) != nil } }
+        return Dictionary(grouping: salen, by: \.cuenta).map { k, v in
+            Cuentas(nombre: k, colecciones: v.sorted { a, b in
+                // El principal, primero.
+                let pa = a.nombreVisible == "Principal", pb = b.nombreVisible == "Principal"
+                return pa != pb ? pa : a.nombreVisible.localizedStandardCompare(b.nombreVisible) == .orderedAscending
+            })
+        }.sorted { $0.nombre.localizedStandardCompare($1.nombre) == .orderedAscending }
+    }
 }
 
 /// Un evento, un recordatorio o un bloque. El resto de la app no sabe de qué servicio viene.

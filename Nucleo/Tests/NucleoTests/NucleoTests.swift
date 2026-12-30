@@ -124,11 +124,53 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
     func e(_ id: String, _ a: Date, _ b: Date, entero: Bool = false) -> Elemento {
         Elemento(id: id, tipo: .evento, titulo: id, coleccion: col, inicio: a, fin: b, sinHora: entero)
     }
-    func rejilla(_ e: [Elemento], _ dia: Date? = nil) -> Rejilla { Rejilla(semanaDe: dia ?? f(1, 13), elementos: e, calendario: cal) }
+    var alm: Almanaque { Almanaque(cal) }
+    func n(_ mes: Int, _ dia: Int, ano: Int = 2027) -> Int { alm.numero(f(mes, dia, ano: ano)) }
+    func rejilla(_ e: [Elemento], _ dia: Date? = nil) -> Rejilla {
+        let a = alm.comienzoSemana(alm.numero(dia ?? f(1, 13)))
+        return Rejilla(dias: a...(a + 6), elementos: e, almanaque: alm)
+    }
 
-    @Test func empiezaEnLunes() {
-        #expect(rejilla([]).dias.first == f(1, 11))
-        #expect(Rejilla(semanaDe: f(1, 1), elementos: [], calendario: cal).dias.first == f(12, 28, ano: 2026))
+    @Test func cuentaLosDias() {
+        #expect(n(1, 1, ano: 2001) == 0 && Almanaque.diaDeSemana(n(1, 11)) == 0)
+        #expect(alm.comienzoSemana(n(1, 13)) == n(1, 11) && alm.comienzoSemana(n(1, 11)) == n(1, 11))
+        #expect(alm.comienzoSemana(n(1, 1)) == n(12, 28, ano: 2026))
+        var domingo = cal; domingo.firstWeekday = 1
+        #expect(Almanaque(domingo).comienzoSemana(n(1, 13)) == n(1, 10))
+        // Ida y vuelta durante diez años, con sus cambios de hora.
+        #expect((9000...12650).allSatisfy { alm.numero(alm.fecha($0)) == $0 && cal.component(.hour, from: alm.fecha($0)) == 0 })
+    }
+
+    @Test func cuadraLosMeses() {
+        let enero = alm.mes(de: n(1, 20))
+        #expect(enero.primero == n(1, 1) && enero.ultimo == n(1, 31) && enero.inicio == n(12, 28, ano: 2026) && enero.filas == 5)
+        #expect(alm.mes(de: n(2, 1)).filas == 4 && alm.mes(de: n(5, 9)).filas == 6)
+        #expect(alm.sumar(meses: 1, a: n(1, 31)) == n(2, 28))
+    }
+
+    @Test func ordenaLasCasillasDelMes() {
+        let r = Rejilla(dias: n(1, 11)...n(1, 24), elementos: [
+            e("viaje", f(1, 15), f(1, 19, 23, 59), entero: true), e("a", f(1, 18, 9), f(1, 18, 10)), e("b", f(1, 18, 12), f(1, 18, 13)),
+            e("c", f(1, 18, 15), f(1, 18, 16)), e("d", f(1, 18, 17), f(1, 18, 18)), e("noche", f(1, 12, 23), f(1, 13, 2)),
+        ], almanaque: alm)
+        #expect(r.barras.map(\.id).sorted() == ["viaje@\(n(1, 11))", "viaje@\(n(1, 18))"])
+        #expect(r.barras.first { $0.semana == n(1, 18) }.map { $0.desde == n(1, 18) && $0.hasta == n(1, 19) } == true)
+        #expect(["a#0", "b#0", "c#0", "d#0"].map { r.huecos[$0] } == [1, 2, 3, 4])
+        #expect(r.huecos["noche#0"] == 0 && r.huecos["noche#1"] == nil)
+        #expect(r.escondidos(n(1, 18), maximo: 5) == 0 && r.cabe(4, en: n(1, 18)...n(1, 18), maximo: 5))
+        // Con cuatro líneas caben tres y la última dice «2 más».
+        #expect(r.escondidos(n(1, 18), maximo: 4) == 2 && r.cabe(2, en: n(1, 18)...n(1, 18), maximo: 4) && !r.cabe(3, en: n(1, 18)...n(1, 18), maximo: 4))
+        #expect(r.escondidos(n(1, 19), maximo: 4) == 0)
+    }
+
+    @Test func mueveLosDeDiaCompleto() {
+        let r = rejilla([]), m = r.mover(e("x", f(3, 27), f(3, 27, 23, 59), entero: true), dias: 2)
+        #expect(m.inicio == f(3, 29) && m.fin == f(3, 29, 23, 59))
+    }
+
+    @Test func unaSemanaPuedeEmpezarCualquierDia() {
+        let r = Rejilla(dias: n(1, 14)...n(1, 20), elementos: [e("a", f(1, 13, 23), f(1, 14, 1)), e("b", f(1, 20, 10), f(1, 20, 11))], almanaque: alm)
+        #expect(r.piezas.map(\.dia) == [n(1, 14), n(1, 20)] && r.piezas[0].id == "a#1")
     }
 
     @Test func reparteLosQueCoinciden() {
@@ -141,7 +183,7 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
     @Test func parteLosQueCruzanMedianoche() {
         let r = rejilla([e("noche", f(1, 12, 23), f(1, 13, 2)), e("justo", f(1, 14, 22), f(1, 15))])
         let n = r.piezas.filter { $0.elemento.id == "noche" }
-        #expect(n.map(\.dia) == [1, 2] && n[0].hasta == 1440 && n[1].desde == 0 && n[1].hasta == 120)
+        #expect(n.map(\.dia) == [self.n(1, 12), self.n(1, 13)] && n[0].hasta == 1440 && n[1].desde == 0 && n[1].hasta == 120)
         #expect(n[0].esInicio && !n[0].esFin && !n[1].esInicio && n[1].esFin)
         let j = r.piezas.filter { $0.elemento.id == "justo" }
         #expect(j.count == 1 && j[0].hasta == 1440 && j[0].esFin)
@@ -149,8 +191,8 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
 
     @Test func recortaLoQueVieneDeLaSemanaAnterior() {
         let r = rejilla([e("dom", f(1, 10, 23), f(1, 11, 1)), e("viaje", f(1, 9), f(1, 12, 23, 59), entero: true), e("fuera", f(1, 9, 10), f(1, 9, 11))])
-        #expect(r.piezas.count == 1 && r.piezas[0].dia == 0 && r.piezas[0].hasta == 60 && !r.piezas[0].esInicio)
-        #expect(r.franjas.count == 1 && r.franjas[0].desde == 0 && r.franjas[0].hasta == 1)
+        #expect(r.piezas.count == 1 && r.piezas[0].dia == n(1, 11) && r.piezas[0].hasta == 60 && !r.piezas[0].esInicio)
+        #expect(r.franjas.count == 1 && r.franjas[0].desde == n(1, 9) && r.franjas[0].hasta == n(1, 12))
     }
 
     @Test func apilaLosDeDiaCompleto() {
@@ -178,10 +220,10 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
 
     @Test func pintaUnHuecoEnLosDosSentidos() {
         let r = rejilla([])
-        let abajo = r.hueco(dia: 1, de: 607, a: 688), arriba = r.hueco(dia: 1, de: 688, a: 607)
+        let abajo = r.hueco(dia: n(1, 12), de: 607, a: 688), arriba = r.hueco(dia: n(1, 12), de: 688, a: 607)
         #expect(abajo.inicio == f(1, 12, 10) && abajo.fin == f(1, 12, 11, 30))
         #expect(arriba == abajo)
-        #expect(r.hueco(dia: 0, de: 1439, a: 1440).fin == f(1, 12))
+        #expect(r.hueco(dia: n(1, 11), de: 1439, a: 1440).fin == f(1, 12))
     }
 
     /// El 28 de marzo de 2027, a las 2:00 pasan a ser las 3:00.
@@ -189,11 +231,42 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         let r = rejilla([e("a", f(3, 27, 10), f(3, 27, 11))], f(3, 27))
         let m = r.mover(r.piezas[0], dias: 1, minutos: 0)
         #expect(m.inicio == f(3, 28, 10) && m.fin == f(3, 28, 11))
-        #expect(r.fin == f(3, 29))
+        #expect(r.dias.upperBound == n(3, 28))
+    }
+}
+
+@Suite struct PeriodoTests {
+    @Test func vaYVuelveDeFirestore() throws {
+        let alm = Almanaque(), hoy = alm.numero(.now)
+        let p = Periodo(nombre: "Exámenes", desde: hoy + 9, hasta: hoy, color: 3)
+        #expect(p.desde == hoy && p.dias.count == 10)
+        let doc: [String: Any] = ["documents": [["name": "projects/x/databases/(default)/documents/usuarios/u/periodos/\(p.id.uuidString)", "fields": p.campos],
+                                                ["name": "a/b/roto", "fields": [:] as [String: Any]]], "nextPageToken": "t"]
+        let r = try Periodo.leer(JSONSerialization.data(withJSONObject: doc))
+        #expect(r.periodos == [p] && r.siguiente == "t")
+        #expect(try Periodo.leer(Data("{}".utf8)).periodos.isEmpty)
+        #expect(Periodo.texto(0) == "2001-01-01" && Periodo.numero("2027-02-28").map(Periodo.texto) == "2027-02-28" && Periodo.numero("2027-13-01") == nil)
+    }
+}
+
+@Suite struct CuentasTests {
+    func c(_ n: String, _ k: String) -> Coleccion { Coleccion(id: n + k, nombre: n, cuenta: k, tipo: .calendario, tinte: Tinte(hex: 0x3E7BFA), editable: true) }
+
+    @Test func agrupaYNombra() {
+        #expect(c("a@b.es", "a@b.es").nombreVisible == "Principal" && c("a@b.es", "Google").nombreVisible == "a" && c("Casa", "x").nombreVisible == "Casa")
+        let todos = [c("Guardias", "z@b.es"), c("z@b.es", "z@b.es"), c("Clínica", "a@b.es")]
+        #expect(Cuentas.agrupar(todos).map(\.nombre) == ["a@b.es", "z@b.es"])
+        #expect(Cuentas.agrupar(todos)[1].colecciones.map(\.nombreVisible) == ["Principal", "Guardias"])
+        #expect(Cuentas.agrupar(todos, buscando: "clinica").flatMap(\.colecciones).count == 1 && Cuentas.agrupar(todos, buscando: "z@").count == 1)
     }
 }
 
 @Suite struct DetallesTests {
+    @Test func entiendeLaHoraEscrita() {
+        let casos: [(String, Int?)] = [("9", 540), ("930", 570), ("9:30", 570), ("21.05", 1265), (" 0:00 ", 0), ("24", nil), ("9:75", nil), ("hola", nil), ("", nil)]
+        for (t, r) in casos { #expect(Texto.hora(t).map { $0.0 * 60 + $0.1 } == r, "\(t)") }
+    }
+
     @Test func nombraLosAvisos() {
         #expect(Antelacion.texto(0, todoElDia: false) == "A la hora")
         #expect(Antelacion.texto(90, todoElDia: false) == "1 h 30 min antes")

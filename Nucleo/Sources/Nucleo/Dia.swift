@@ -27,7 +27,7 @@ public enum Tramo: Identifiable, Hashable, Sendable {
 }
 
 /// Un día ya organizado: a la izquierda lo que no tiene hora, a la derecha la línea de tiempo.
-public struct Dia: Sendable {
+public struct Dia: Hashable, Sendable {
     public let fecha: Date
     public let conHora: [Elemento]
     /// Recordatorios de hoy sin hora y los que quedaron de días anteriores.
@@ -101,6 +101,19 @@ public enum Texto {
     }
     public static func libre(_ minutos: Int) -> String {
         duracion(minutos) + (minutos == 60 ? " libre" : " libres")
+    }
+    /// «9», «930», «9:30» o «9.30».
+    public static func hora(_ texto: String) -> (Int, Int)? {
+        let partes = texto.split { !$0.isASCII || !$0.isNumber }.map(String.init)
+        let h: Int?, m: Int?
+        switch partes.count {
+        case 1 where partes[0].count > 2: h = Int(partes[0].dropLast(2)); m = Int(partes[0].suffix(2))
+        case 1: h = Int(partes[0]); m = 0
+        case 2: h = Int(partes[0]); m = Int(partes[1])
+        default: return nil
+        }
+        guard let h, let m, (0..<24).contains(h), (0..<60).contains(m) else { return nil }
+        return (h, m)
     }
     static func cuenta(_ n: Int, _ uno: String, _ varios: String) -> String? {
         n == 0 ? nil : "\(n) \(n == 1 ? uno : varios)"
