@@ -88,18 +88,29 @@ struct Escalon: ViewModifier {
     }
 }
 
-/// Aparece desde abajo, o desde donde se diga, por turnos, la primera vez que se ve.
+/// Aparece desde abajo, o desde donde se diga, por turnos: la primera vez que se ve y cada vez que cambia `vez`.
 struct Aparece: ViewModifier {
     let turno: Int
     var espera = 0.0
     var escalon = 0.016
     var desde = CGSize(width: 0, height: 8)
+    var vez = ""
     @State private var dentro = false
     @Environment(\.accessibilityReduceMotion) private var quieto
 
     func body(content: Content) -> some View {
         content.opacity(dentro ? 1 : 0).offset(dentro || quieto ? .zero : desde)
-            .onAppear { trasPintar { withAnimation(quieto ? .easeOut(duration: 0.14) : .suave.delay(espera + Double(min(turno, 20)) * escalon)) { dentro = true } } }
+            .onAppear(perform: entrar)
+            .onChange(of: vez) {
+                var seco = Transaction()
+                seco.disablesAnimations = true
+                withTransaction(seco) { dentro = false }
+                entrar()
+            }
+    }
+
+    private func entrar() {
+        trasPintar { withAnimation(quieto ? .easeOut(duration: 0.14) : .suave.delay(espera + Double(min(turno, 20)) * escalon)) { dentro = true } }
     }
 }
 
@@ -110,8 +121,8 @@ extension EnvironmentValues {
 
 extension View {
     func escalon(_ turno: Int) -> some View { modifier(Escalon(turno: turno)) }
-    func aparece(_ turno: Int, espera: Double = 0, escalon: Double = 0.016, desde: CGSize = CGSize(width: 0, height: 8)) -> some View {
-        modifier(Aparece(turno: turno, espera: espera, escalon: escalon, desde: desde))
+    func aparece(_ turno: Int, espera: Double = 0, escalon: Double = 0.016, desde: CGSize = CGSize(width: 0, height: 8), vez: String = "") -> some View {
+        modifier(Aparece(turno: turno, espera: espera, escalon: escalon, desde: desde, vez: vez))
     }
     /// Se aplasta un instante al viajar, como una gota.
     func gota<V: Equatable>(_ valor: V, x: Double, y: Double) -> some View { modifier(Gota(valor: valor, pico: CGSize(width: x, height: y))) }

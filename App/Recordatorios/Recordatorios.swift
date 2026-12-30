@@ -115,8 +115,10 @@ final class Recordatorios {
 
     func ver(lista id: String?) {
         guard id != lista else { return }
-        guardarYa()
-        withAnimation(.amplio) { lista = id; conAntiguos = false; antiguos = []; componer() }
+        alSoltarTexto { [self] in
+            guardarYa()
+            withAnimation(.amplio) { lista = id; conAntiguos = false; antiguos = []; componer() }
+        }
     }
 
     func ver(_ o: Agrupacion) {
@@ -133,9 +135,10 @@ final class Recordatorios {
 
     func elegir(_ id: String?) {
         guard id != seleccion else { return }
-        soltarTexto()
-        guardarYa()
-        withAnimation(.vivo) { tomar(id) }
+        alSoltarTexto { [self] in
+            guardarYa()
+            withAnimation(.vivo) { tomar(id) }
+        }
     }
 
     private func tomar(_ id: String?) {
@@ -153,7 +156,15 @@ final class Recordatorios {
     func escribirNuevo() { pideNuevo += 1 }
     func escribirTitulo() { if edicion != nil { pideTitulo += 1 } }
     func escapar() { cierra += 1; soltarTexto() }
-    private func soltarTexto() { if NSApp.keyWindow?.firstResponder is NSText { NSApp.keyWindow?.makeFirstResponder(nil) } }
+    private var escribiendo: Bool { NSApp.keyWindow?.firstResponder is NSText }
+    private func soltarTexto() { if escribiendo { NSApp.keyWindow?.makeFirstResponder(nil) } }
+
+    /// Un campo a medio escribir anota lo suyo al perder el cursor: hay que dejarle antes de cambiar de recordatorio.
+    private func alSoltarTexto(_ accion: @escaping @MainActor () -> Void) {
+        guard escribiendo else { return accion() }
+        soltarTexto()
+        trasPintar(accion)
+    }
 
     // MARK: Cambiar
 

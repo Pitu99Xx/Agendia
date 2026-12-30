@@ -2,6 +2,7 @@ import Nucleo
 import SwiftUI
 
 /// Todo lo de un recordatorio. Lo que se cambia se guarda solo.
+/// Al elegir otro no se crea de nuevo, que se nota: cambia lo que dice y sus filas vuelven a entrar.
 struct DetalleVista: View {
     let modelo: Modelo
     let e: Elemento
@@ -12,7 +13,7 @@ struct DetalleVista: View {
         let r = modelo.recordatorios
         ScrollView {
             VStack(alignment: .leading, spacing: 7) {
-                TituloCampo(recordatorios: r, titulo: campo(\.titulo)).padding(.horizontal, 6).padding(.bottom, 7).llega(0)
+                TituloCampo(recordatorios: r, titulo: campo(\.titulo)).padding(.horizontal, 6).padding(.bottom, 7).llega(0, e.id)
                 Group {
                     Fila("list.bullet", "Lista", menu: {
                         Picker("Lista", selection: campo(\.coleccion)) { ForEach(r.listas.filter { $0.editable || $0.id == e.coleccion.id }) { Text($0.nombre).tag($0) } }.pickerStyle(.inline).labelsHidden()
@@ -22,19 +23,19 @@ struct DetalleVista: View {
                             Text(e.coleccion.nombre).lineLimit(1)
                         }
                     }
-                    .llega(1)
-                    fecha(r).llega(2)
+                    .llega(1, e.id)
+                    fecha(r).llega(2, e.id)
                     if e.inicio != nil {
-                        hora(r).transition(.fila).llega(3)
-                        if !e.sinHora { aviso(r).transition(.fila).llega(4) }
+                        hora(r).transition(.fila).llega(3, e.id)
+                        if !e.sinHora { aviso(r).transition(.fila).llega(4, e.id) }
                         FilasRepeticion(repeticion: campo(\.repeticion), desde: e.inicio, propia: r.original?.repeticion.ritmo == .propia,
-                                        abierta: Binding(get: { panel == .hasta }, set: { panel = $0 ? .hasta : nil })).transition(.fila).llega(5)
+                                        abierta: Binding(get: { panel == .hasta }, set: { panel = $0 ? .hasta : nil })).transition(.fila).llega(5, e.id)
                     }
                     Fila("flag", "Prioridad", menu: {
                         Picker("Prioridad", selection: campo(\.prioridad)) { ForEach(Prioridad.allCases, id: \.self) { Text($0.nombre).tag($0) } }.pickerStyle(.inline).labelsHidden()
-                    }) { Text(e.prioridad.nombre).apagado(e.prioridad == .ninguna) }.llega(6)
-                    SubtareasCaja(recordatorios: r, e: e).llega(7)
-                    NotasCaja(notas: Binding(get: { e.notas ?? "" }, set: { t in r.editar { $0.notas = t.isEmpty ? nil : t } })).llega(8)
+                    }) { Text(e.prioridad.nombre).apagado(e.prioridad == .ninguna) }.llega(6, e.id)
+                    SubtareasCaja(recordatorios: r, e: e).llega(7, e.id)
+                    NotasCaja(notas: Binding(get: { e.notas ?? "" }, set: { t in r.editar { $0.notas = t.isEmpty ? nil : t } })).llega(8, e.id)
                 }
                 .disabled(!e.modificable)
                 HStack {
@@ -44,10 +45,9 @@ struct DetalleVista: View {
                         Text("Hecho: \(Cuando.texto(c, conHora: false, ahora: .now).lowercased())").font(.system(size: 12)).foregroundStyle(.secondary).padding(.trailing, 8)
                     }
                 }
-                .llega(9)
+                .llega(9, e.id)
             }
             .padding(14).padding(.top, 6)
-            .id(e.id)
         }
         .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
         .clipShape(.rect(cornerRadius: 24))
@@ -78,7 +78,7 @@ struct DetalleVista: View {
                 if e.sinHora {
                     Text("Añadir").apagado(true)
                 } else {
-                    HoraCampo(fecha: Binding(get: { e.inicio ?? .now }, set: { d in r.editar { $0.inicio = d } }), calendario: .current)
+                    HoraCampo(fecha: Binding(get: { e.inicio ?? .now }, set: { d in r.editar { $0.inicio = d } }), calendario: .current).id(e.id)
                     BotonQuitar("Quitar la hora") { r.editar { $0.poner(hora: false) } }
                 }
             }
@@ -164,6 +164,7 @@ private struct SubtareasCaja: View {
             }
             .frame(minHeight: 28)
         }
+        .onChange(of: e.id) { nueva = "" }
     }
 }
 
@@ -204,5 +205,5 @@ private struct SubtareaFila: View {
 
 private extension View {
     /// Al elegir otro, sus filas entran por la derecha una detrás de otra.
-    func llega(_ turno: Int) -> some View { aparece(turno, escalon: 0.022, desde: CGSize(width: 14, height: 0)) }
+    func llega(_ turno: Int, _ id: String) -> some View { aparece(turno, escalon: 0.022, desde: CGSize(width: 14, height: 0), vez: id) }
 }
