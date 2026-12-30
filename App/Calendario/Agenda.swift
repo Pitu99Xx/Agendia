@@ -246,7 +246,8 @@ final class Agenda {
 
     func anotar(altura y: Double) {
         altura = y
-        if camara.lienzo == .mes, alturaMes != y { alturaMes = y }
+        // Mientras el mes se encoge hacia el año, la medida tiembla: no cuenta.
+        if camara.modo == .mes, abs(alturaMes - y) > 0.5 { alturaMes = y }
     }
 
     /// Si la hoja aún se estaba corriendo, se da por llegada.
