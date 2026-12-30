@@ -2,24 +2,15 @@
 
 Lo que se va acumulando para probarlo todo de una vez. Lo que esté bien se borra de aquí.
 
-## Instalado en tu Mac
+## Corregido, por volver a mirar
 
-Está en tu carpeta Aplicaciones (la de tu usuario), ya abierto.
+1. **Icono:** más grande y con los colores planos. Míralo en el Dock a su tamaño normal.
+2. **Hoy:** con dos dedos sobre los días, la marca va hacia donde van los dedos.
+3. **Ficha del evento:** en «Calendario» se lee el nombre entero, con la cuenta debajo.
 
-1. **Icono:** aparece en el Dock.
-2. **Barra lateral:** pasa varias veces de Hoy a Calendario. No parpadea.
-3. **Hoy:** ← y → cambian de día; las flechas de la semana, de semana; con dos dedos sobre los días, la marca va hacia donde van los dedos.
-4. **Semana con el trackpad:** despacio, con impulso y varias veces seguidas. Puede quedar empezando en cualquier día; ← y → la devuelven al lunes.
-5. **Vibraciones:** una por día, que se note sin molestar. Al soltar y seguir por inercia no debe vibrar.
-6. **Ficha del evento:** se lee bien en claro y en oscuro; cambia fecha, hora, aviso y repetición.
-7. **Calendarios:** se encuentran rápido al crear; en la barra lateral, pliega y oculta una cuenta.
-8. **Mes:** arrastra un evento a otro día, doble clic para crear, «N más» y el número del día.
-9. **Año:** entra y sale pulsando un mes; pinta un periodo, ponle nombre y color y bórralo.
-10. **Periodos:** siguen ahí al cerrar y volver a abrir la app.
+## Recordatorios
 
-## Escrito, sin instalar: Recordatorios
-
-Aún no se ha compilado en tu Mac: puede cambiar algo antes de que lo pruebes.
+Comprobado en el Mac con datos inventados. Falta con los tuyos.
 
 1. **Pruebas → «Probar listas y recordatorios completos».** Hazla la primera. Crea una lista propia, lo prueba todo dentro y la borra. Copia los resultados.
 2. **Recordatorios:** están todos, por lista y por fecha. Al cambiar entre las dos vistas, las filas se recolocan.
@@ -32,6 +23,7 @@ Aún no se ha compilado en tu Mac: puede cambiar algo antes de que lo pruebes.
 9. **Teclado:** ↑ y ↓ eligen, espacio completa, Intro edita el título, retroceso elimina, ⌘Z deshace.
 10. **Listas:** «+» para crear; clic derecho para cambiar nombre y color o eliminar. Al eliminar tienes 6 segundos para deshacer: después se borra también en el iPhone.
 11. **Contadores:** los de Hoy y los de cada lista cuadran.
+12. **Fluidez:** pasa de una lista a otra y a todas. Es el cambio que más le cuesta: di si notas algún tirón.
 
 ## Bocetos por aprobar
 
