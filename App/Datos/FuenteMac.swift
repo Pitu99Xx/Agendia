@@ -14,7 +14,7 @@ struct Permisos: Equatable {
     var sinPreguntar: Bool { calendario == .notDetermined || recordatorios == .notDetermined }
 }
 
-/// Todas las cuentas del Mac, a través de EventKit. Por ahora solo lee; escribir llega en las fases 2 y 3.
+/// Todas las cuentas del Mac, a través de EventKit. Escribir eventos está en `EscrituraMac.swift`; los recordatorios llegan en la fase 3.
 @MainActor
 final class FuenteMac: FuenteAgenda {
     static let haCambiado = Notification.Name.EKEventStoreChanged
@@ -71,11 +71,15 @@ extension Coleccion {
 extension Elemento {
     nonisolated init(_ e: EKEvent) {
         // Los eventos repetidos comparten identificador: la fecha los distingue.
-        self.init(id: "\(e.calendarItemIdentifier)|\(e.occurrenceDate?.timeIntervalSince1970 ?? 0)",
+        let deSerie = e.hasRecurrenceRules || e.isDetached
+        self.init(id: deSerie ? "\(e.calendarItemIdentifier)|\(e.occurrenceDate?.timeIntervalSince1970 ?? 0)" : e.calendarItemIdentifier,
                   tipo: MarcaBloque.id(en: e.url) == nil ? .evento : .bloque,
                   titulo: e.title ?? "Sin título", coleccion: Coleccion(e.calendar, .calendario),
                   inicio: e.startDate, fin: e.endDate, sinHora: e.isAllDay,
                   lugar: e.location.flatMap { $0.isEmpty ? nil : $0 }, enlace: e.url)
+        repetido = deSerie
+        conInvitados = e.hasAttendees
+        ajeno = e.hasAttendees && e.organizer.map { !$0.isCurrentUser } ?? false
     }
 
     nonisolated init(_ r: EKReminder) {

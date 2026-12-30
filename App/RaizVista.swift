@@ -48,10 +48,12 @@ struct DentroVista: View {
         } detail: {
             if modelo.seccion == .pruebas {
                 PruebasVista(mac: modelo.mac)
-            } else if modelo.permisos.completos {
-                HoyVista()
-            } else {
+            } else if !modelo.permisos.completos {
                 PermisosVista()
+            } else if modelo.seccion == .calendario {
+                CalendarioVista(agenda: modelo.agenda)
+            } else {
+                HoyVista()
             }
         }
         .task { await modelo.cargar() }

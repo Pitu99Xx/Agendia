@@ -225,6 +225,8 @@ Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar 
 ## Pendiente
 
 - **Fase 1, cerrada** (30 de diciembre de 2026). La app compila con Xcode 27.3, se entra con correo o con Google y Hoy enseña el día real, solo en lectura.
+- **Fase 2, en curso.** Primera entrega escrita y compilada: Día y Semana, con crear, mover, alargar, editar, eliminar y deshacer. Los eventos repetidos preguntan «solo este» o «este y los siguientes», y los que tienen invitados piden confirmación. Probada con ratón simulado y un calendario inventado; falta usarla con los calendarios reales. Siguen: crear repeticiones, avisos, zonas horarias y colores; después, mes y año.
+- **Por vigilar:** en las pruebas simuladas, alargar un evento justo después de deshacer abrió dos veces un borrador vacío en vez de alargarlo. No se guarda nada y no se ha podido repetir a propósito.
 - **Pruebas en las cuentas reales, superadas** (30 de diciembre de 2026). En Google, la universidad e iCloud se puede crear, mover, leer y borrar un evento; la marca de bloque se conserva y ni el identificador del Mac ni el del servidor cambian tras unos 25 segundos de sincronización. Crear, completar y borrar recordatorios funciona en iCloud.
 - **Fecha de los recordatorios:** Recordatorios ofrece una sola fecha, y Agendia usa esa.
 - **Firebase, comprobado con una cuenta real:** entrar, guardar, leer y borrar funcionan, y lo de otra persona está cerrado. Se puede entrar sin haber confirmado el correo; es a propósito.

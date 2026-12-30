@@ -108,3 +108,87 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         #expect(ErrorAcceso(cuerpo: Data("<html>".utf8)) == .otro("desconocido"))
     }
 }
+
+@Suite struct RejillaTests {
+    let cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Europe/Madrid")!
+        c.firstWeekday = 2; c.minimumDaysInFirstWeek = 4
+        return c
+    }()
+    let col = Coleccion(id: "c", nombre: "Personal", cuenta: "x", tipo: .calendario, tinte: Tinte(rojo: 0, verde: 0, azul: 1), editable: true)
+
+    func f(_ mes: Int, _ dia: Int, _ h: Int = 0, _ m: Int = 0, ano: Int = 2027) -> Date {
+        cal.date(from: DateComponents(year: ano, month: mes, day: dia, hour: h, minute: m))!
+    }
+    func e(_ id: String, _ a: Date, _ b: Date, entero: Bool = false) -> Elemento {
+        Elemento(id: id, tipo: .evento, titulo: id, coleccion: col, inicio: a, fin: b, sinHora: entero)
+    }
+    func rejilla(_ e: [Elemento], _ dia: Date? = nil) -> Rejilla { Rejilla(semanaDe: dia ?? f(1, 13), elementos: e, calendario: cal) }
+
+    @Test func empiezaEnLunes() {
+        #expect(rejilla([]).dias.first == f(1, 11))
+        #expect(Rejilla(semanaDe: f(1, 1), elementos: [], calendario: cal).dias.first == f(12, 28, ano: 2026))
+    }
+
+    @Test func reparteLosQueCoinciden() {
+        let r = rejilla([e("a", f(1, 12, 10), f(1, 12, 12)), e("b", f(1, 12, 11), f(1, 12, 13)), e("c", f(1, 12, 12), f(1, 12, 13)), e("d", f(1, 12, 13), f(1, 12, 14))])
+        let p = Dictionary(uniqueKeysWithValues: r.piezas.map { ($0.elemento.id, $0) })
+        #expect(p["a"]!.columnas == 2 && p["a"]!.columna == 0 && p["b"]!.columna == 1 && p["c"]!.columna == 0)
+        #expect(p["d"]!.columnas == 1)
+    }
+
+    @Test func parteLosQueCruzanMedianoche() {
+        let r = rejilla([e("noche", f(1, 12, 23), f(1, 13, 2)), e("justo", f(1, 14, 22), f(1, 15))])
+        let n = r.piezas.filter { $0.elemento.id == "noche" }
+        #expect(n.map(\.dia) == [1, 2] && n[0].hasta == 1440 && n[1].desde == 0 && n[1].hasta == 120)
+        #expect(n[0].esInicio && !n[0].esFin && !n[1].esInicio && n[1].esFin)
+        let j = r.piezas.filter { $0.elemento.id == "justo" }
+        #expect(j.count == 1 && j[0].hasta == 1440 && j[0].esFin)
+    }
+
+    @Test func recortaLoQueVieneDeLaSemanaAnterior() {
+        let r = rejilla([e("dom", f(1, 10, 23), f(1, 11, 1)), e("viaje", f(1, 9), f(1, 12, 23, 59), entero: true), e("fuera", f(1, 9, 10), f(1, 9, 11))])
+        #expect(r.piezas.count == 1 && r.piezas[0].dia == 0 && r.piezas[0].hasta == 60 && !r.piezas[0].esInicio)
+        #expect(r.franjas.count == 1 && r.franjas[0].desde == 0 && r.franjas[0].hasta == 1)
+    }
+
+    @Test func apilaLosDeDiaCompleto() {
+        let r = rejilla([e("x", f(1, 11), f(1, 13, 23, 59), entero: true), e("y", f(1, 12), f(1, 12, 23, 59), entero: true), e("z", f(1, 14), f(1, 14, 23, 59), entero: true)])
+        #expect(Dictionary(uniqueKeysWithValues: r.franjas.map { ($0.id, $0.fila) }) == ["x": 0, "y": 1, "z": 0])
+    }
+
+    @Test func mueveConservandoLaDuracion() {
+        let r = rejilla([e("a", f(1, 12, 10, 10), f(1, 12, 11))])
+        let p = r.piezas[0]
+        #expect(r.mover(p, dias: 0, minutos: 3) == p.elemento)
+        let otroDia = r.mover(p, dias: 2, minutos: 0)
+        #expect(otroDia.inicio == f(1, 14, 10, 10) && otroDia.fin == f(1, 14, 11))
+        let abajo = r.mover(p, dias: 0, minutos: 62)
+        #expect(abajo.inicio == f(1, 12, 11, 15) && abajo.fin == f(1, 12, 12, 5))
+        #expect(r.mover(p, dias: 99, minutos: 9999).inicio == f(1, 17, 23, 45))
+    }
+
+    @Test func alargaYAcortaConUnMinimo() {
+        let r = rejilla([e("a", f(1, 12, 10), f(1, 12, 11))])
+        #expect(r.alargar(r.piezas[0], minutos: 40).fin == f(1, 12, 11, 45))
+        #expect(r.alargar(r.piezas[0], minutos: -500).fin == f(1, 12, 10, 15))
+        #expect(r.alargar(r.piezas[0], minutos: 5000).fin == f(1, 13))
+    }
+
+    @Test func pintaUnHuecoEnLosDosSentidos() {
+        let r = rejilla([])
+        let abajo = r.hueco(dia: 1, de: 607, a: 688), arriba = r.hueco(dia: 1, de: 688, a: 607)
+        #expect(abajo.inicio == f(1, 12, 10) && abajo.fin == f(1, 12, 11, 30))
+        #expect(arriba == abajo)
+        #expect(r.hueco(dia: 0, de: 1439, a: 1440).fin == f(1, 12))
+    }
+
+    /// El 28 de marzo de 2027, a las 2:00 pasan a ser las 3:00.
+    @Test func respetaElCambioDeHora() {
+        let r = rejilla([e("a", f(3, 27, 10), f(3, 27, 11))], f(3, 27))
+        let m = r.mover(r.piezas[0], dias: 1, minutos: 0)
+        #expect(m.inicio == f(3, 28, 10) && m.fin == f(3, 28, 11))
+        #expect(r.fin == f(3, 29))
+    }
+}

@@ -40,6 +40,13 @@ public struct Elemento: Identifiable, Hashable, Sendable {
     public var hecho: Bool
     public var lugar: String?
     public var enlace: URL?
+    /// Forma parte de una serie que se repite.
+    public var repetido = false
+    public var conInvitados = false
+    /// Lo organiza otra persona: aquí solo se puede ver.
+    public var ajeno = false
+
+    public var modificable: Bool { coleccion.editable && !ajeno }
 
     public init(id: String, tipo: Tipo, titulo: String, coleccion: Coleccion, inicio: Date? = nil, fin: Date? = nil,
                 sinHora: Bool = false, hecho: Bool = false, lugar: String? = nil, enlace: URL? = nil) {
@@ -49,9 +56,19 @@ public struct Elemento: Identifiable, Hashable, Sendable {
     }
 }
 
+public enum Alcance: Sendable { case este, siguientes }
+
 /// De dónde salen los datos. Hoy, del Mac; mañana podría ser otro servicio.
 @MainActor
 public protocol FuenteAgenda: AnyObject {
     func colecciones() -> [Coleccion]
     func elementos(del dia: Date) async -> [Elemento]
+    func eventos(desde: Date, hasta: Date) -> [Elemento]
+    /// El calendario en el que se crea si no se elige otro.
+    var calendarioHabitual: Coleccion? { get }
+    func crear(_ e: Elemento) throws -> Elemento
+    /// Solo escribe lo que ha cambiado respecto a `original`.
+    func guardar(_ e: Elemento, original: Elemento, alcance: Alcance) throws -> Elemento
+    /// Devuelve cómo recuperarlo, si se puede.
+    func borrar(_ e: Elemento, alcance: Alcance) throws -> (@MainActor () throws -> Void)?
 }
