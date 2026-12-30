@@ -127,6 +127,56 @@ struct Pruebas {
         return r
     }
 
+    /// Hace una lista propia y dentro de ella todo lo que hace la sección Recordatorios, con el mismo código. Al acabar borra esa lista.
+    func recordatorios(_ mac: FuenteMac) async -> [Resultado] {
+        var r: [Resultado] = []
+        func anota(_ titulo: String, _ bien: Bool, _ detalle: String = "") { r.append(Resultado(estado: bien ? .bien : .mal, titulo: titulo, detalle: bien ? "" : detalle)) }
+        var lista: Coleccion
+        do {
+            lista = try mac.crearLista(nombre: Self.aviso, tinte: Periodo.paleta[3])
+        } catch { return [Resultado(estado: .mal, titulo: "Crear una lista", detalle: error.localizedDescription)] }
+        anota("Crear una lista", true)
+        func leer() async -> [Elemento] {
+            // Se lee lo guardado de verdad, no lo que queda en memoria.
+            almacen.reset()
+            return await mac.recordatorios().filter { $0.coleccion.id == lista.id }
+        }
+        do {
+            let cal = Calendar.current, manana = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: .now))!
+            var e = Elemento(id: "", tipo: .recordatorio, titulo: "Prueba", coleccion: lista, inicio: cal.date(bySettingHour: 9, minute: 30, second: 0, of: manana))
+            e.avisos = [10]; e.prioridad = .alta; e.notas = "Nota de prueba"
+            e = try mac.crearRecordatorio(e)
+            var v = await leer().first
+            anota("Crear con hora, aviso, prioridad y notas", v?.inicio == e.inicio && v?.sinHora == false && v?.avisos == [10] && v?.prioridad == .alta && v?.notas == "Nota de prueba", v.map { "vuelve \($0.inicio?.formatted() ?? "sin fecha"), avisos \($0.avisos), prioridad \($0.prioridad.nombre)" } ?? "no aparece")
+            if let antes = v {
+                var n = antes
+                n.titulo = "Prueba cambiada"; n.sinHora = true; n.inicio = manana; n.avisos = []; n.repeticion = Repeticion(.diaria)
+                _ = try mac.guardarRecordatorio(n, original: antes)
+                v = await leer().first
+                anota("Quitar la hora y repetir cada día", v?.titulo == n.titulo && v?.sinHora == true && v?.inicio == manana && v?.repeticion.ritmo == .diaria, v.map { "vuelve \($0.inicio?.formatted() ?? "sin fecha"), \($0.repeticion.ritmo.nombre)" } ?? "no aparece")
+            }
+            if let antes = v {
+                var n = antes
+                n.hecho = true
+                _ = try mac.guardarRecordatorio(n, original: antes)
+                try? await Task.sleep(for: .seconds(2))
+                let todos = await leer(), sigue = todos.first { !$0.hecho }
+                anota("Completar uno que se repite deja pendiente el siguiente", sigue != nil && sigue?.inicio != antes.inicio, "quedan \(todos.count), pendientes \(todos.count { !$0.hecho })")
+                r.append(Resultado(estado: .dato, titulo: "Al repetirse, el identificador", detalle: sigue?.id == antes.id ? "lo conserva el siguiente" : "cambia"))
+            }
+            lista.nombre = Self.aviso + " 2"; lista.tinte = Periodo.paleta[4]
+            try mac.guardarLista(lista)
+            almacen.reset()
+            anota("Cambiar el nombre y el color de la lista", mac.listas().first { $0.id == lista.id }?.nombre == lista.nombre, "no ha cambiado")
+        } catch { anota("Escribir en la lista de prueba", false, error.localizedDescription) }
+        do {
+            try mac.borrarLista(lista)
+            almacen.reset()
+            anota("Borrar la lista", !mac.listas().contains { $0.id == lista.id }, "sigue ahí; bórrala a mano en Recordatorios")
+        } catch { anota("Borrar la lista", false, "\(error.localizedDescription). Bórrala a mano en Recordatorios.") }
+        return r
+    }
+
     // MARK: Nube
 
     func nube(_ cuenta: Cuenta) async -> [Resultado] {

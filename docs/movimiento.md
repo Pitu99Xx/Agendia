@@ -32,7 +32,7 @@ La opacidad no usa muelle: de 110 a 260 ms con salida suave.
 | Cambio de sección | La selección se desliza y el contenido entra en esa dirección | Las secciones siguen vivas y se mueven con `offset` y `opacity`: nada se crea al cambiar |
 | Barra de crear | Se contrae en un botón fuera de Hoy y Recordatorios | `glassEffectID` en un `GlassEffectContainer` |
 | Crear o buscar | La barra crece hasta ser el panel; lo creado vuela a su sitio | `glassEffectID` y `matchedGeometryEffect` |
-| Completar | La casilla se llena y el texto se tacha de izquierda a derecha | Trazo animado con `trim` |
+| Completar | La casilla se llena y el texto se tacha de izquierda a derecha | `Casilla`: trazo animado con `trim`; `tachado`: una línea que crece |
 | Contadores y títulos | El texto antiguo sale y el nuevo entra | `Rueda`, propio |
 | Cambiar de día en Hoy | La marca negra se desliza por la semana; el día entra por el lado al que vas. Con dos dedos sobre los días, un toque del trackpad por cada uno | `offset` y `.transition`; `NSHapticFeedbackManager` |
 | Planificar | «Ahora» se pliega y cada tarjeta se convierte en su bloque de la rejilla de horas; al cerrar, hace el camino inverso | `Layout` propio con cambio animado |
@@ -48,8 +48,8 @@ La opacidad no usa muelle: de 110 a 260 ms con salida suave.
 | Año | El mes se encoge hasta su sitio entre los doce; al pulsar un mes, crece desde ahí | `scaleEffect` y `offset`; cada mes se dibuja en un `Canvas` |
 | Pintar un periodo | El color sigue al puntero día a día, con las fechas al lado | `DragGesture` |
 | Arrastrar un evento | Se eleva y un hueco marca dónde caerá, cada 15 minutos | `DragGesture` |
-| Por lista o por fecha | Las filas se reagrupan | Identidad estable en la lista |
-| Nueva lista | Se abre un hueco en la barra lateral con nombre y color; al guardar, el hueco pasa a ser la lista | Cambio de altura animado y `matchedGeometryEffect` |
+| Por lista o por fecha | Las filas se reagrupan | Una sola lista con identidad estable; la marca de selección conoce la altura de cada fila |
+| Nueva lista | Se abre un hueco en la barra lateral con nombre y color; al guardar, el hueco pasa a ser la lista | `Doblez`, un `Layout` que ocupa solo parte de su altura |
 | Abrir una nota | La tarjeta se expande hasta ser la página | `matchedGeometryEffect` con recorte |
 | Tablero y tabla | Las fichas se convierten en filas | `Layout` propio |
 | Tema | El nuevo tema se abre en círculo desde el cursor | Máscara circular; por probar |

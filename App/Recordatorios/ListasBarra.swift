@@ -47,7 +47,7 @@ struct ListasBarra: View {
     private func abrir(_ l: Coleccion?) {
         let usados = modelo.recordatorios.listas.map(\.tinte)
         withAnimation(.suave) {
-            edicion = EdicionLista(id: l?.id, nombre: l?.nombre ?? "", tinte: l?.tinte ?? Periodo.paleta.first { !usados.contains($0) } ?? Periodo.paleta[usados.count % Periodo.paleta.count])
+            edicion = EdicionLista(id: l?.id, nombre: l?.nombre ?? "", tinte: l?.tinte ?? Periodo.paleta.first { t in !usados.contains { $0.parecido(a: t) } } ?? Periodo.paleta[usados.count % Periodo.paleta.count])
         }
     }
 
@@ -180,7 +180,10 @@ private struct Temblor: ViewModifier {
 
     func body(content: Content) -> some View {
         content.keyframeAnimator(initialValue: 0.0, trigger: veces) { [quieto] v, x in v.offset(x: quieto ? 0 : x) } keyframes: { _ in
-            for x in [-6.0, 5, -3, 0] { CubicKeyframe(x, duration: 0.075) }
+            CubicKeyframe(-6, duration: 0.075)
+            CubicKeyframe(5, duration: 0.075)
+            CubicKeyframe(-3, duration: 0.075)
+            CubicKeyframe(0, duration: 0.075)
         }
     }
 }

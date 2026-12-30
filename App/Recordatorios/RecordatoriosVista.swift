@@ -53,7 +53,7 @@ private struct ListaVista: View {
         ScrollViewReader { lector in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(r.lineas) { l in linea(l, r, vacia).frame(height: l.alto).id(l.id).transition(.offset(y: 10).combined(with: .opacity)) }
+                    ForEach(r.lineas) { l in linea(l, r, vacia).frame(height: l.alto).transition(.offset(y: 10).combined(with: .opacity)) }
                 }
                 .background(alignment: .top) {
                     if let l = r.lineas.first(where: { $0.id == r.seleccion }) {

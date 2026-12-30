@@ -31,7 +31,10 @@ struct PruebasVista: View {
                 elegir("Lista", $lista, todas.filter { $0.tipo == .lista && $0.editable })
                 Button("Probar a escribir un recordatorio") { lanzar("Recordatorio en \(nombre(lista, todas))") { await pruebas.recordatorio(en: lista) } }
                     .disabled(lista.isEmpty)
-            } header: { Text("Recordatorios") }
+                Button("Probar listas y recordatorios completos") { lanzar("Listas y recordatorios") { await pruebas.recordatorios(mac) } }
+            } header: { Text("Recordatorios") } footer: {
+                Text("La segunda prueba crea una lista propia, hace todo dentro de ella y la borra. No toca las tuyas.")
+            }
             Section {
                 Button("Probar a guardar en la nube") { lanzar("Nube") { await pruebas.nube(modelo.cuenta) } }
             } header: { Text("Nube") } footer: {

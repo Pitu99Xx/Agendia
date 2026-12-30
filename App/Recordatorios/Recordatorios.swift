@@ -67,7 +67,9 @@ final class Recordatorios {
         if let lista, !listas.contains(where: { $0.id == lista }) { self.lista = nil }
         while !Task.isCancelled {
             let antes = cambios
-            let nuevos = await fuente.recordatorios(), viejos = conAntiguos ? await fuente.completados(en: lista, limite: 100) : []
+            let nuevos = await fuente.recordatorios()
+            var viejos: [Elemento] = []
+            if conAntiguos { viejos = await fuente.completados(en: lista, limite: 100) }
             guard antes == cambios else { continue }
             let mismo = nuevos == todos && viejos == antiguos
             todos = nuevos; antiguos = viejos
@@ -237,7 +239,7 @@ final class Recordatorios {
         let vecino = visibles.indices.contains(i + 1) ? visibles[i + 1] : i > 0 ? visibles[i - 1] : nil
         aplazar(Borrado(ids: [e.id]) { [self] in
             try fuente.borrarRecordatorio(e)
-            anexos.lista.filter { $0.es(de: e) }.forEach(anexos.borrar)
+            anexos.lista.filter { $0.es(de: e) }.forEach { anexos.borrar($0) }
         }, "Recordatorio eliminado", vecino: e.id == seleccion ? vecino : seleccion) { [self] in tomar(e.id) }
     }
 
@@ -262,7 +264,11 @@ final class Recordatorios {
             cambios += 1
             withAnimation(.suave) {
                 listas = fuente.listas().filter { $0.id != borrado?.lista }
-                let vestir = { (e: Elemento) in var e = e; if e.coleccion.id == l.id { e.coleccion = l }; return e }
+                let vestir = { (e: Elemento) -> Elemento in
+                    var e = e
+                    if e.coleccion.id == l.id { e.coleccion = l }
+                    return e
+                }
                 todos = todos.map(vestir); antiguos = antiguos.map(vestir)
                 tomar(seleccion); componer()
             }
@@ -278,7 +284,7 @@ final class Recordatorios {
         let suyos = (todos + antiguos).filter { $0.coleccion.id == l.id }
         aplazar(Borrado(lista: l.id) { [self] in
             try fuente.borrarLista(l)
-            anexos.lista.filter { a in suyos.contains { a.es(de: $0) } }.forEach(anexos.borrar)
+            anexos.lista.filter { a in suyos.contains { a.es(de: $0) } }.forEach { anexos.borrar($0) }
         }, n == 0 ? "Lista eliminada" : "Lista eliminada, con \(n) \(n == 1 ? "recordatorio" : "recordatorios")", vecino: seleccion) { [self] in
             listas = fuente.listas()
             if era { lista = l.id }

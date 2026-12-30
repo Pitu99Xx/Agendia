@@ -35,7 +35,7 @@ final class Modelo {
     private(set) var permisos = Permisos.actuales
 
     init(fuente otra: (any FuenteAgenda & FuenteRecordatorios)? = nil) {
-        fuente = otra ?? mac
+        if let otra { fuente = otra } else { fuente = mac }
         agenda = Agenda(fuente: fuente)
         recordatorios = Recordatorios(fuente: fuente)
         recordatorios.alCambiar = { [weak self] in Task { await self?.cargarDia() } }
