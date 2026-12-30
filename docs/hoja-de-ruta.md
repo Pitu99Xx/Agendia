@@ -1,6 +1,6 @@
 # Agendia: hoja de ruta
 
-App nativa de organización personal. Empieza en el Mac, une Calendario y Recordatorios de Apple en un solo lugar y está pensada para crecer: iPhone, Apple Watch y módulos propios, como consulta o quirófano.
+App nativa de organización personal. Empieza en el Mac, une Calendario y Recordatorios de Apple en un solo lugar y está pensada para crecer: iPhone, Apple Watch y módulos propios para cualquier otro ámbito.
 
 **Regla de trabajo:** ninguna pantalla se programa sin un diseño que hayas aprobado antes.
 
@@ -8,9 +8,10 @@ App nativa de organización personal. Empieza en el Mac, une Calendario y Record
 
 1. **Tus datos siguen siendo de Apple.** Eventos y recordatorios se leen y escriben donde ya están. Lo que cambies en Agendia aparece en el iPhone, y al revés. Si un día dejas Agendia, no pierdes nada de lo guardado en Calendario y Recordatorios.
 2. **Lo que Apple no permite, lo añade Agendia.** Una capa propia guarda lo extra, enlazado al evento o recordatorio original.
-3. **Todo es un módulo.** Calendario y Recordatorios son los dos primeros. Un módulo nuevo se añade sin rehacer los anteriores.
-4. **Minimalismo.** Una acción principal por pantalla. El cristal se reserva para controles y navegación; el contenido va limpio debajo.
-5. **La animación explica.** Cada movimiento muestra de dónde viene o adónde va algo, y respeta el ajuste «Reducir movimiento».
+3. **Nada depende de un solo equipo.** Todo se guarda en la nube; el Mac solo conserva una copia para trabajar sin conexión.
+4. **Todo es un módulo.** Calendario y Recordatorios son los dos primeros. Un módulo nuevo se añade sin rehacer los anteriores.
+5. **Minimalismo.** Una acción principal por pantalla. El cristal se reserva para controles y navegación; el contenido va limpio debajo.
+6. **La animación explica.** Cada movimiento muestra de dónde viene o adónde va algo, y respeta el ajuste «Reducir movimiento».
 
 ## Dirección visual, según tus referencias
 
@@ -33,10 +34,24 @@ Son referencias de estilo: Agendia tendrá identidad propia, no será una copia.
 | App en tu Mac | Sin caducidad de 7 días para lo que necesita la versión 1 |
 | Calendario y Recordatorios | Funcionan; el Mac te pide permiso |
 | iPhone y Apple Watch | Hay que reinstalar cada 7 días |
-| Sincronización propia por iCloud (CloudKit) y notificaciones push | No disponibles |
+| Iniciar sesión con Apple, almacenamiento propio en iCloud (CloudKit) y notificaciones push | No disponibles |
 | Avisos programados en el propio equipo | Funcionan |
 
-Eventos y recordatorios se sincronizan igualmente, porque de eso se encarga Apple. La limitación solo afecta a los datos propios de Agendia, y se decide en la fase 6.
+## Acceso y nube
+
+**Acceso:** correo y contraseña, o Google. **Servicio:** Firebase (Authentication y Firestore), que cubre ambos, sincroniza entre equipos y ya conoces.
+
+| Dato | Dónde vive |
+|---|---|
+| Eventos de Gmail y de la universidad | En tus cuentas de Google |
+| Eventos y recordatorios de iCloud | En iCloud |
+| Lo propio: subtareas, temporizadores, rutinas, preferencias | En Firebase, accesible solo con tu usuario |
+
+- Agendia lee en el Mac todas las cuentas añadidas en Ajustes del Sistema → Cuentas de Internet, incluidas varias de Google. Entrar en Agendia con Google no añade por sí solo esos calendarios.
+- Los eventos no se copian a Firebase: tener dos originales crearía duplicados y conflictos.
+- Más adelante se puede conectar directamente con Google Calendar, lo que permitiría invitar a personas desde Agendia. La universidad podría tenerlo bloqueado para apps externas.
+
+**Por comprobar al empezar la fase 1:** Firebase recomienda en Mac un permiso de llavero («Keychain Sharing») que, con cuenta gratuita, podría traer también al Mac la caducidad de 7 días. Se prueba lo primero. Si ocurre, la alternativa es usar Firebase a través de su interfaz web (REST) y guardar la sesión sin ese permiso.
 
 ### Límites de Apple con Calendario y Recordatorios
 
@@ -49,6 +64,7 @@ Apple no abre todo a otras apps. Por eso sustituirlas al 100 % no es posible, au
 | Subtareas de Recordatorios | Sin acceso conocido | Versión propia, visible solo en Agendia |
 | Invitar a personas a un evento | Se ven los invitados, no se añaden | Abrir ese evento en Calendario |
 | Compartir listas o calendarios | No accesible | Se hace una vez en la app de Apple |
+| Fecha límite de Recordatorios, distinta de la fecha | Sin acceso documentado que hayamos encontrado | Probar en la fase 1; si no se puede, versión propia |
 
 ## Fases
 
@@ -58,16 +74,16 @@ Apple no abre todo a otras apps. Por eso sustituirlas al 100 % no es posible, au
   - **A · Línea:** el día como línea de tiempo única, casi monocroma.
   - **B · Paneles:** barra lateral, día y calendario plegable.
   - **C · Columnas:** varios días en paralelo con el horario al lado.
-- **0.2 Bocetos:** Hoy, Día, Semana, Mes, Recordatorios, crear y editar, búsqueda, barra de menús y ajustes.
+- **0.2 Bocetos:** inicio de sesión, Hoy, Día, Semana, Mes, Recordatorios, crear y editar, búsqueda, barra de menús y ajustes.
 - **0.3 Prototipo animado:** las transiciones importantes, para probarlas con el ratón.
 
 **Se cierra cuando** apruebas pantallas y movimiento.
 
 ### Fase 1 · Cimientos
 
-Proyecto de Xcode, permisos, sistema de diseño (colores, tipografía, cristal, animaciones), navegación y lectura de tus calendarios y listas reales.
+Prueba de Firebase con cuenta gratuita, proyecto de Xcode, inicio de sesión, permisos, sistema de diseño (colores, tipografía, cristal, animaciones), navegación y lectura de tus calendarios y listas reales.
 
-**Se cierra cuando** abres Agendia en tu Mac y ves tu día de verdad, solo en lectura.
+**Se cierra cuando** entras con tu usuario en tu Mac y ves tu día de verdad, solo en lectura.
 
 ### Fase 2 · Calendario
 
@@ -96,39 +112,41 @@ Recordatorios con inicio y fin, temporizadores personalizados, rutinas, plantill
 
 ### Fase 6 · iPhone
 
-Misma base, interfaz rediseñada para el móvil. Aquí se decide entre reinstalar cada 7 días o pagar la cuenta, y cómo se sincronizan los datos propios.
+Misma base, interfaz rediseñada para el móvil. Aquí se decide entre reinstalar cada 7 días o pagar la cuenta. Los datos propios ya estarán en Firebase.
 
 ### Fase 7 · Apple Watch y widgets
 
 Próximo evento, completar recordatorios y temporizadores desde la muñeca.
 
-### Fase 8 · Módulos profesionales
+### Fase 8 · Nuevos ámbitos
 
-Consulta, quirófanos y otros. Es independiente de las fases 6 y 7: puede adelantarse si te resulta más útil.
-
-**Datos de pacientes:** son datos de salud con protección especial (RGPD). Irían cifrados, separados del resto y nunca en títulos de eventos, que viajan por iCloud. Antes de guardar datos identificables hay que revisar la normativa de tu centro. Los primeros módulos pueden funcionar sin ellos: tiempos, listas de comprobación, huecos.
+Módulos para otras partes de tu vida, personales o profesionales. Muy a futuro; lo único que condiciona hoy es que la base sea modular.
 
 ## Base técnica
 
 - **Swift y SwiftUI**, para compartir la mayor parte entre Mac, iPhone y Watch.
 - **EventKit** para Calendario y Recordatorios.
-- **Base de datos local** (SwiftData) para la capa propia.
+- **Firebase** para el acceso y la capa propia, con copia local para trabajar sin conexión.
 - **macOS 26 o posterior**, el mínimo para Liquid Glass.
 
 ```
 Agendia (app)
 ├── Núcleo        elementos comunes, fechas, búsqueda, avisos
 ├── Diseño        colores, cristal, animaciones, componentes
-├── Datos         conexión con Apple + capa propia
-└── Módulos       Calendario · Recordatorios · Temporizadores · Consulta…
+├── Datos         conexión con Apple + Firebase
+└── Módulos       Calendario · Recordatorios · Temporizadores · …
 ```
 
 Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar y qué acciones ofrece. El resto de la app no necesita conocerlo por dentro.
 
 **Riesgo principal:** los identificadores de Apple pueden cambiar al sincronizar y romper el enlace con la capa propia. Se resuelve y se prueba en la fase 1, antes de construir nada encima.
 
-## Decisiones pendientes
+## Decisiones tomadas
 
-1. Versión de macOS y modelo de Mac. Xcode 27 solo funciona en Mac con chip Apple; con un Mac Intel habría que usar Xcode 26.
-2. Cuentas de calendario que usas (iCloud, Google, Exchange del hospital).
-3. Funciones de Recordatorios que usas a diario, sobre todo etiquetas, secciones, subtareas y listas compartidas.
+- Equipo: MacBook Pro M4 con la última versión de macOS.
+- Calendarios: varias cuentas de Gmail, la de la universidad (Google) y algo en iCloud.
+- Recordatorios: sobre todo listas y fecha límite. El detalle se cierra en la fase 3.
+
+## Pendiente
+
+- Elegir la dirección visual (fase 0.1): [bocetos de la pantalla Hoy](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD).
