@@ -363,7 +363,7 @@ const parse = t => {
   mk.sort((a, b) => a[0] - b[0]); let r = '', p = 0; mk.forEach(([a, b]) => { r += t.slice(p, a); p = a + b; }); r = (r + t.slice(p)).replace(/\s+/g, ' ').trim();
   return { mk, d, s, e: s != null ? Math.min(e ?? s + 60, 1439) : null, t: r };
 };
-const grow = (n, fn) => { const h = n.offsetHeight; n.getAnimations().forEach(a => a.id === 'h' && a.cancel()); fn(); const k = n.offsetHeight; if (h !== k) go(n, [{ height: h + 'px' }, { height: k + 'px' }], 'suave').id = 'h'; };
+const grow = (n, fn) => { const h = n.offsetHeight; n.getAnimations().forEach(a => a.id === 'h' && a.cancel()); fn(); const k = n.firstElementChild.offsetHeight; if (h !== k) go(n, [{ height: h + 'px' }, { height: k + 'px' }], 'suave').id = 'h'; };
 const crear = (txt = '') => {
   cm = 'crear'; cmd.innerHTML = `<div class="in" style="width:560px"><div id="cK"></div><div class="wr"><div></div><input id="what" aria-label="Qué y cuándo" placeholder="Escribe qué y cuándo"></div><div class="chips"></div><div class="fs"></div><div class="acts"><button data-x>Cancelar</button><button class="pri" data-ok></button></div></div>`;
   seg($('#cK'), [['ev', 'Evento'], ['re', 'Recordatorio']], kind, v => { kind = v; up(); }, false); const w = $('#what'), F2 = $('.fs', cmd);
@@ -393,20 +393,20 @@ const reveal = async x => {
 const buscar = () => {
   cm = 'buscar'; idx = 0; cmd.innerHTML = `<div class="in" style="width:620px"><div class="srch">${ic('search', 21)}<div class="wr"><input id="q" aria-label="Buscar" placeholder="Busca eventos, tareas y notas"></div></div><div class="res"></div></div>`; const q = $('#q'), Z = $('.res', cmd), nz = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const mark = () => { const B = $$('button', Z); B.forEach((b, i) => b.classList.toggle('on', i === idx)); if (B[idx]) $('i', Z).style.translate = `0 ${B[idx].offsetTop}px`; };
-  const up = () => grow(cmd, () => {
+  const up = first => (first ? fn => fn() : fn => grow(cmd, () => flip(Z, fn, 'vivo')))(() => {
     const v = nz(q.value.trim()), hit = x => nz(x.t).includes(v), g = []; idx = 0; const row = x => ({ i: x.kind === 'ev' ? 'cal' : 'sq', t: x.t, m: when(x), f: () => reveal(x) });
     if (!v) g.push(['Lo siguiente', left().filter(x => x.s != null && x.s > NOW).sort((a, b) => a.s - b.s).slice(0, 4).map(row)]);
     else { g.push(['Eventos', items.filter(x => x.kind === 'ev' && x.d >= HOY && hit(x)).slice(0, 3).map(row)], ['Recordatorios', items.filter(x => x.kind === 're' && hit(x)).slice(0, 3).map(row)], ['Notas', Object.entries(PG).filter(([, n]) => hit(n)).slice(0, 3).map(([k, n]) => ({ i: 'page', t: n.t, m: '', f: () => { show('notas'); openSub(k); } }))], ['Crear', [{ i: 'plus', t: `Nuevo: «${q.value.trim()}»`, m: '', keep: true, f: () => { const t = q.value.trim(), h = cmd.offsetHeight; crear(t); cmd.style.width = '560px'; cmd.style.left = '360px'; go(cmd, [{ width: '620px', left: '330px', height: h + 'px' }, { width: '560px', left: '360px', height: cmd.offsetHeight + 'px' }], 'suave'); go(cmd.firstChild, [{ opacity: 0 }, { opacity: 1 }], 0, { ms: 220 }); $('#what').focus({ preventScroll: true }); } }]]); }
-    const L = g.filter(x => x[1].length); acts = L.flatMap(x => x[1]); let i = 0; Z.innerHTML = '<i></i>' + L.map(([t, l]) => `<h2>${t}</h2>` + l.map(x => `<button data-j="${i++}">${ic(x.i, 17)}<span>${esc(x.t)}</span><em>${x.m}</em></button>`).join('')).join(''); $('i', Z).style.transition = 'none'; mark(); Z.offsetWidth; $('i', Z).style.transition = '';
-    $$('button', Z).forEach((b, j) => { b.onpointermove = () => { if (idx !== j) { idx = j; mark(); } }; b.onclick = () => run(j); go(b, [{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], 'vivo', { delay: j * 14 }); });
+    const L = g.filter(x => x[1].length); acts = L.flatMap(x => x[1]); let i = 0; Z.innerHTML = '<i></i>' + L.map(([t, l]) => `<h2 data-k="h-${t}">${t}</h2>` + l.map(x => `<button data-k="${x.i === 'plus' ? 'nuevo' : x.i + esc(x.t) + x.m}" data-j="${i++}">${ic(x.i, 17)}<span>${esc(x.t)}</span><em>${x.m}</em></button>`).join('')).join(''); $('i', Z).style.transition = 'none'; mark(); Z.offsetWidth; $('i', Z).style.transition = '';
+    $$('button', Z).forEach((b, j) => { b.onpointermove = () => { if (idx !== j) { idx = j; mark(); } }; b.onclick = () => run(j); });
   });
   const run = async j => { const a = acts[j]; if (!a) return; if (!a.keep) await closeCmd(null, true); a.f(); };
-  q.oninput = up; q.onkeydown = e => { if (/^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); idx = mod(idx + (e.key === 'ArrowDown' ? 1 : -1), acts.length); mark(); } if (e.key === 'Enter') run(idx); }; up();
+  q.oninput = () => up(); q.onkeydown = e => { if (/^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); idx = mod(idx + (e.key === 'ArrowDown' ? 1 : -1), acts.length); mark(); } if (e.key === 'Enter') run(idx); }; up(true);
 };
 const openCmd = (m, n) => {
   if (!cmd.hidden || stage.classList.contains('out')) return; if (!sheet.hidden) closeSheet(); cSrc = n; const a = inWin(n), w = m === 'crear' ? 560 : 620; kind = S.sec === 'rec' ? 're' : 'ev'; cmd.hidden = false; cmd.style.cssText = `width:${w}px;left:${(1280 - w) / 2}px;top:104px`; m === 'crear' ? crear() : buscar();
   if (m === 'crear') segFit(); const b = inWin(cmd); scrim.className = 'scrim on'; morph(cmd, a, b, 25, 28); go(cmd, [{ opacity: 0 }, { opacity: 1 }], 0, { ms: 120 }); if (n.id === 'bar') go(n, [{ opacity: 1 }, { opacity: 0 }], 0, { ms: 90, fill: 'forwards' }).id = 'hid';
-  [...cmd.firstChild.children].forEach((c, i) => go(c, [{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }], 'suave', { delay: 80 + i * 32 })); $('input', cmd).focus({ preventScroll: true });
+  (m === 'crear' ? [...cmd.firstChild.children] : [$('.srch', cmd), ...$('.res', cmd).children]).forEach((c, i) => go(c, c.tagName === 'I' ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }], 'suave', { delay: 80 + (c.tagName === 'I' ? 3 : i) * 32 })); $('input', cmd).focus({ preventScroll: true });
 };
 const segFit = () => { const t = $('#cK>i'), b = $('#cK [aria-pressed=true]'); if (b) { t.style.width = b.offsetWidth + 'px'; t.style.translate = b.offsetLeft + 'px 0'; } };
 const closeCmd = async (to, made) => {
