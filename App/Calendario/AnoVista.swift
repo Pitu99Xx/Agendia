@@ -326,7 +326,7 @@ private struct PeriodoFicha: View {
             }
             .padding(.top, 16).padding(.horizontal, 4)
             HStack {
-                Button(nuevo ? "Descartar" : "Eliminar", action: eliminar).buttonStyle(.accion)
+                Button(nuevo ? "Descartar" : "Eliminar", action: eliminar).buttonStyle(nuevo ? .accion : .peligro)
                 Spacer()
                 Button("Listo", action: cerrar).buttonStyle(.principal)
             }

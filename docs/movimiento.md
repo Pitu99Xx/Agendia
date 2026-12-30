@@ -29,20 +29,23 @@ La opacidad no usa muelle: de 110 a 260 ms con salida suave.
 | Momento | Qué ocurre | En SwiftUI |
 |---|---|---|
 | Entrar | El botón se contrae; la tarjeta pasa a ser el panel, la barra negra del logo se convierte en «Ahora» y el punto azul, en el día de hoy | `matchedGeometryEffect` |
-| Cambio de sección | La selección se desliza y el contenido entra en esa dirección | `matchedGeometryEffect` y `.transition` |
+| Cambio de sección | La selección se desliza y el contenido entra en esa dirección | Las secciones siguen vivas y se mueven con `offset` y `opacity`: nada se crea al cambiar |
 | Barra de crear | Se contrae en un botón fuera de Hoy y Recordatorios | `glassEffectID` en un `GlassEffectContainer` |
 | Crear o buscar | La barra crece hasta ser el panel; lo creado vuela a su sitio | `glassEffectID` y `matchedGeometryEffect` |
 | Completar | La casilla se llena y el texto se tacha de izquierda a derecha | Trazo animado con `trim` |
-| Contadores y títulos | El texto antiguo sale y el nuevo entra | `.contentTransition(.numericText())` |
-| Cambiar de día en Hoy | La marca negra se desliza por la semana; el día entra por el lado al que vas | `matchedGeometryEffect` y `.transition` |
+| Contadores y títulos | El texto antiguo sale y el nuevo entra | `Rueda`, propio |
+| Cambiar de día en Hoy | La marca negra se desliza por la semana; el día entra por el lado al que vas. Con dos dedos sobre los días, un toque del trackpad por cada uno | `offset` y `.transition`; `NSHapticFeedbackManager` |
 | Planificar | «Ahora» se pliega y cada tarjeta se convierte en su bloque de la rejilla de horas; al cerrar, hace el camino inverso | `Layout` propio con cambio animado |
 | Soltar a lápiz | La ficha vuela al hueco y queda con trazo discontinuo; sobre otra tarea, forman un bloque | `DragGesture` y `matchedGeometryEffect` |
 | Aceptar el plan | El trazo se vuelve sólido, cada pieza late una vez y vuelve la línea del día | `PhaseAnimator` |
 | Concentración | El bloque crece hasta ocupar la ventana y, al salir, vuelve a su sitio | `matchedGeometryEffect` con recorte |
 | Muesca | Se ensancha al empezar y se abre al pasar el puntero | Ventana propia (`NSPanel`); por probar |
 | Añadir desde otra app | El panel aparece sobre lo que haya y, al guardar, se recoge en el icono de la barra de menús | `NSPanel`; el destino en la barra, por probar |
-| Día, Semana y Mes | Los mismos días y eventos cambian de forma | `Layout` propio con cambio animado |
-| Año | El mes se encoge hasta su sitio entre los doce; al pulsar un mes, crece desde ahí | `matchedGeometryEffect` |
+| Día, Semana y Mes | Los mismos días y eventos cambian de forma | Un solo lienzo: cada pieza calcula su sitio en cada vista |
+| Pasar de semana o de mes | La hoja entera se corre | `GeometryEffect` sobre la hoja; mover cada evento por separado iba a tirones |
+| Desplazar la semana | Los días siguen a los dedos y se posan en el más cercano, con un toque por día | Muelle propio con `CADisplayLink`; `NSHapticFeedbackManager` |
+| Ficha de un evento | Crece desde el evento y vuelve a él | Marco animado desde la posición del evento |
+| Año | El mes se encoge hasta su sitio entre los doce; al pulsar un mes, crece desde ahí | `scaleEffect` y `offset`; cada mes se dibuja en un `Canvas` |
 | Pintar un periodo | El color sigue al puntero día a día, con las fechas al lado | `DragGesture` |
 | Arrastrar un evento | Se eleva y un hueco marca dónde caerá, cada 15 minutos | `DragGesture` |
 | Por lista o por fecha | Las filas se reagrupan | Identidad estable en la lista |

@@ -31,7 +31,7 @@ struct FichaVista: View {
                     avisos(e).entra(5, abierta)
                     calendario(e, puede).entra(6, abierta)
                     Fila("mappin.and.ellipse", "Lugar") {
-                        TextField("Añadir", text: lugar).textFieldStyle(.plain).multilineTextAlignment(.trailing)
+                        TextField("Lugar", text: lugar, prompt: Text("Añadir").foregroundStyle(.secondary)).textFieldStyle(.plain).multilineTextAlignment(.trailing)
                     }
                     .entra(7, abierta)
                 }
@@ -55,7 +55,7 @@ struct FichaVista: View {
             if nuevo {
                 Button("Descartar") { agenda.cerrarFicha(descartar: true) }.buttonStyle(.accion)
             } else if puede, let original = agenda.original {
-                Button("Eliminar") { agenda.eliminar(original) }.buttonStyle(.accion).foregroundStyle(.red)
+                Button("Eliminar") { agenda.eliminar(original) }.buttonStyle(.peligro)
             }
             Spacer()
             Button(nuevo ? "Crear" : "Listo") { agenda.cerrarFicha() }
@@ -345,10 +345,11 @@ private extension Fila where Opciones == EmptyView {
 
 struct BotonAccion: ButtonStyle {
     let principal: Bool
+    var rojo = false
     @Environment(\.isEnabled) private var puede
     func makeBody(configuration c: Configuration) -> some View {
         c.label.font(.system(size: 13.5, weight: .semibold))
-            .foregroundStyle(principal ? AnyShapeStyle(Color.ahoraTexto) : AnyShapeStyle(.foreground))
+            .foregroundStyle(principal ? AnyShapeStyle(Color.ahoraTexto) : rojo ? AnyShapeStyle(Color.red) : AnyShapeStyle(.foreground))
             .padding(.horizontal, principal ? 20 : 12).frame(height: 38)
             .background { if principal { Capsule().fill(Color.ahora) } }
             .contentShape(.capsule)
@@ -358,5 +359,6 @@ struct BotonAccion: ButtonStyle {
 }
 extension ButtonStyle where Self == BotonAccion {
     static var accion: BotonAccion { .init(principal: false) }
+    static var peligro: BotonAccion { .init(principal: false, rojo: true) }
     static var principal: BotonAccion { .init(principal: true) }
 }
