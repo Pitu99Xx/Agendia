@@ -6,7 +6,7 @@ App nativa de organización personal. Empieza en el Mac, une Calendario y Record
 
 ## Principios
 
-1. **Tus datos siguen siendo de Apple.** Eventos y recordatorios se leen y escriben donde ya están. Lo que cambies en Agendia aparece en el iPhone, y al revés. Si un día dejas Agendia, no pierdes nada de lo guardado en Calendario y Recordatorios.
+1. **Tus datos siguen en su sitio.** Eventos y recordatorios se leen y escriben donde ya están, en Google o en iCloud. Lo que cambies en Agendia aparece en el iPhone, y al revés. Si un día dejas Agendia, no pierdes nada de lo guardado en Calendario y Recordatorios.
 2. **Lo que Apple no permite, lo añade Agendia.** Una capa propia guarda lo extra, enlazado al evento o recordatorio original.
 3. **Nada depende de un solo equipo.** Todo se guarda en la nube; el Mac solo conserva una copia para trabajar sin conexión.
 4. **Todo es un módulo.** Calendario y Recordatorios son los dos primeros. Un módulo nuevo se añade sin rehacer los anteriores.
@@ -47,9 +47,21 @@ Son referencias de estilo: Agendia tendrá identidad propia, no será una copia.
 | Eventos y recordatorios de iCloud | En iCloud |
 | Lo propio: subtareas, temporizadores, rutinas, preferencias | En Firebase, accesible solo con tu usuario |
 
-- Agendia lee en el Mac todas las cuentas añadidas en Ajustes del Sistema → Cuentas de Internet, incluidas varias de Google. Entrar en Agendia con Google no añade por sí solo esos calendarios.
-- Los eventos no se copian a Firebase: tener dos originales crearía duplicados y conflictos.
-- Más adelante se puede conectar directamente con Google Calendar, lo que permitiría invitar a personas desde Agendia. La universidad podría tenerlo bloqueado para apps externas.
+### Cuentas de calendario
+
+Agendia no depende de la app Calendario: inicias sesión en cada cuenta de Google dentro de Agendia.
+
+| Origen | Cómo se conecta |
+|---|---|
+| Cada Gmail y la universidad | Directamente con Google Calendar, una sesión por cuenta |
+| Calendario de iCloud | A través del Mac, con tu permiso |
+| Recordatorios | A través del Mac, con tu permiso. Apple no ofrece otra vía |
+
+- **Ventaja:** en las cuentas de Google se podrá invitar a personas desde Agendia.
+- **Sin duplicados:** si esas cuentas también están en el Mac, Agendia ignora la copia que ofrece el Mac.
+- **Sin copias en Firebase:** los eventos siguen en Google e iCloud. Firebase guarda qué cuentas usas, pero las llaves de acceso quedan en cada equipo; en uno nuevo habrá que volver a entrar en cada cuenta.
+- **Caducidad de Google:** con el proyecto de Google en modo de pruebas, cada sesión caduca a los 7 días. Hay que pasarlo a «En producción»; al ser una app sin verificar, Google mostrará un aviso al conectar cada cuenta.
+- **Universidad:** su administrador puede bloquear apps externas. Si ocurre, esa cuenta se leería a través del Mac.
 
 **Por comprobar al empezar la fase 1:** Firebase recomienda en Mac un permiso de llavero («Keychain Sharing») que, con cuenta gratuita, podría traer también al Mac la caducidad de 7 días. Se prueba lo primero. Si ocurre, la alternativa es usar Firebase a través de su interfaz web (REST) y guardar la sesión sin ese permiso.
 
@@ -62,7 +74,7 @@ Apple no abre todo a otras apps. Por eso sustituirlas al 100 % no es posible, au
 | Crear, editar, repetir, avisos, ubicación, notas | Disponible | Completo en Agendia |
 | Etiquetas y secciones de Recordatorios | No accesibles | Versión propia, visible solo en Agendia |
 | Subtareas de Recordatorios | Sin acceso conocido | Versión propia, visible solo en Agendia |
-| Invitar a personas a un evento | Se ven los invitados, no se añaden | Abrir ese evento en Calendario |
+| Invitar a personas a un evento de iCloud | Se ven los invitados, no se añaden | Abrir ese evento en Calendario. En Google sí se podrá |
 | Compartir listas o calendarios | No accesible | Se hace una vez en la app de Apple |
 | Fecha límite de Recordatorios, distinta de la fecha | Sin acceso documentado que hayamos encontrado | Probar en la fase 1; si no se puede, versión propia |
 
@@ -81,7 +93,7 @@ Apple no abre todo a otras apps. Por eso sustituirlas al 100 % no es posible, au
 
 ### Fase 1 · Cimientos
 
-Prueba de Firebase con cuenta gratuita, proyecto de Xcode, inicio de sesión, permisos, sistema de diseño (colores, tipografía, cristal, animaciones), navegación y lectura de tus calendarios y listas reales.
+Pruebas de Firebase con cuenta gratuita y de conexión con Google (incluida la universidad), proyecto de Xcode, inicio de sesión, permisos, sistema de diseño (colores, tipografía, cristal, animaciones), navegación y lectura de tus calendarios y listas reales.
 
 **Se cierra cuando** entras con tu usuario en tu Mac y ves tu día de verdad, solo en lectura.
 
@@ -89,7 +101,7 @@ Prueba de Firebase con cuenta gratuita, proyecto de Xcode, inicio de sesión, pe
 
 Vistas de día, semana, mes y año; crear, mover y alargar arrastrando; repeticiones («solo este» o «este y los siguientes»); avisos, zonas horarias, calendarios y colores.
 
-**Se cierra cuando** pasas una semana sin abrir Calendario, salvo para invitar a alguien.
+**Se cierra cuando** pasas una semana sin abrir Calendario, salvo para invitar a alguien a un evento de iCloud.
 
 ### Fase 3 · Recordatorios
 
@@ -125,7 +137,8 @@ Módulos para otras partes de tu vida, personales o profesionales. Muy a futuro;
 ## Base técnica
 
 - **Swift y SwiftUI**, para compartir la mayor parte entre Mac, iPhone y Watch.
-- **EventKit** para Calendario y Recordatorios.
+- **Google Calendar API** para las cuentas de Google.
+- **EventKit** para Recordatorios y el calendario de iCloud.
 - **Firebase** para el acceso y la capa propia, con copia local para trabajar sin conexión.
 - **macOS 26 o posterior**, el mínimo para Liquid Glass.
 
@@ -133,20 +146,22 @@ Módulos para otras partes de tu vida, personales o profesionales. Muy a futuro;
 Agendia (app)
 ├── Núcleo        elementos comunes, fechas, búsqueda, avisos
 ├── Diseño        colores, cristal, animaciones, componentes
-├── Datos         conexión con Apple + Firebase
+├── Datos         Google + Apple + Firebase
 └── Módulos       Calendario · Recordatorios · Temporizadores · …
 ```
 
 Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar y qué acciones ofrece. El resto de la app no necesita conocerlo por dentro.
 
-**Riesgo principal:** los identificadores de Apple pueden cambiar al sincronizar y romper el enlace con la capa propia. Se resuelve y se prueba en la fase 1, antes de construir nada encima.
+**Riesgo principal:** los identificadores de Apple y Google pueden cambiar al sincronizar y romper el enlace con la capa propia. Se resuelve y se prueba en la fase 1, antes de construir nada encima.
 
 ## Decisiones tomadas
 
+- Diseño: estructura de paneles (B) con la tarjeta «Ahora» de A. Las columnas (C) se reservan para una vista de planificación.
 - Equipo: MacBook Pro M4 con la última versión de macOS.
 - Calendarios: varias cuentas de Gmail, la de la universidad (Google) y algo en iCloud.
 - Recordatorios: sobre todo listas y fecha límite. El detalle se cierra en la fase 3.
 
 ## Pendiente
 
-- Elegir la dirección visual (fase 0.1): [bocetos de la pantalla Hoy](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD).
+- Validar pantallas y elegir logo (fase 0.2): [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD).
+- Después, prototipo animado (fase 0.3).
