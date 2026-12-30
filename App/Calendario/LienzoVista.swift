@@ -12,7 +12,7 @@ private struct Arrastre {
 private enum Cogido { case nada, mover(Pieza), alargar(Pieza), barra(Barra), fijo }
 
 /// Día, Semana y Mes son la misma vista: los mismos días y eventos cambian de sitio y de forma.
-struct LienzoVista: View {
+struct LienzoVista: View, Equatable {
     let agenda: Agenda
     let m: Medidas
     @State private var arrastre: Arrastre?
@@ -28,6 +28,8 @@ struct LienzoVista: View {
         self.agenda = agenda; m = medidas
         _vertical = State(initialValue: ScrollPosition(y: agenda.altura))
     }
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.agenda === b.agenda && a.m == b.m }
 
     /// El mes al que se va: los días de los vecinos se atenúan ya por el camino.
     private var mesVisto: ClosedRange<Int> { agenda.camara.mes.dias }
@@ -83,7 +85,7 @@ struct LienzoVista: View {
             ZStack(alignment: .topLeading) {
                 Color.clear
                 ForEach(Array(agenda.rejilla.dias), id: \.self) { d in
-                    DiaVista(dia: d, enMes: m.enMes, fuera: m.enMes && !mesVisto.contains(d)) { agenda.abrir(d, en: .dia) }
+                    DiaVista(dia: d, enMes: m.enMes, fuera: m.enMes && !mesVisto.contains(d)) { agenda.abrir(d, en: .dia) }.equatable()
                         .offset(x: m.x(d) + (m.enMes ? 4 : 2), y: m.enMes ? m.cabecera + 1 + m.ySemana(d) + 3 : 4)
                         .allowsHitTesting(m.visible(d)).accessibilityHidden(!m.visible(d))
                         .animation(paso(d), value: m.camara.modo)
@@ -368,11 +370,13 @@ struct LienzoVista: View {
 }
 
 /// «lun 28» en la semana; solo el número en el mes.
-private struct DiaVista: View {
+private struct DiaVista: View, Equatable {
     let dia: Int
     let enMes: Bool
     let fuera: Bool
     let abrir: () -> Void
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.dia == b.dia && a.enMes == b.enMes && a.fuera == b.fuera }
 
     var body: some View {
         let fecha = Almanaque.actual.fecha(dia), hoy = dia == Almanaque.hoy

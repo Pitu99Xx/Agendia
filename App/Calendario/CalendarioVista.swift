@@ -12,7 +12,7 @@ struct CalendarioVista: View {
             GeometryReader { g in
                 ZStack(alignment: .topLeading) {
                     let m = Medidas(tamano: g.size, camara: agenda.ancla, altura: agenda.alturaMes)
-                    LienzoVista(agenda: agenda, medidas: m)
+                    LienzoVista(agenda: agenda, medidas: m).equatable()
                         // Al saltar lejos entra una hoja nueva por el lado al que se va.
                         .id(agenda.hoja)
                         .transition(quieto ? .opacity : .asymmetric(insertion: .offset(x: 70 * Double(agenda.sentido)).combined(with: .opacity),
