@@ -102,7 +102,7 @@ Páginas al estilo de Notion que pueden ir sueltas o vinculadas a un evento o a 
   - **B · Paneles:** barra lateral, día y calendario plegable.
   - **C · Columnas:** varios días en paralelo con el horario al lado.
 - **0.2 Bocetos:** inicio de sesión, Hoy, Día, Semana, Mes, Recordatorios, crear y editar, búsqueda, barra de menús, ajustes y notas (inicio, página, base de datos y evento con nota).
-- **0.3 Prototipo animado:** las transiciones importantes, para probarlas con el ratón.
+- **0.3 Prototipo animado:** las transiciones importantes, para probarlas con el ratón. Los valores están en [movimiento.md](movimiento.md).
 
 **Se cierra cuando** apruebas pantallas y movimiento.
 
@@ -182,12 +182,14 @@ Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar 
 
 - Diseño: estructura de paneles (B) con la tarjeta «Ahora» de A. Las columnas (C) se reservan para una vista de planificación.
 - Equipo: MacBook Pro M4 con la última versión de macOS.
-- Pantallas: aprobadas las nueve primeras.
+- Pantallas: aprobadas, incluidas las de notas.
+- Logo: Línea.
 - Calendarios: varias cuentas de Gmail, la de la universidad (Google) y algo en iCloud, todas a través del Mac. La conexión directa con Google se aplaza hasta que se quiera distribuir la app.
 - Notas: páginas al estilo de Notion, vinculables o no a eventos y recordatorios, después de la versión 1.0.
 - Recordatorios: sobre todo listas y fecha límite. El detalle se cierra en la fase 3.
 
 ## Pendiente
 
-- Validar las pantallas de notas y elegir logo entre las ocho propuestas (fase 0.2): [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD).
-- Después, prototipo animado (fase 0.3).
+- Aprobar el movimiento en el [prototipo animado](https://claude.ai/artifact/PZtC8MUiHd6DFpJn3fZNbZ) (fase 0.3). Con eso se cierra la fase 0. Los [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD) siguen disponibles.
+- Después, fase 1, que empieza por las pruebas de Firebase y de las cuentas del Mac.
+- Sin dibujar todavía: vista de año y el resto de pestañas de Ajustes. Se diseñan antes de programarlas.
