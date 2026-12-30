@@ -12,6 +12,18 @@ App nativa de organización personal. Empieza en el Mac, une Calendario y Record
 4. **Minimalismo.** Una acción principal por pantalla. El cristal se reserva para controles y navegación; el contenido va limpio debajo.
 5. **La animación explica.** Cada movimiento muestra de dónde viene o adónde va algo, y respeta el ajuste «Reducir movimiento».
 
+## Dirección visual, según tus referencias
+
+| Referencia | Lo que tomamos | Lo que evitamos |
+|---|---|---|
+| **Orivo** (iPhone) | Blanco y negro casi puro; línea de tiempo única; tarjeta negra para lo que ocurre ahora, con el tiempo restante | Se queda corta para un Mac: una sola columna |
+| **Woday** (Mac, iPad, iPhone) | Barra lateral, zona central y panel derecho plegable; resumen del día en una frase; pendientes de ayer; barra única para buscar o crear | Demasiadas secciones y etiquetas a la vista |
+| **Nook** (iPhone, Mac) | Varios días en columnas con el calendario al lado; bloques que se estiran; ficha de edición sencilla; barra flotante | Color de fondo en todos los bloques |
+
+**Propuesta de partida:** estructura de Woday con muchas menos secciones, la calma y la tarjeta «Ahora» de Orivo, y la forma de manejar los bloques de Nook. Un solo color de acento; los colores de tus calendarios aparecen solo como detalle pequeño.
+
+Son referencias de estilo: Agendia tendrá identidad propia, no será una copia.
+
 ## Lo que conviene saber antes de empezar
 
 ### Cuenta de desarrollador
@@ -42,7 +54,10 @@ Apple no abre todo a otras apps. Por eso sustituirlas al 100 % no es posible, au
 
 ### Fase 0 · Diseño (sin código)
 
-- **0.1 Dirección visual:** dos o tres estilos distintos para la misma pantalla, en claro y oscuro. Eliges uno.
+- **0.1 Dirección visual:** la pantalla Hoy del Mac en tres versiones, en claro y oscuro. Eliges una o mezclas.
+  - **A · Línea:** el día como línea de tiempo única, casi monocroma.
+  - **B · Paneles:** barra lateral, día y calendario plegable.
+  - **C · Columnas:** varios días en paralelo con el horario al lado.
 - **0.2 Bocetos:** Hoy, Día, Semana, Mes, Recordatorios, crear y editar, búsqueda, barra de menús y ajustes.
 - **0.3 Prototipo animado:** las transiciones importantes, para probarlas con el ratón.
 
