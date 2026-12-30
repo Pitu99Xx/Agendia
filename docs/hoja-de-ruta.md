@@ -118,7 +118,7 @@ Páginas al estilo de Notion que pueden ir sueltas o vinculadas a un evento o a 
 
 **Lo que conviene saber:**
 
-- **Bloques y duraciones:** Recordatorios no guarda cuánto dura algo. Ese dato vive en Firebase. Al aceptar el plan, la hora sí se escribe en el recordatorio. Queda por decidir si un bloque se guarda también como evento, para verlo en Calendario.
+- **Bloques y duraciones:** Recordatorios no guarda cuánto dura algo. Ese dato vive en Firebase. Al aceptar el plan, la hora sí se escribe en el recordatorio. Cada bloque se guarda como evento y se ve en Calendario; qué tareas contiene se guarda en Firebase. El evento lleva una marca en su campo de URL (`agendia://bloque/…`) para reconocerlo aunque cambie su identificador.
 - **Tiempo:** el servicio de Apple exige la cuenta de pago. Habría que usar otro gratuito, que recibiría una ubicación aproximada.
 - **Muesca:** Apple no ofrece una forma oficial de usarla. Se hace con una ventana propia pegada a ella, así que se prueba antes de prometerla. Se enciende en Ajustes → Concentración; apagada, no ocupa la muesca (la puede usar otra app) y la cuenta atrás queda en la barra de menús.
 - **Periodos del año:** se guardan en Firebase; no aparecen en Calendario.
@@ -214,6 +214,8 @@ Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar 
 - Equipo: MacBook Pro M4 con la última versión de macOS.
 - Hoy: la distribución de la A (fecha, «Ahora» y «Sin hora» a la izquierda; semana y línea de tiempo con colores a la derecha) dentro de la estructura B, con las partes del día, los huecos libres y el tiempo. El calendario lateral de Hoy desaparece: lo sustituye la tira de la semana.
 - Muesca: opcional y apagada de serie.
+- Bloques: se guardan como eventos.
+- Movimiento: aprobado. Fase 0 cerrada.
 - Pantallas: aprobadas, incluidas las de notas.
 - Logo: Línea.
 - Calendarios: varias cuentas de Gmail, la de la universidad (Google) y algo en iCloud, todas a través del Mac. La conexión directa con Google se aplaza hasta que se quiera distribuir la app.
@@ -222,7 +224,8 @@ Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar 
 
 ## Pendiente
 
-- Decidir si un bloque se guarda también como evento, para verlo en Calendario.
-- Aprobar el movimiento en el [prototipo animado](https://claude.ai/artifact/PZtC8MUiHd6DFpJn3fZNbZ) (fase 0.3). Con eso se cierra la fase 0. Los [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD) siguen disponibles.
-- Después, fase 1, que empieza por las pruebas de Firebase y de las cuentas del Mac.
+- **Fase 1, en curso.** Escrito: la base (`Nucleo`, con sus pruebas), el proyecto de Xcode, los permisos, la vista Hoy en modo lectura y la pantalla Pruebas. Falta compilar la app en el Mac: desde la nube solo se compila y se prueba `Nucleo`.
+- Pasar la pantalla **Pruebas** con un Gmail, la universidad e iCloud, y anotar aquí qué sale: escritura, identificadores tras sincronizar, fecha límite, llavero y caducidad.
+- Crear el proyecto de Firebase; después, inicio de sesión y sincronización de lo propio.
+- Decidir en qué calendario se guardan los bloques.
 - Sin dibujar todavía: el resto de pestañas de Ajustes. Se diseñan antes de programarlas.

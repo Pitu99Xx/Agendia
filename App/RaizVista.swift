@@ -1,0 +1,65 @@
+import Nucleo
+import SwiftUI
+
+struct RaizVista: View {
+    @Environment(Modelo.self) private var modelo
+
+    var body: some View {
+        @Bindable var modelo = modelo
+        NavigationSplitView {
+            List(selection: $modelo.seccion) {
+                ForEach(Seccion.allCases) { Label($0.rawValue, systemImage: $0.icono).tag($0) }
+                if !modelo.listas.isEmpty {
+                    Section("Listas") {
+                        ForEach(modelo.listas) { lista in
+                            Label { Text(lista.nombre) } icon: {
+                                Circle().fill(Color(lista.tinte)).frame(width: 9, height: 9)
+                            }
+                            .selectionDisabled()
+                        }
+                    }
+                }
+            }
+            .navigationSplitViewColumnWidth(232)
+        } detail: {
+            if modelo.seccion == .pruebas {
+                PruebasVista(mac: modelo.mac)
+            } else if modelo.permisos.completos {
+                HoyVista()
+            } else {
+                PermisosVista()
+            }
+        }
+        .task { await modelo.cargar() }
+        .task { await modelo.vigilarCambios() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await modelo.cargar() }
+        }
+    }
+}
+
+struct PermisosVista: View {
+    @Environment(Modelo.self) private var modelo
+    @Environment(\.openURL) private var abrir
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("Conecta tu día").font(.system(size: 28, weight: .bold))
+            Text("Agendia lee los calendarios y recordatorios que ya tienes en este Mac.")
+                .foregroundStyle(.secondary)
+            if modelo.permisos.sinPreguntar {
+                Button("Dar acceso") { Task { await modelo.pedirPermisos() } }
+                    .buttonStyle(.glassProminent).controlSize(.large)
+            } else {
+                Text("Falta un permiso. Actívalo en Ajustes del Sistema, en Privacidad y seguridad.")
+                    .foregroundStyle(.secondary)
+                Button("Abrir Ajustes del Sistema") {
+                    abrir(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
+                }
+                .buttonStyle(.glass).controlSize(.large)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
