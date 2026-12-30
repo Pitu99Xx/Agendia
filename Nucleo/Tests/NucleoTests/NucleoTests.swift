@@ -243,8 +243,8 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         let doc: [String: Any] = ["documents": [["name": "projects/x/databases/(default)/documents/usuarios/u/periodos/\(p.id.uuidString)", "fields": p.campos],
                                                 ["name": "a/b/roto", "fields": [:] as [String: Any]]], "nextPageToken": "t"]
         let r = try Periodo.leer(JSONSerialization.data(withJSONObject: doc))
-        #expect(r.periodos == [p] && r.siguiente == "t")
-        #expect(try Periodo.leer(Data("{}".utf8)).periodos.isEmpty)
+        #expect(r.lista == [p] && r.siguiente == "t")
+        #expect(try Periodo.leer(Data("{}".utf8)).lista.isEmpty)
         #expect(Periodo.texto(0) == "2001-01-01" && Periodo.numero("2027-02-28").map(Periodo.texto) == "2027-02-28" && Periodo.numero("2027-13-01") == nil)
     }
 }
@@ -292,5 +292,60 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
     @Test func soloAlgunasReglasSiguenAlDia() {
         #expect(Repeticion(.semanal).sigueAlDia && !Repeticion(.laborables).sigueAlDia && !Repeticion(.propia).sigueAlDia)
         #expect(!Repeticion.Ritmo.elegibles.contains(.propia))
+    }
+}
+
+@Suite struct RecordatorioTests {
+    let cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Madrid")!; c.locale = Locale(identifier: "es_ES"); return c }()
+    var ahora: Date { cal.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 10, minute: 35))! }
+    func l(_ n: String) -> Coleccion { Coleccion(id: n, nombre: n, cuenta: "iCloud", tipo: .lista, tinte: Tinte(hex: 0), editable: true) }
+    func r(_ id: String, _ lista: String, dias: Int? = nil, hora: Int? = nil, _ p: Prioridad = .ninguna) -> Elemento {
+        var e = Elemento(id: id, tipo: .recordatorio, titulo: id, coleccion: l(lista))
+        e.inicio = dias.map { cal.date(byAdding: DateComponents(day: $0, hour: hora ?? 0), to: cal.startOfDay(for: ahora))! }
+        e.sinHora = hora == nil; e.prioridad = p
+        return e
+    }
+
+    @Test func seAgrupanPorListaYPorFecha() {
+        let t = [r("d", "Casa"), r("b", "Casa", dias: 1), r("a", "Casa", dias: -3), r("c", "Trabajo", dias: 0, hora: 9), r("e", "Trabajo", dias: 9), r("f", "Casa", dias: 0)]
+        let porLista = GrupoRecordatorios.agrupar(t, por: .lista, listas: [l("Trabajo"), l("Vacía"), l("Casa")], ahora: ahora, calendario: cal)
+        #expect(porLista.map(\.titulo) == ["Trabajo", "Casa"])
+        #expect(porLista[1].elementos.map(\.id) == ["a", "f", "b", "d"])
+        let porFecha = GrupoRecordatorios.agrupar(t, por: .fecha, listas: [], ahora: ahora, calendario: cal)
+        #expect(porFecha.map(\.titulo) == ["Atrasados", "Hoy", "Mañana", "Más adelante", "Sin fecha"])
+        #expect(porFecha[1].elementos.map(\.id) == ["f", "c"])
+    }
+
+    @Test func elMismoDiaMandaLaPrioridad() {
+        let g = GrupoRecordatorios.agrupar([r("a", "Casa", .baja), r("b", "Casa"), r("c", "Casa", .alta)], por: .fecha, listas: [], ahora: ahora, calendario: cal)
+        #expect(g[0].elementos.map(\.id) == ["c", "a", "b"])
+        #expect(Prioridad.allCases.allSatisfy { Prioridad(escala: $0.escala) == $0 } && Prioridad(escala: 3) == .alta && Prioridad(escala: 0) == .ninguna)
+    }
+
+    @Test func lasFechasSeDicen() {
+        func t(_ d: Int, _ h: Int? = nil) -> String { Cuando.texto(r("x", "Casa", dias: d, hora: h).inicio!, conHora: h != nil, ahora: ahora, calendario: cal, idioma: Locale(identifier: "es_ES")) }
+        #expect(t(0, 8) == "Hoy, 8:00" && t(-1) == "Ayer" && t(1, 17) == "Mañana, 17:00")
+        #expect(t(5) == "Lunes 4")
+        #expect(t(-10) == "20 dic" && t(9).hasPrefix("8 ene") && t(9).hasSuffix("2027"))
+    }
+
+    @Test func losAnexosVanYVuelven() throws {
+        let a = Anexo(local: "L", externo: "E", subtareas: [Subtarea(texto: "Una", hecha: true), Subtarea(texto: "Dos")])
+        let doc: [String: Any] = ["documents": [["name": "x/\(a.id.uuidString)", "fields": a.campos], ["name": "x/rota", "fields": a.campos], ["name": "x/\(UUID().uuidString)", "fields": [:]]]]
+        #expect(try Anexo.leer(JSONSerialization.data(withJSONObject: doc)).lista == [a])
+        var e = r("otro", "Casa"); e.externo = "E"
+        #expect(a.es(de: e))
+        e.externo = "F"; e.id = "L"
+        #expect(!a.es(de: e))
+        e.externo = nil
+        #expect(a.es(de: e))
+    }
+
+    @Test func loCompletadoHoyDeOtroDiaVaSinHora() {
+        var manana = r("m", "Casa", dias: 1, hora: 10); manana.hecho = true
+        let d = Dia(fecha: ahora, elementos: [manana, r("h", "Casa", dias: 0, hora: 9)], calendario: cal)
+        #expect(d.conHora.map(\.id) == ["h"] && d.sinHora.map(\.id) == ["m"])
+        var h = d.conHora[0]; h.hecho = true
+        #expect(d.cambiando(h).conHora[0].hecho && d.cambiando(h).sinHora == d.sinHora)
     }
 }

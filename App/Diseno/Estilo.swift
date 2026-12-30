@@ -47,6 +47,10 @@ extension Color {
     static let marca = Color(nsColor: NSColor(name: nil) {
         $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.14) : NSColor(white: 0, alpha: 0.085)
     })
+    /// Panel lateral con los detalles de lo elegido.
+    static let panel = Color(nsColor: NSColor(name: nil) {
+        $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 0.145, alpha: 1) : NSColor(red: 0.933, green: 0.941, blue: 0.953, alpha: 1)
+    })
     static let pulgar = Color(nsColor: NSColor(name: nil) {
         $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.18) : .white
     })

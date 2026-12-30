@@ -2,49 +2,45 @@ import Foundation
 import Nucleo
 import Observation
 
-/// Dónde se guardan los periodos fuera del Mac.
-@MainActor protocol NubePeriodos {
-    func leer() async throws -> [Periodo]
-    func guardar(_ p: Periodo) async throws
-    func borrar(_ id: UUID) async throws
-}
+typealias Periodos = Propios<Periodo>
+typealias Anexos = Propios<Anexo>
 
-/// Los periodos del año. Se guardan en el Mac al momento y suben a Firebase cuando hay conexión.
+/// Lo que es solo de Agendia. Se guarda en el Mac al momento y sube a Firebase cuando hay conexión.
 @MainActor @Observable
-final class Periodos {
-    private struct Copia: Codable { var lista: [Periodo] = []; var porSubir: Set<UUID> = []; var porBorrar: Set<UUID> = [] }
+final class Propios<Cosa: Propio> {
+    private struct Copia: Codable { var lista: [Cosa] = []; var porSubir: Set<UUID> = []; var porBorrar: Set<UUID> = [] }
 
-    private(set) var lista: [Periodo] = []
+    private(set) var lista: [Cosa] = []
     @ObservationIgnored private var copia = Copia()
     @ObservationIgnored private var clave: String?
-    @ObservationIgnored private var nube: (any NubePeriodos)?
+    @ObservationIgnored private var nube: Nube<Cosa>?
     @ObservationIgnored private var enCurso = false
     @ObservationIgnored private var otraVez = false
 
     /// Cada persona tiene los suyos: al salir, desaparecen de la pantalla.
-    func usar(usuario: String?, nube: (any NubePeriodos)?) {
-        clave = usuario.map { "periodos.\($0)" }
+    func usar(usuario: String?, nube: Nube<Cosa>?) {
+        clave = usuario.map { "\(Cosa.coleccion).\($0)" }
         self.nube = nube
         copia = clave.flatMap { UserDefaults.standard.data(forKey: $0) }.flatMap { try? JSONDecoder().decode(Copia.self, from: $0) } ?? Copia()
         lista = copia.lista
         sincronizar()
     }
 
-    func guardar(_ p: Periodo) {
+    func guardar(_ p: Cosa) {
         copia.lista.removeAll { $0.id == p.id }
         copia.lista.append(p)
         copia.porSubir.insert(p.id); copia.porBorrar.remove(p.id)
         anotar(); sincronizar()
     }
 
-    func borrar(_ p: Periodo) {
+    func borrar(_ p: Cosa) {
         copia.lista.removeAll { $0.id == p.id }
         copia.porSubir.remove(p.id); copia.porBorrar.insert(p.id)
         anotar(); sincronizar()
     }
 
     private func anotar() {
-        copia.lista.sort { ($0.desde, $0.hasta, $0.id.uuidString) < ($1.desde, $1.hasta, $1.id.uuidString) }
+        copia.lista.sort(by: Cosa.antes)
         if lista != copia.lista { lista = copia.lista }
         if let clave, let d = try? JSONEncoder().encode(copia) { UserDefaults.standard.set(d, forKey: clave) }
     }
@@ -82,28 +78,30 @@ final class Periodos {
     }
 }
 
-struct PeriodosFirebase: NubePeriodos {
+/// Una colección de Firebase dentro de lo de cada persona.
+@MainActor
+struct Nube<Cosa: Propio> {
     let cuenta: Cuenta
     let usuario: String
-    private var ruta: String { "usuarios/\(usuario)/periodos" }
+    private var ruta: String { "usuarios/\(usuario)/\(Cosa.coleccion)" }
 
-    func leer() async throws -> [Periodo] {
-        var todos: [Periodo] = [], pagina: String?
+    func leer() async throws -> [Cosa] {
+        var todos: [Cosa] = [], pagina: String?
         repeat {
             let mas = pagina.flatMap { $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) }.map { "&pageToken=\($0)" } ?? ""
-            let r = try Periodo.leer(try await pedir("\(ruta)?pageSize=300\(mas)"))
-            todos += r.periodos; pagina = r.siguiente
+            let r = try Cosa.leer(try await pedir("\(ruta)?pageSize=300\(mas)"))
+            todos += r.lista; pagina = r.siguiente
         } while pagina != nil
         return todos
     }
-    func guardar(_ p: Periodo) async throws { _ = try await pedir("\(ruta)/\(p.id.uuidString)", "PATCH", p.campos) }
+    func guardar(_ p: Cosa) async throws { _ = try await pedir("\(ruta)/\(p.id.uuidString)", "PATCH", p.campos) }
     func borrar(_ id: UUID) async throws { _ = try await pedir("\(ruta)/\(id.uuidString)", "DELETE") }
 
     private func pedir(_ ruta: String, _ metodo: String = "GET", _ campos: [String: Any]? = nil) async throws -> Data {
         let pase = try await cuenta.paseVigente()
         guard cuenta.sesion?.usuario == usuario else { throw ErrorAcceso.sesionCaducada }
         let r = try await Firebase().documento(ruta, metodo: metodo, campos: campos, pase: pase)
-        guard r.codigo == 200 else { throw ErrorAcceso.otro("periodos \(r.codigo)") }
+        guard r.codigo == 200 else { throw ErrorAcceso.otro("\(Cosa.coleccion) \(r.codigo)") }
         return r.cuerpo
     }
 }

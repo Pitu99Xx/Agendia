@@ -3,6 +3,9 @@ import Nucleo
 import Observation
 import SwiftUI
 
+/// Un mensaje breve al pie, con un botón si se puede volver atrás.
+struct Aviso: Identifiable { let id = UUID(); var texto: String; var deshacer: (@MainActor () throws -> Void)? }
+
 /// Lo que se ve en Calendario y todo lo que lo cambia. No sabe de qué servicio vienen los eventos.
 @MainActor @Observable
 final class Agenda {
@@ -15,8 +18,6 @@ final class Agenda {
         var detalle: String
         var opciones: [Opcion]
     }
-
-    struct Aviso: Identifiable { let id = UUID(); var texto: String; var deshacer: (@MainActor () throws -> Void)? }
 
     static let idBorrador = "borrador"
 

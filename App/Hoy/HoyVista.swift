@@ -17,7 +17,7 @@ struct HoyVista: View {
                             .transition(.opacity.combined(with: .scale(scale: 0.97)))
                             .escalon(1)
                     }
-                    SinHoraVista(elementos: dia.sinHora, comienzo: dia.fecha)
+                    SinHoraVista(elementos: dia.sinHora, comienzo: dia.fecha, completar: modelo.completar)
                         .id(dia.fecha)
                         .transition(paso(26))
                         .escalon(2)
@@ -26,7 +26,7 @@ struct HoyVista: View {
                 .frame(width: 336)
                 VStack(alignment: .leading, spacing: 18) {
                     SemanaVista().frame(maxWidth: .infinity, alignment: .trailing).escalon(1)
-                    LineaVista(dia: dia, momento: reloj.date)
+                    LineaVista(dia: dia, momento: reloj.date, completar: modelo.completar)
                         .id(dia.fecha)
                         .transition(paso(44))
                 }
@@ -37,6 +37,7 @@ struct HoyVista: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.suave, value: modelo.dia.conHora)
         .animation(.suave, value: modelo.dia.sinHora)
+        .overlay(alignment: .bottom) { AvisoVista(aviso: modelo.recordatorios.aviso, deshacer: modelo.recordatorios.deshacer).padding(.bottom, 24) }
         .task(id: modelo.fecha) { await modelo.cargarDia() }
     }
 
@@ -109,6 +110,7 @@ struct AhoraVista: View {
 struct SinHoraVista: View {
     let elementos: [Elemento]
     let comienzo: Date
+    let completar: (Elemento) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -119,15 +121,13 @@ struct SinHoraVista: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(elementos) { e in
-                        HStack(spacing: 11) {
-                            MarcaVista(elemento: e)
-                            Text(e.titulo).font(.system(size: 15, weight: .medium)).strikethrough(e.hecho)
-                                .foregroundStyle(e.hecho ? .secondary : .primary).lineLimit(1)
+                        HStack(spacing: 5) {
+                            Casilla(e, color: Color(e.coleccion.tinte)) { completar(e) }.padding(.leading, -5)
+                            Text(e.titulo).font(.system(size: 15, weight: .medium)).lineLimit(1).tachado(e.hecho)
                             Spacer(minLength: 8)
                             Text(detalle(e)).font(.system(size: 13)).foregroundStyle(.secondary)
                         }
                         .frame(height: 44)
-                        .accessibilityElement(children: .combine)
                     }
                 }
             }
@@ -139,23 +139,6 @@ struct SinHoraVista: View {
     private func detalle(_ e: Elemento) -> String {
         guard let i = e.inicio, i < comienzo else { return e.coleccion.nombre }
         return i.formatted(.dateTime.day().month(.abbreviated))
-    }
-}
-
-/// La casilla solo informa: completar llega en la fase 3.
-struct MarcaVista: View {
-    let elemento: Elemento
-
-    var body: some View {
-        let color = Color(elemento.coleccion.tinte)
-        RoundedRectangle(cornerRadius: 7)
-            .fill(elemento.hecho ? color : .clear)
-            .strokeBorder(color, lineWidth: 1.5)
-            .overlay {
-                if elemento.hecho { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white) }
-            }
-            .frame(width: 21, height: 21)
-            .accessibilityLabel(elemento.hecho ? "Completado" : "Pendiente")
     }
 }
 
@@ -230,6 +213,7 @@ private struct DiasDeSemana: View {
 struct LineaVista: View {
     let dia: Dia
     let momento: Date
+    let completar: (Elemento) -> Void
 
     var body: some View {
         ScrollView {
@@ -256,7 +240,7 @@ struct LineaVista: View {
                     case .hueco(_, let minutos):
                         Text(Texto.libre(minutos)).font(.system(size: 13)).foregroundStyle(.secondary).padding(.leading, 116)
                     case .elemento(let e):
-                        FilaVista(elemento: e, enCurso: dia.ahora(momento)?.id == e.id)
+                        FilaVista(elemento: e, enCurso: dia.ahora(momento)?.id == e.id) { completar(e) }
                     } }
                     .escalon(i + 2)
                 }
@@ -285,6 +269,7 @@ struct PuntosClave: PreferenceKey {
 struct FilaVista: View {
     let elemento: Elemento
     let enCurso: Bool
+    let completar: () -> Void
 
     var body: some View {
         let color = Color(elemento.coleccion.tinte)
@@ -300,13 +285,13 @@ struct FilaVista: View {
                 .accessibilityHidden(true)
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(elemento.titulo).font(.system(size: 15.5, weight: .semibold)).strikethrough(elemento.hecho).lineLimit(1)
+                    Text(elemento.titulo).font(.system(size: 15.5, weight: .semibold)).lineLimit(1).tachado(elemento.hecho)
                     Text([elemento.coleccion.nombre, elemento.lugar].compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 13)).opacity(0.65).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 if elemento.tipo == .recordatorio {
-                    MarcaVista(elemento: elemento)
+                    Casilla(elemento, color: color, accion: completar).padding(.trailing, -5)
                 } else if let i = elemento.inicio, let f = elemento.fin {
                     Text(Texto.duracion(Int(f.timeIntervalSince(i) / 60)))
                         .font(.system(size: 12, weight: .semibold))
@@ -321,6 +306,6 @@ struct FilaVista: View {
             .shadow(color: .black.opacity(0.08), radius: 1.5, y: 1)
             .padding(.leading, 8)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: elemento.tipo == .recordatorio ? .contain : .combine)
     }
 }

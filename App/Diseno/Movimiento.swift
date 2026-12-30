@@ -88,16 +88,17 @@ struct Escalon: ViewModifier {
     }
 }
 
-/// Aparece desde abajo, por turnos, la primera vez que se ve.
+/// Aparece desde abajo, o desde donde se diga, por turnos, la primera vez que se ve.
 struct Aparece: ViewModifier {
     let turno: Int
     var espera = 0.0
     var escalon = 0.016
+    var desde = CGSize(width: 0, height: 8)
     @State private var dentro = false
     @Environment(\.accessibilityReduceMotion) private var quieto
 
     func body(content: Content) -> some View {
-        content.opacity(dentro ? 1 : 0).offset(y: dentro || quieto ? 0 : 8)
+        content.opacity(dentro ? 1 : 0).offset(dentro || quieto ? .zero : desde)
             .onAppear { trasPintar { withAnimation(quieto ? .easeOut(duration: 0.14) : .suave.delay(espera + Double(min(turno, 20)) * escalon)) { dentro = true } } }
     }
 }
@@ -109,7 +110,9 @@ extension EnvironmentValues {
 
 extension View {
     func escalon(_ turno: Int) -> some View { modifier(Escalon(turno: turno)) }
-    func aparece(_ turno: Int, espera: Double = 0, escalon: Double = 0.016) -> some View { modifier(Aparece(turno: turno, espera: espera, escalon: escalon)) }
+    func aparece(_ turno: Int, espera: Double = 0, escalon: Double = 0.016, desde: CGSize = CGSize(width: 0, height: 8)) -> some View {
+        modifier(Aparece(turno: turno, espera: espera, escalon: escalon, desde: desde))
+    }
     /// Se aplasta un instante al viajar, como una gota.
     func gota<V: Equatable>(_ valor: V, x: Double, y: Double) -> some View { modifier(Gota(valor: valor, pico: CGSize(width: x, height: y))) }
 }

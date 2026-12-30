@@ -14,7 +14,7 @@ struct Permisos: Equatable {
     var sinPreguntar: Bool { calendario == .notDetermined || recordatorios == .notDetermined }
 }
 
-/// Todas las cuentas del Mac, a través de EventKit. Escribir eventos está en `EscrituraMac.swift`; los recordatorios llegan en la fase 3.
+/// Todas las cuentas del Mac, a través de EventKit. Escribir eventos está en `EscrituraMac.swift`; lo de los recordatorios, en `RecordatoriosMac.swift`.
 @MainActor
 final class FuenteMac: FuenteAgenda {
     static let haCambiado = Notification.Name.EKEventStoreChanged
@@ -45,16 +45,21 @@ final class FuenteMac: FuenteAgenda {
             let esHoy = Calendar.current.isDateInToday(dia)
             let pendientes = almacen.predicateForIncompleteReminders(withDueDateStarting: esHoy ? nil : inicio, ending: fin, calendars: nil)
             let hechos = almacen.predicateForCompletedReminders(withCompletionDateStarting: inicio, ending: fin, calendars: nil)
-            salida += await recordatorios(pendientes) + recordatorios(hechos)
+            salida += await traer(pendientes) + traer(hechos)
         }
         return salida
     }
 
     /// EventKit responde en otro hilo: se convierte allí mismo y solo cruzan valores propios.
-    private nonisolated func recordatorios(_ predicado: NSPredicate) async -> [Elemento] {
+    /// Con límite, solo lo último que se completó.
+    nonisolated func traer(_ predicado: NSPredicate, limite: Int? = nil) async -> [Elemento] {
         let almacen = await self.almacen
         return await withCheckedContinuation { c in
-            almacen.fetchReminders(matching: predicado) { c.resume(returning: ($0 ?? []).map(Elemento.init)) }
+            almacen.fetchReminders(matching: predicado) { r in
+                var r = r ?? []
+                if let limite { r = Array(r.sorted { $0.completionDate ?? .distantPast > $1.completionDate ?? .distantPast }.prefix(limite)) }
+                c.resume(returning: r.map(Elemento.init))
+            }
         }
     }
 }
@@ -91,6 +96,14 @@ extension Elemento {
                   coleccion: Coleccion(r.calendar, .lista),
                   inicio: c.flatMap { ($0.calendar ?? .current).date(from: $0) },
                   sinHora: c?.hour == nil, hecho: r.isCompleted, enlace: r.url)
+        repeticion = Repeticion(r.recurrenceRules)
+        repetido = r.hasRecurrenceRules
+        prioridad = Prioridad(escala: r.priority)
+        notas = r.notes.flatMap { $0.isEmpty ? nil : $0 }
+        completado = r.completionDate
+        externo = r.calendarItemExternalIdentifier
+        // Sus avisos llevan la hora exacta: aquí se cuentan los minutos que faltan, como en los eventos.
+        if let inicio { avisos = (r.alarms ?? []).compactMap { a in a.absoluteDate.map { Int((inicio.timeIntervalSince($0) / 60).rounded()) } ?? a.minutos } }
     }
 }
 

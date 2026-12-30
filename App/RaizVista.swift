@@ -47,13 +47,17 @@ struct DentroVista: View {
             await modelo.cargar()
             try? await Task.sleep(for: .milliseconds(500))
             hechas.insert(.calendario)
+            try? await Task.sleep(for: .milliseconds(300))
+            hechas.insert(.recordatorios)
         }
         .task { await modelo.vigilarCambios() }
         .onChange(of: modelo.cuenta.sesion?.usuario, initial: true) { modelo.usarCuenta() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             modelo.periodos.sincronizar()
+            modelo.recordatorios.anexos.sincronizar()
             Task { await modelo.cargar() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in modelo.recordatorios.terminar() }
     }
 
     @ViewBuilder private func contenido(_ s: Seccion) -> some View {
@@ -63,6 +67,8 @@ struct DentroVista: View {
             PermisosVista()
         } else if s == .calendario {
             CalendarioVista(agenda: modelo.agenda, periodos: modelo.periodos)
+        } else if s == .recordatorios {
+            RecordatoriosVista(modelo: modelo)
         } else {
             HoyVista()
         }

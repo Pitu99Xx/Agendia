@@ -76,6 +76,13 @@ public struct Elemento: Identifiable, Hashable, Sendable {
     public var avisos: [Int] = []
     /// Zona horaria propia. Los de día completo no tienen.
     public var zona: String?
+    /// Solo en los recordatorios.
+    public var prioridad = Prioridad.ninguna
+    public var notas: String?
+    /// Cuándo se completó.
+    public var completado: Date?
+    /// El identificador que le da el servidor, igual en todos los equipos.
+    public var externo: String?
 
     public var modificable: Bool { coleccion.editable && !ajeno }
 

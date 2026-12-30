@@ -30,7 +30,7 @@ struct CalendarioVista: View {
         .overlayPreferenceValue(AnclaFicha.self) { ancla in
             GeometryReader { g in FichaCapa(agenda: agenda, origen: ancla.map { g[$0] }, sitio: g.size) }
         }
-        .overlay(alignment: .bottom) { AvisoVista(agenda: agenda).padding(.bottom, 24) }
+        .overlay(alignment: .bottom) { AvisoVista(aviso: agenda.aviso, deshacer: agenda.deshacer).padding(.bottom, 24) }
         .confirmationDialog(agenda.pregunta?.titulo ?? "", isPresented: Binding(get: { agenda.pregunta != nil }, set: { if !$0 { agenda.pregunta = nil } }),
                             presenting: agenda.pregunta) { p in
             ForEach(p.opciones) { o in Button(o.texto, role: o.destruye ? .destructive : nil, action: o.accion) }
@@ -96,28 +96,6 @@ struct CalendarioVista: View {
         case .ano:
             let n = periodos.lista.count { $0.desde <= alm.fechaFinal(c.mes.ano) && $0.hasta >= alm.fechaInicial(c.mes.ano) }
             return n == 0 ? "Arrastra sobre los días para pintar un periodo" : n == 1 ? "1 periodo" : "\(n) periodos"
-        }
-    }
-}
-
-struct AvisoVista: View {
-    let agenda: Agenda
-
-    var body: some View {
-        ZStack {
-            if let a = agenda.aviso {
-                HStack(spacing: 12) {
-                    Text(a.texto).font(.system(size: 14, weight: .medium)).lineLimit(2)
-                    if a.deshacer != nil {
-                        Button("Deshacer") { agenda.deshacer() }.buttonStyle(.plain).font(.system(size: 14, weight: .semibold))
-                            .padding(.horizontal, 14).frame(height: 34).background(.quaternary, in: .capsule).contentShape(.capsule)
-                    }
-                }
-                .padding(.leading, 18).padding(.trailing, a.deshacer == nil ? 18 : 6).frame(minHeight: 46)
-                .glassEffect(.regular, in: .capsule)
-                .id(a.id)
-                .transition(.offset(y: 24).combined(with: .scale(scale: 0.92)).combined(with: .opacity))
-            }
         }
     }
 }

@@ -25,7 +25,7 @@ extension Tinte {
 }
 
 /// Cómo se guarda un periodo en Firestore. Las fechas van escritas, para que se entiendan fuera de la app.
-extension Periodo {
+extension Periodo: Propio {
     private static let alm: Almanaque = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "UTC")!
@@ -42,26 +42,16 @@ extension Periodo {
         return alm.calendario.date(from: DateComponents(year: p[0], month: p[1], day: p[2])).map(alm.numero)
     }
 
+    public static let coleccion = "periodos"
+    public static func antes(_ a: Periodo, _ b: Periodo) -> Bool { (a.desde, a.hasta, a.id.uuidString) < (b.desde, b.hasta, b.id.uuidString) }
+
     public var campos: [String: Any] {
         ["nombre": ["stringValue": nombre], "desde": ["stringValue": Self.texto(desde)], "hasta": ["stringValue": Self.texto(hasta)],
          "color": ["integerValue": String(color)]]
     }
 
-    private struct Lista: Decodable {
-        struct Valor: Decodable { var stringValue: String?; var integerValue: String? }
-        struct Documento: Decodable { var name: String; var fields: [String: Valor]? }
-        var documents: [Documento]?
-        var nextPageToken: String?
-    }
-
-    /// Lo que no se entiende se salta: un documento estropeado no debe esconder los demás.
-    public static func leer(_ cuerpo: Data) throws -> (periodos: [Periodo], siguiente: String?) {
-        let l = try JSONDecoder().decode(Lista.self, from: cuerpo)
-        let periodos = (l.documents ?? []).compactMap { d -> Periodo? in
-            guard let id = d.name.split(separator: "/").last.flatMap({ UUID(uuidString: String($0)) }), let c = d.fields,
-                  let a = c["desde"]?.stringValue.flatMap(numero), let b = c["hasta"]?.stringValue.flatMap(numero) else { return nil }
-            return Periodo(id: id, nombre: c["nombre"]?.stringValue ?? "", desde: a, hasta: b, color: c["color"]?.integerValue.flatMap(Int.init) ?? 0)
-        }
-        return (periodos, l.nextPageToken)
+    public init?(id: UUID, campos c: [String: Valor]) {
+        guard let a = c["desde"]?.stringValue.flatMap(Self.numero), let b = c["hasta"]?.stringValue.flatMap(Self.numero) else { return nil }
+        self.init(id: id, nombre: c["nombre"]?.stringValue ?? "", desde: a, hasta: b, color: c["color"]?.integerValue.flatMap(Int.init) ?? 0)
     }
 }

@@ -106,30 +106,8 @@ struct FichaVista: View {
     @ViewBuilder private func repeticion(_ e: Elemento) -> some View {
         // Un evento ya separado de su serie no puede volver a repetirse por su cuenta.
         if !(e.repetido && agenda.original?.repeticion.ritmo == .nunca) {
-            Fila("repeat", "Repetir", menu: {
-                Picker("Repetir", selection: campo(\.repeticion.ritmo, .nunca)) {
-                    ForEach(Repeticion.Ritmo.elegibles, id: \.self) { Text($0.nombre).tag($0) }
-                    if agenda.original?.repeticion.ritmo == .propia { Text(Repeticion.Ritmo.propia.nombre).tag(Repeticion.Ritmo.propia) }
-                }
-                .pickerStyle(.inline).labelsHidden()
-            }) { Text(e.repeticion.ritmo.nombre).apagado(e.repeticion.ritmo == .nunca) }
-            if e.repeticion.ritmo != .nunca && e.repeticion.ritmo != .propia {
-                Fila("flag.checkered", "Hasta", abierta: panel == .hasta, pulsar: {
-                    if e.repeticion.hasta == nil { conFinal.wrappedValue = true }
-                    abrir(.hasta)
-                }) {
-                    HStack(spacing: 6) {
-                        Text(e.repeticion.hasta.map { fecha($0, .current) } ?? "Sin final").apagado(e.repeticion.hasta == nil)
-                        if e.repeticion.hasta != nil {
-                            Button("Quitar el final", systemImage: "xmark.circle.fill") { withAnimation(.suave) { conFinal.wrappedValue = false; panel = nil } }
-                                .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.tertiary)
-                        }
-                    }
-                } debajo: {
-                    EligeFecha(fecha: campo(\.repeticion.hasta, .now), calendario: .current, conHora: false, desde: e.inicio)
-                }
-                .transition(.fila)
-            }
+            FilasRepeticion(repeticion: campo(\.repeticion, Repeticion()), desde: e.inicio, propia: agenda.original?.repeticion.ritmo == .propia,
+                            abierta: Binding(get: { panel == .hasta }, set: { panel = $0 ? .hasta : nil }))
         }
     }
 
@@ -185,19 +163,8 @@ struct FichaVista: View {
         Binding(get: { (agenda.edicion ?? agenda.fantasma)?[keyPath: ruta] ?? defecto }, set: { agenda.edicion?[keyPath: ruta] = $0 })
     }
 
-    private func campo(_ ruta: WritableKeyPath<Elemento, Date?>, _ defecto: Date) -> Binding<Date> {
-        Binding(get: { ((agenda.edicion ?? agenda.fantasma)?[keyPath: ruta] ?? nil) ?? defecto }, set: { agenda.edicion?[keyPath: ruta] = $0 })
-    }
-
     private var lugar: Binding<String> {
         Binding(get: { (agenda.edicion ?? agenda.fantasma)?.lugar ?? "" }, set: { agenda.edicion?.lugar = $0.isEmpty ? nil : $0 })
-    }
-
-    private var conFinal: Binding<Bool> {
-        Binding(get: { agenda.edicion?.repeticion.hasta != nil }, set: { si in
-            let desde = agenda.edicion?.inicio ?? .now
-            agenda.edicion?.repeticion.hasta = si ? Calendar.current.date(byAdding: .month, value: 3, to: desde) : nil
-        })
     }
 
     private func aviso(_ i: Int) -> Binding<Int?> {
@@ -270,96 +237,4 @@ struct FichaVista: View {
             }
         })
     }
-}
-
-// MARK: Piezas de la ficha
-
-private extension View {
-    /// Al abrirse, las filas llegan una detrás de otra; al recogerse, se apagan juntas.
-    func entra(_ turno: Int, _ dentro: Bool) -> some View {
-        opacity(dentro ? 1 : 0).offset(y: dentro ? 0 : 8)
-            .animation(dentro ? .suave.delay(0.07 + Double(turno) * 0.024) : .easeOut(duration: 0.1), value: dentro)
-    }
-    func apagado(_ si: Bool) -> some View { foregroundStyle(si ? .secondary : .primary) }
-}
-
-private extension AnyTransition {
-    static var fila: AnyTransition { .offset(y: -8).combined(with: .opacity) }
-}
-
-/// Una línea de la ficha: icono, nombre y, a la derecha, su valor. Puede abrirse hacia abajo o desplegar un menú.
-private struct Fila<Valor: View, Debajo: View, Opciones: View>: View {
-    let icono: String
-    let titulo: String
-    var abierta = false
-    var pulsar: (() -> Void)?
-    var menu: Opciones?
-    let valor: Valor
-    var debajo: Debajo?
-    @State private var encima = false
-    @Environment(\.isEnabled) private var puede
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if let menu, puede {
-                Menu { menu } label: { linea }.menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
-            } else if let pulsar {
-                linea.onTapGesture(perform: pulsar).accessibilityAddTraits(.isButton).accessibilityAction(.default, pulsar)
-            } else {
-                linea
-            }
-            if abierta, let debajo {
-                debajo.padding(.horizontal, 10).padding(.bottom, 10).transition(.opacity)
-            }
-        }
-        .background(encima && puede && (pulsar != nil || menu != nil) || abierta ? Color.filaFichaViva : Color.filaFicha, in: .rect(cornerRadius: 14))
-        .clipShape(.rect(cornerRadius: 14))
-        .onHover { encima = $0 }
-        .animation(.easeOut(duration: 0.15), value: encima)
-    }
-
-    private var linea: some View {
-        HStack(spacing: 11) {
-            Image(systemName: icono).font(.system(size: 14)).foregroundStyle(.secondary).frame(width: 18)
-            Text(titulo).foregroundStyle(.secondary).lineLimit(1).fixedSize()
-            Spacer(minLength: 8)
-            valor.fontWeight(.semibold)
-        }
-        .font(.system(size: 13.5))
-        .padding(.horizontal, 13).frame(minHeight: 42).contentShape(.rect)
-    }
-}
-
-private extension Fila where Debajo == EmptyView, Opciones == EmptyView {
-    init(_ icono: String, _ titulo: String, @ViewBuilder valor: () -> Valor) { self.init(icono: icono, titulo: titulo, valor: valor()) }
-}
-private extension Fila where Debajo == EmptyView {
-    init(_ icono: String, _ titulo: String, @ViewBuilder menu: () -> Opciones, @ViewBuilder valor: () -> Valor) {
-        self.init(icono: icono, titulo: titulo, menu: menu(), valor: valor())
-    }
-}
-private extension Fila where Opciones == EmptyView {
-    init(_ icono: String, _ titulo: String, abierta: Bool, pulsar: (() -> Void)?, @ViewBuilder valor: () -> Valor, @ViewBuilder debajo: () -> Debajo) {
-        self.init(icono: icono, titulo: titulo, abierta: abierta, pulsar: pulsar, valor: valor(), debajo: debajo())
-    }
-}
-
-struct BotonAccion: ButtonStyle {
-    let principal: Bool
-    var rojo = false
-    @Environment(\.isEnabled) private var puede
-    func makeBody(configuration c: Configuration) -> some View {
-        c.label.font(.system(size: 13.5, weight: .semibold))
-            .foregroundStyle(principal ? AnyShapeStyle(Color.ahoraTexto) : rojo ? AnyShapeStyle(Color.red) : AnyShapeStyle(.foreground))
-            .padding(.horizontal, principal ? 20 : 12).frame(height: 38)
-            .background { if principal { Capsule().fill(Color.ahora) } }
-            .contentShape(.capsule)
-            .opacity(puede ? 1 : 0.35)
-            .scaleEffect(c.isPressed ? 0.965 : 1).animation(.vivo, value: c.isPressed)
-    }
-}
-extension ButtonStyle where Self == BotonAccion {
-    static var accion: BotonAccion { .init(principal: false) }
-    static var peligro: BotonAccion { .init(principal: false, rojo: true) }
-    static var principal: BotonAccion { .init(principal: true) }
 }

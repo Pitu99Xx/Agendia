@@ -44,12 +44,19 @@ public struct Dia: Hashable, Sendable {
         let comienzo = calendario.startOfDay(for: fecha)
         self.fecha = comienzo
         self.calendario = calendario
-        let esAnterior = { (e: Elemento) in e.tipo == .recordatorio && (e.inicio.map { $0 < comienzo } ?? false) }
-        conHora = elementos.filter { !$0.sinHora && $0.inicio != nil && !esAnterior($0) }
+        let final = calendario.date(byAdding: .day, value: 1, to: comienzo)!
+        // Lo atrasado, y lo de otro día que se ha completado hoy: su hora no es de este día.
+        let esDeOtroDia = { (e: Elemento) in e.tipo == .recordatorio && (e.inicio.map { $0 < comienzo || $0 >= final } ?? false) }
+        conHora = elementos.filter { !$0.sinHora && $0.inicio != nil && !esDeOtroDia($0) }
             .sorted { ($0.inicio!, $1.fin ?? $1.inicio!, $0.id) < ($1.inicio!, $0.fin ?? $0.inicio!, $1.id) }
-        sinHora = elementos.filter { $0.tipo == .recordatorio && ($0.sinHora || $0.inicio == nil || esAnterior($0)) }
+        sinHora = elementos.filter { $0.tipo == .recordatorio && ($0.sinHora || $0.inicio == nil || esDeOtroDia($0)) }
             .sorted { ($0.inicio ?? comienzo, $0.titulo) < ($1.inicio ?? comienzo, $1.titulo) }
         todoElDia = elementos.filter { $0.tipo != .recordatorio && $0.sinHora }.sorted { $0.titulo < $1.titulo }
+    }
+
+    /// El mismo día con un elemento cambiado, sin volver a pedirlo todo.
+    public func cambiando(_ e: Elemento) -> Dia {
+        Dia(fecha: fecha, elementos: (conHora + sinHora + todoElDia).map { $0.id == e.id ? e : $0 }, calendario: calendario)
     }
 
     static func fin(_ e: Elemento) -> Date {
@@ -83,10 +90,15 @@ public struct Dia: Hashable, Sendable {
         return salida
     }
 
+    private func cuenta(_ ahora: Date) -> (eventos: Int, recordatorios: Int) {
+        (conHora.count { $0.tipo != .recordatorio && Self.fin($0) > ahora }, (conHora + sinHora).count { $0.tipo == .recordatorio && !$0.hecho })
+    }
+    /// Eventos que no han terminado y recordatorios sin hacer.
+    public func pendientes(ahora: Date) -> Int { let c = cuenta(ahora); return c.eventos + c.recordatorios }
+
     /// «Te quedan 3 eventos y 2 recordatorios.»
     public func resumen(ahora: Date) -> String {
-        let eventos = conHora.filter { $0.tipo != .recordatorio && Self.fin($0) > ahora }.count
-        let pendientes = (conHora + sinHora).filter { $0.tipo == .recordatorio && !$0.hecho }.count
+        let (eventos, pendientes) = cuenta(ahora)
         let partes = [Texto.cuenta(eventos, "evento", "eventos"), Texto.cuenta(pendientes, "recordatorio", "recordatorios")].compactMap { $0 }
         guard !partes.isEmpty else { return "Nada pendiente." }
         return (eventos + pendientes == 1 ? "Te queda " : "Te quedan ") + partes.joined(separator: " y ") + "."

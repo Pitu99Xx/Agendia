@@ -2,11 +2,14 @@ import EventKit
 import Nucleo
 
 enum ErrorAgenda: LocalizedError {
-    case noEsta, soloLectura
+    case noEsta, soloLectura, recordatorioPerdido, listaPerdida, listaCerrada
     var errorDescription: String? {
         switch self {
         case .noEsta: "Ese evento ya no está donde estaba. Puede que haya cambiado en otro dispositivo."
         case .soloLectura: "Ese calendario es de solo lectura."
+        case .recordatorioPerdido: "Ese recordatorio ya no está. Puede que se haya borrado en otro dispositivo."
+        case .listaPerdida: "Esa lista ya no está. Puede que se haya borrado en otro dispositivo."
+        case .listaCerrada: "Esa lista no se puede cambiar."
         }
     }
 }
@@ -95,7 +98,7 @@ extension FuenteMac {
     }
 
     /// Si algo falla, el almacén no debe quedarse con cambios a medias en memoria.
-    private func confirmar(_ accion: () throws -> Void) throws {
+    func confirmar(_ accion: () throws -> Void) throws {
         do { try accion() } catch { almacen.reset(); throw error }
     }
 
