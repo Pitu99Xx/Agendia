@@ -45,7 +45,7 @@ final class Desliz: NSObject {
             recorrido.width += dx; recorrido.height += dy
             if eje == .nada, max(abs(recorrido.width), abs(recorrido.height)) > 3 {
                 eje = abs(recorrido.width) > abs(recorrido.height) ? .lateral : .vertical
-                if eje == .lateral { parar(); mover(recorrido.width - dx) }
+                if eje == .lateral, modo == .dia || modo == .semana { agenda?.empezarADesplazar(); parar(); mover(recorrido.width - dx) }
             }
             if modo == .mes || modo == .ano { pasoEntero(); return true }
             guard eje == .lateral else { return false }
@@ -147,5 +147,25 @@ final class Desliz: NSObject {
 /// Sigue al dedo sin volver a pintar los eventos.
 struct Deslizante: ViewModifier {
     let desliz: Desliz
-    func body(content: Content) -> some View { content.offset(x: desliz.x) }
+    func body(content: Content) -> some View { content.modifier(Corrimiento(x: desliz.x, y: 0)) }
+}
+
+/// Corre la hoja entera: por semanas, por meses o con el dedo.
+struct Hoja: ViewModifier {
+    let agenda: Agenda
+    let m: Medidas
+    func body(content: Content) -> some View {
+        content.modifier(Corrimiento(x: -agenda.corrido.width * m.columna, y: -agenda.corrido.height * m.fila)).modifier(Deslizante(desliz: agenda.desliz))
+    }
+}
+
+/// Como `offset`, pero mueve lo ya pintado en vez de volver a colocar cada cosa.
+struct Corrimiento: GeometryEffect {
+    var x: Double
+    var y: Double
+    var animatableData: AnimatablePair<Double, Double> {
+        get { .init(x, y) }
+        set { x = newValue.first; y = newValue.second }
+    }
+    func effectValue(size: CGSize) -> ProjectionTransform { ProjectionTransform(CGAffineTransform(translationX: x, y: y)) }
 }

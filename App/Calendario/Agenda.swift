@@ -22,6 +22,13 @@ final class Agenda {
 
     private let fuente: any FuenteAgenda
     private(set) var camara: Camara
+    /// Desde dónde está colocado cada evento. Al pasar de semana o de mes no se recoloca ninguno: se corre la
+    /// hoja entera y, al llegar, se vuelve a colocar todo sin que se note.
+    private(set) var ancla: Camara
+    /// Lo que se ha corrido la hoja, en días y en semanas.
+    private(set) var corrido = CGSize.zero
+    /// El año solo existe mientras se ve o está yéndose.
+    private(set) var conAno = false
     private(set) var rejilla: Rejilla
     /// Días que asoman mientras se desplaza con el trackpad, antes de soltar.
     private(set) var asomo = 0
@@ -67,7 +74,7 @@ final class Agenda {
         self.fuente = fuente
         let hoy = Almanaque.hoy
         let c = Camara(modo: .semana, elegido: hoy, primero: Almanaque.actual.comienzoSemana(hoy))
-        camara = c; rango = c.rango
+        camara = c; ancla = c; rango = c.rango
         rejilla = Rejilla(dias: c.rango, elementos: [])
         desliz.agenda = self
     }
@@ -130,16 +137,18 @@ final class Agenda {
         guard nueva != pedida else { return }
         cerrarFicha()
         if nueva.elegido != pedida.elegido { soltar() }
-        let ancla = { (c: Camara) in c.modo == .semana && nueva.modo == pedida.modo ? c.primero : c.elegido }
-        sentido = ancla(nueva) >= ancla(pedida) ? 1 : -1
+        let punto = { (c: Camara) in c.modo == .semana && nueva.modo == pedida.modo ? c.primero : c.elegido }
+        sentido = punto(nueva) >= punto(pedida) ? 1 : -1
         destino = nueva
         let antes = camara
         if antes.lienzo != .mes, alturaMes != altura { alturaMes = altura }
         // Detrás del año, el mes cambia sin que se vea: así crece desde su propia casilla.
-        if antes.modo == .ano, nueva.modo != .ano { camara.elegido = nueva.elegido }
+        if antes.modo == .ano, nueva.modo != .ano { camara.elegido = nueva.elegido; ancla.elegido = nueva.elegido }
+        if nueva.modo == .ano { conAno = true }
         let lejos = nueva.modo != .ano && antes.modo != .ano && Self.lejos(antes, nueva)
+        let corre = !lejos && antes.modo == nueva.modo && nueva.modo != .ano && (nueva.modo != .mes || nueva.mes.filas == ancla.mes.filas)
         if !lejos {
-            rango = camara.rango.unido(nueva.rango)
+            rango = ancla.rango.unido(antes.rango).unido(nueva.rango)
             if rango.count > 120 { rango = nueva.rango }
             recargar()
         }
@@ -149,14 +158,35 @@ final class Agenda {
             destino = nil
             withAnimation(.amplio) {
                 camara = nueva
+                if corre {
+                    corrido = nueva.modo == .mes ? CGSize(width: 0, height: (nueva.mes.inicio - ancla.mes.inicio) / 7)
+                        : CGSize(width: nueva.modo == .dia ? nueva.elegido - ancla.elegido : nueva.primero - ancla.primero, height: 0)
+                } else {
+                    ancla = nueva; corrido = .zero
+                }
                 desliz.centrar()
                 if lejos { hoja += 1; rango = nueva.rango; recargar() }
             } completion: { [self] in
                 guard camara == nueva, destino == nil else { return }
-                rango = nueva.rango
-                recargar()
+                asentar()
             }
         }
+    }
+
+    /// Coloca cada cosa en su sitio definitivo. En pantalla no se mueve nada.
+    func asentar() {
+        sinAnimar {
+            ancla = camara; corrido = .zero
+            conAno = camara.modo == .ano
+            rango = camara.rango
+            recargar()
+        }
+    }
+
+    private func sinAnimar(_ accion: () -> Void) {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t, accion)
     }
 
     /// De dónde se parte: si se estaba desplazando, el día más cercano.
@@ -215,19 +245,17 @@ final class Agenda {
         if camara.lienzo == .mes, alturaMes != y { alturaMes = y }
     }
 
+    /// Si la hoja aún se estaba corriendo, se da por llegada.
+    func empezarADesplazar() { if ancla != camara || corrido != .zero { asentar() } }
+
     func asomar(dias: Int) { if asomo != dias { asomo = dias } }
 
     /// Mientras se desplaza, el origen salta unos días y se cargan los que faltan. En pantalla no cambia nada.
     func recolocar(dias: Int) {
-        var sinAnimar = Transaction()
-        sinAnimar.disablesAnimations = true
-        withTransaction(sinAnimar) {
-            asomo -= dias
-            camara.elegido += dias
-            camara.primero += dias
-            rango = camara.rango
-            recargar()
-        }
+        asomo -= dias
+        camara.elegido += dias
+        camara.primero += dias
+        asentar()
     }
 
     private func pintar() { rejilla = Rejilla(dias: rango, elementos: elementos + [borrador].compactMap { $0 }) }

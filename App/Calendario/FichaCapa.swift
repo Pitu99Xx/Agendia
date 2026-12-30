@@ -14,7 +14,16 @@ struct AnclaFicha: PreferenceKey {
 
 extension View {
     func anclaDeFicha(_ agenda: Agenda, id: String) -> some View {
-        anchorPreference(key: AnclaFicha.self, value: .bounds) { agenda.ficha == id ? $0 : nil }
+        // Solo la lleva el que tiene la ficha abierta: vigilar la posición de todos en cada fotograma sale caro.
+        background { if agenda.ficha == id { Color.clear.anchorPreference(key: AnclaFicha.self, value: .bounds) { $0 } } }
+    }
+
+    /// Para VoiceOver, cada evento es un botón aunque los clics los atienda el lienzo.
+    func accesible(_ agenda: Agenda, _ e: Elemento, id: String, visible: Bool) -> some View {
+        accessibilityHidden(!visible)
+            .accessibilityAddTraits(agenda.seleccion?.elemento.id == e.id ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { agenda.abrirFicha(e, en: id) }
+            .accessibilityAction(named: "Eliminar") { agenda.eliminar(e) }
     }
 
     /// Un clic selecciona y dos abren la ficha. Es un solo gesto, así seleccionar

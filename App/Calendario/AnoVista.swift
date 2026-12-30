@@ -58,10 +58,12 @@ struct AnoVista: View {
     @State private var ficha: Periodo?
     @State private var lugar = CGRect.zero
     @State private var esNuevo = false
+    /// Nace encogido y se abre en la siguiente vuelta.
+    @State private var puesto = false
     @Environment(\.accessibilityReduceMotion) private var quieto
 
     var body: some View {
-        let m = MedidasAno(tamano: tamano), si = agenda.camara.modo == .ano, ano = agenda.camara.mes.ano, s = quieto ? 0 : Double(agenda.sentido)
+        let m = MedidasAno(tamano: tamano), si = puesto && agenda.camara.modo == .ano, ano = agenda.camara.mes.ano, s = quieto ? 0 : Double(agenda.sentido)
         ZStack(alignment: .topLeading) {
             meses(m, si, ano)
                 .id(ano)
@@ -78,6 +80,7 @@ struct AnoVista: View {
         }
         .frame(width: tamano.width, height: tamano.height, alignment: .topLeading)
         .allowsHitTesting(si).accessibilityHidden(!si)
+        .onAppear { puesto = true }
         .onChange(of: si) { if !si { cerrar() } }
         .onChange(of: ano) { cerrar() }
         .onChange(of: agenda.cierra) { cerrar() }

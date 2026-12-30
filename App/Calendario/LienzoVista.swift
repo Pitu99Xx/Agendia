@@ -9,11 +9,16 @@ private struct Arrastre {
     var destino: CGRect?
 }
 
+private enum Cogido { case nada, mover(Pieza), alargar(Pieza), barra(Barra), fijo }
+
 /// Día, Semana y Mes son la misma vista: los mismos días y eventos cambian de sitio y de forma.
 struct LienzoVista: View {
     let agenda: Agenda
     let m: Medidas
     @State private var arrastre: Arrastre?
+    /// Lo que se ha cogido al empezar a arrastrar. `nada` es un hueco: se pinta un evento.
+    @State private var cogido: Cogido?
+    @State private var enBorde = false
     @State private var vertical = ScrollPosition()
     @Environment(\.accessibilityReduceMotion) private var quieto
     /// Los de todo el día no pueden comerse el calendario: a partir de aquí, se desplazan.
@@ -23,6 +28,9 @@ struct LienzoVista: View {
         self.agenda = agenda; m = medidas
         _vertical = State(initialValue: ScrollPosition(y: agenda.altura))
     }
+
+    /// El mes al que se va: los días de los vecinos se atenúan ya por el camino.
+    private var mesVisto: ClosedRange<Int> { agenda.camara.mes.dias }
 
     /// Cada día de la semana sale un instante después que el anterior.
     private func paso(_ dia: Int) -> Animation {
@@ -38,7 +46,16 @@ struct LienzoVista: View {
                 ZStack(alignment: .topLeading) {
                     horas
                     lineasDeMes
-                    lienzo.modifier(Deslizante(desliz: agenda.desliz)).clipShape(Recorte(izquierda: m.margen))
+                    // Los gestos se atienden aquí, y no en cada evento: se sabe dónde está cada uno.
+                    Color.clear.contentShape(.rect)
+                        .gesture(arrastrar)
+                        .onTapGesture(coordinateSpace: .named("horas")) { p in tocar(p) }
+                        .onContinuousHover(coordinateSpace: .named("horas")) { f in
+                            let si = if case .active(let p) = f, case .alargar = coger(p) { true } else { false }
+                            if si != enBorde { enBorde = si }
+                        }
+                        .pointerStyle(enBorde ? .frameResize(position: .bottom) : nil)
+                    lienzo.modifier(Hoja(agenda: agenda, m: m)).clipShape(Recorte(izquierda: m.margen))
                 }
                 .frame(height: 24 * Medidas.hora, alignment: .topLeading)
                 .coordinateSpace(.named("horas"))
@@ -66,13 +83,13 @@ struct LienzoVista: View {
             ZStack(alignment: .topLeading) {
                 Color.clear
                 ForEach(Array(agenda.rejilla.dias), id: \.self) { d in
-                    DiaVista(dia: d, enMes: m.enMes, fuera: m.enMes && !m.mes.dias.contains(d)) { agenda.abrir(d, en: .dia) }
+                    DiaVista(dia: d, enMes: m.enMes, fuera: m.enMes && !mesVisto.contains(d)) { agenda.abrir(d, en: .dia) }
                         .offset(x: m.x(d) + (m.enMes ? 4 : 2), y: m.enMes ? m.cabecera + 1 + m.ySemana(d) + 3 : 4)
                         .allowsHitTesting(m.visible(d)).accessibilityHidden(!m.visible(d))
                         .animation(paso(d), value: m.camara.modo)
                 }
             }
-            .modifier(Deslizante(desliz: agenda.desliz))
+            .modifier(Hoja(agenda: agenda, m: m))
             .clipShape(Recorte(izquierda: m.margen, arriba: m.enMes ? m.cabecera : 0))
         }
     }
@@ -82,7 +99,7 @@ struct LienzoVista: View {
     // MARK: Todo el día
 
     private var franjas: some View {
-        let enVista = m.camara.visibles
+        let enVista = agenda.camara.visibles
         let filas = m.enMes ? 0 : (agenda.rejilla.franjas.filter { $0.desde <= enVista.upperBound && $0.hasta >= enVista.lowerBound }.map(\.fila).max() ?? -1) + 1
         return ScrollView {
             ZStack(alignment: .topLeading) {
@@ -95,14 +112,14 @@ struct LienzoVista: View {
                         .anclaDeFicha(agenda, id: f.id)
                         .frame(width: max(10, ancho), height: 21)
                         .tocable(agenda, f.elemento, id: f.id)
-                        .gesture(trasladar(f.elemento, id: f.id), isEnabled: f.elemento.modificable && m.camara.modo != .dia)
+                        .gesture(arrastrarFranja(f.elemento, id: f.id), isEnabled: f.elemento.modificable && m.camara.modo != .dia)
                         .offset(x: m.x(f.desde) + (a?.traslado.width ?? 0), y: Double(f.fila) * 24)
                         .zIndex(a == nil ? 0 : 1)
                         .transition(.opacity)
                 }
             }
             .frame(height: Double(filas) * 24, alignment: .topLeading)
-            .modifier(Deslizante(desliz: agenda.desliz))
+            .modifier(Hoja(agenda: agenda, m: m))
             .clipShape(Recorte(izquierda: m.margen))
         }
         .scrollDisabled(filas <= Self.filasVisibles)
@@ -155,14 +172,12 @@ struct LienzoVista: View {
                 Rectangle().fill(.quaternary.opacity(0.6)).frame(width: 1).offset(x: m.x(d) - 3).opacity(m.enMes || m.camara.modo == .dia ? 0 : 1)
             }
             .accessibilityHidden(true)
-            // Se queda quieto mientras los días se deslizan.
-            Color.clear.contentShape(.rect).gesture(pintar, isEnabled: !m.enMes)
-                .onTapGesture(coordinateSpace: .named("horas")) { p in tocarVacio(p) }
+            Color.clear.allowsHitTesting(false)
             if let d = arrastre?.destino, let e = arrastre?.propuesta { hueco(d, Color(e.coleccion.tinte)) }
             ForEach(agenda.rejilla.piezas) { pieza($0) }
             if m.enMes {
                 ForEach(agenda.rejilla.barras) { barra($0).transition(.opacity) }
-                ForEach(Array(m.camara.visibles), id: \.self) { mas($0).transition(.opacity) }
+                ForEach(Array(agenda.rejilla.dias), id: \.self) { mas($0).transition(.opacity) }
             }
             ahora
         }
@@ -178,45 +193,40 @@ struct LienzoVista: View {
             .allowsHitTesting(false)
     }
 
+    private func cabe(_ p: Pieza) -> Bool {
+        !m.enMes || (p.segmento == 0 && agenda.rejilla.cabe(agenda.rejilla.huecos[p.id] ?? 0, en: p.dia...p.dia, maximo: m.lineas))
+    }
+    private func marco(_ p: Pieza) -> CGRect { m.marco(p, linea: agenda.rejilla.huecos[p.id] ?? 0) }
+
     private func pieza(_ p: Pieza) -> some View {
-        let a = arrastre?.id == p.id ? arrastre : nil
-        let linea = agenda.rejilla.huecos[p.id] ?? 0, r = m.marco(p, linea: linea)
-        let cabe = !m.enMes || (p.segmento == 0 && agenda.rejilla.cabe(linea, en: p.dia...p.dia, maximo: m.lineas))
-        let alto = r.height + (a?.alarga == true ? a!.traslado.height : 0)
-        let mueve = a != nil && a?.alarga == false
-        return PiezaVista(pieza: p, titulo: titulo(p.elemento), alto: max(18, alto), horas: a?.propuesta ?? p.elemento, amplia: m.camara.modo == .dia,
-                          elevada: a != nil, elegida: agenda.seleccion?.elemento.id == p.elemento.id, enMes: m.enMes, tenue: m.enMes && !m.mes.dias.contains(p.dia))
-            .overlay(alignment: .bottom) {
-                if !m.enMes && p.esFin && p.elemento.modificable && alto > 26 {
-                    Color.clear.frame(height: 8).contentShape(.rect).pointerStyle(.frameResize(position: .bottom))
-                        .highPriorityGesture(arrastrar(p, alarga: true))
-                }
-            }
+        let a = arrastre?.id == p.id ? arrastre : nil, r = marco(p), cabe = cabe(p)
+        let alto = max(18, r.height + (a?.alarga == true ? a!.traslado.height : 0)), mueve = a != nil && a?.alarga == false
+        return PiezaVista(pieza: p, titulo: titulo(p.elemento), alto: alto, horas: a?.propuesta ?? p.elemento, amplia: m.camara.modo == .dia,
+                          elevada: a != nil, elegida: agenda.seleccion?.elemento.id == p.elemento.id, enMes: m.enMes, tenue: m.enMes && !mesVisto.contains(p.dia))
             .anclaDeFicha(agenda, id: p.id)
-            .frame(width: r.width, height: max(18, alto))
+            .frame(width: r.width, height: alto)
             .scaleEffect(mueve ? 1.03 : 1)
             .offset(x: r.minX + (mueve ? a!.traslado.width : 0), y: r.minY + (mueve ? a!.traslado.height : 0))
             .opacity(cabe ? 1 : 0)
             .animation(paso(p.dia), value: m.camara.modo)
-            .allowsHitTesting(cabe).accessibilityHidden(!cabe || !m.visible(p.dia))
+            .allowsHitTesting(false)
+            .accesible(agenda, p.elemento, id: p.id, visible: cabe && m.visible(p.dia))
             .zIndex(a == nil ? 0 : 1)
-            .tocable(agenda, p.elemento, id: p.id)
-            .gesture(arrastrar(p, alarga: false), isEnabled: p.esInicio && p.elemento.modificable)
             .transition(.scale(scale: 0.92).combined(with: .opacity))
     }
 
+    private func cabe(_ b: Barra) -> Bool { agenda.rejilla.cabe(b.hueco, en: b.desde...b.hasta, maximo: m.lineas) }
+
     private func barra(_ b: Barra) -> some View {
-        let r = m.marco(dias: b.desde...b.hasta, linea: b.hueco), a = arrastre?.id == b.id ? arrastre : nil
-        let cabe = agenda.rejilla.cabe(b.hueco, en: b.desde...b.hasta, maximo: m.lineas)
+        let r = m.marco(dias: b.desde...b.hasta, linea: b.hueco), a = arrastre?.id == b.id ? arrastre : nil, cabe = cabe(b)
         return FranjaVista(texto: titulo(b.elemento), color: Color(b.elemento.coleccion.tinte), elegida: agenda.seleccion?.elemento.id == b.elemento.id, alto: r.height)
-            .opacity(m.mes.dias.overlaps(b.desde...b.hasta) ? 1 : 0.5)
             .anclaDeFicha(agenda, id: b.id)
             .frame(width: r.width, height: r.height)
             .offset(x: r.minX + (a?.traslado.width ?? 0), y: r.minY + (a?.traslado.height ?? 0))
-            .opacity(cabe ? 1 : 0).allowsHitTesting(cabe).accessibilityHidden(!cabe)
+            .opacity(cabe ? mesVisto.overlaps(b.desde...b.hasta) ? 1 : 0.5 : 0)
+            .allowsHitTesting(false)
+            .accesible(agenda, b.elemento, id: b.id, visible: cabe)
             .zIndex(a == nil ? 0 : 1)
-            .tocable(agenda, b.elemento, id: b.id)
-            .gesture(trasladar(b.elemento, id: b.id), isEnabled: b.elemento.modificable)
     }
 
     @ViewBuilder private func mas(_ d: Int) -> some View {
@@ -251,9 +261,29 @@ struct LienzoVista: View {
 
     // MARK: Gestos
 
-    private func tocarVacio(_ p: CGPoint) {
+    /// Qué hay debajo del puntero. El último pintado queda encima.
+    private func coger(_ p: CGPoint) -> Cogido {
+        guard p.x > m.margen else { return .fijo }
+        if let x = agenda.rejilla.piezas.last(where: { m.visible($0.dia) && marco($0).contains(p) && cabe($0) }) {
+            guard x.elemento.modificable else { return .fijo }
+            let r = marco(x)
+            if !m.enMes, x.esFin, r.height > 26, p.y > r.maxY - 8 { return .alargar(x) }
+            return x.esInicio ? .mover(x) : .fijo
+        }
+        if m.enMes, let b = agenda.rejilla.barras.last(where: { m.marco(dias: $0.desde...$0.hasta, linea: $0.hueco).contains(p) && cabe($0) }) {
+            return b.elemento.modificable ? .barra(b) : .fijo
+        }
+        return .nada
+    }
+
+    private func tocar(_ p: CGPoint) {
+        guard p.x > m.margen else { return agenda.soltar() }
+        let doble = NSEvent.esDobleClic
+        let tocado = agenda.rejilla.piezas.last { m.visible($0.dia) && marco($0).contains(p) && cabe($0) }.map { ($0.elemento, $0.id) }
+            ?? (m.enMes ? agenda.rejilla.barras.last { m.marco(dias: $0.desde...$0.hasta, linea: $0.hueco).contains(p) && cabe($0) }.map { ($0.elemento, $0.id) } : nil)
+        if let (e, id) = tocado { return doble ? agenda.abrirFicha(e, en: id) : agenda.seleccionar(e, en: id) }
         agenda.soltar()
-        guard NSEvent.esDobleClic, p.x > m.margen else { return }
+        guard doble else { return }
         let dia = m.dia(p)
         if m.enMes { return withAnimation(.vivo) { agenda.crear(en: dia) } }
         let a = (m.minuto(p.y) / 30).rounded(.down) * 30
@@ -266,30 +296,54 @@ struct LienzoVista: View {
         return m.enMes ? m.dia(v.location) - m.dia(v.startLocation) : Int((v.translation.width / m.columna).rounded())
     }
 
-    private func arrastrar(_ p: Pieza, alarga: Bool) -> some Gesture {
+    private var arrastrar: some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named("horas"))
             .onChanged { v in
-                let r = agenda.rejilla, minutos = m.enMes ? 0 : m.minuto(v.translation.height)
-                let nuevo = alarga ? r.alargar(p, minutos: minutos) : r.mover(p, dias: diasRecorridos(v), minutos: minutos)
-                let caida = Rejilla(dias: r.dias, elementos: [nuevo]).piezas.first { alarga ? $0.segmento == p.segmento : $0.segmento == 0 }
-                if arrastre == nil { agenda.cerrarFicha() }
-                withAnimation(arrastre == nil ? .vivo : nil) {
-                    arrastre = Arrastre(id: p.id, alarga: alarga, traslado: v.translation, propuesta: nuevo, destino: caida.map { m.enMes ? casilla($0.dia) : m.marco($0, linea: 0) })
+                if cogido == nil {
+                    cogido = coger(v.startLocation)
+                    agenda.cerrarFicha()
+                }
+                switch cogido {
+                case .mover(let p): llevar(p, v, alarga: false)
+                case .alargar(let p): llevar(p, v, alarga: true)
+                case .barra(let b): trasladar(b.elemento, id: b.id, v)
+                case .nada where !m.enMes:
+                    withAnimation(.vivo) {
+                        agenda.pintarBorrador(agenda.rejilla.hueco(dia: m.dia(v.startLocation), de: m.minuto(v.startLocation.y), a: m.minuto(v.location.y)))
+                    }
+                default: break
                 }
             }
-            .onEnded { _ in terminar(p.elemento) }
+            .onEnded { _ in
+                switch cogido {
+                case .mover(let p), .alargar(let p): terminar(p.elemento)
+                case .barra(let b): terminar(b.elemento)
+                case .nada where !m.enMes: agenda.terminarBorrador()
+                default: break
+                }
+                cogido = nil
+            }
+    }
+
+    private func llevar(_ p: Pieza, _ v: DragGesture.Value, alarga: Bool) {
+        let r = agenda.rejilla, minutos = m.enMes ? 0 : m.minuto(v.translation.height)
+        let nuevo = alarga ? r.alargar(p, minutos: minutos) : r.mover(p, dias: diasRecorridos(v), minutos: minutos)
+        let caida = Rejilla(dias: r.dias, elementos: [nuevo]).piezas.first { alarga ? $0.segmento == p.segmento : $0.segmento == 0 }
+        withAnimation(arrastre == nil ? .vivo : nil) {
+            arrastre = Arrastre(id: p.id, alarga: alarga, traslado: v.translation, propuesta: nuevo, destino: caida.map { m.enMes ? casilla($0.dia) : m.marco($0, linea: 0) })
+        }
     }
 
     /// Los de día completo cambian de día, no de hora.
-    private func trasladar(_ e: Elemento, id: String) -> some Gesture {
-        DragGesture(minimumDistance: 4, coordinateSpace: .named("horas"))
-            .onChanged { v in
-                let n = diasRecorridos(v), nuevo = agenda.rejilla.mover(e, dias: n)
-                withAnimation(arrastre == nil ? .vivo : nil) {
-                    arrastre = Arrastre(id: id, traslado: v.translation, propuesta: n == 0 ? e : nuevo, destino: m.enMes ? casilla(m.dia(v.location)) : nil)
-                }
-            }
-            .onEnded { _ in terminar(e) }
+    private func trasladar(_ e: Elemento, id: String, _ v: DragGesture.Value) {
+        let n = diasRecorridos(v)
+        withAnimation(arrastre == nil ? .vivo : nil) {
+            arrastre = Arrastre(id: id, traslado: v.translation, propuesta: n == 0 ? e : agenda.rejilla.mover(e, dias: n), destino: m.enMes ? casilla(m.dia(v.location)) : nil)
+        }
+    }
+
+    private func arrastrarFranja(_ e: Elemento, id: String) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .global).onChanged { trasladar(e, id: id, $0) }.onEnded { _ in terminar(e) }
     }
 
     private func terminar(_ e: Elemento) {
@@ -300,17 +354,6 @@ struct LienzoVista: View {
 
     private func casilla(_ d: Int) -> CGRect {
         CGRect(x: m.x(d) + 2, y: m.yCasilla(d) + 3, width: m.columna - 4, height: m.fila - 5)
-    }
-
-    private var pintar: some Gesture {
-        DragGesture(minimumDistance: 6, coordinateSpace: .named("horas"))
-            .onChanged { v in
-                guard v.startLocation.x > m.margen else { return }
-                withAnimation(.vivo) {
-                    agenda.pintarBorrador(agenda.rejilla.hueco(dia: m.dia(v.startLocation), de: m.minuto(v.startLocation.y), a: m.minuto(v.location.y)))
-                }
-            }
-            .onEnded { _ in agenda.terminarBorrador() }
     }
 }
 
@@ -323,7 +366,6 @@ private struct DiaVista: View {
 
     var body: some View {
         let fecha = Almanaque.actual.fecha(dia), hoy = dia == Almanaque.hoy
-        Button(action: abrir) {
             ZStack(alignment: .leading) {
                 Text(LienzoVista.nombre(dia)).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize().opacity(enMes ? 0 : 1)
                 Text(fecha, format: .dateTime.day()).font(.system(size: 14, weight: .semibold)).monospacedDigit()
@@ -335,8 +377,8 @@ private struct DiaVista: View {
             }
             .frame(width: enMes ? 28 : 60, height: 28, alignment: .leading)
             .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
+            .onTapGesture(perform: abrir)
+            .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityAction(.default, abrir)
         .accessibilityLabel(Text(fecha, format: .dateTime.weekday(.wide).day().month(.wide)))
     }
 }
@@ -399,13 +441,12 @@ struct PiezaVista: View {
         }
         .padding(.leading, 4).padding(.trailing, 3).padding(.vertical, enMes || alto < 24 ? 1 : 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: enMes ? .leading : .topLeading)
-        .background(color.opacity(fuerza), in: .rect(cornerRadius: radio))
-        .background(Color.fondo.opacity(enMes && !elevada ? 0 : 1), in: .rect(cornerRadius: radio))
-        .clipShape(.rect(cornerRadius: radio))
-        .overlay { RoundedRectangle(cornerRadius: radio).strokeBorder(color, lineWidth: 1.5).opacity(elegida ? 1 : 0) }
-        .shadow(color: .black.opacity(elevada ? 0.24 : 0), radius: elevada ? 14 : 0, y: elevada ? 10 : 0)
+        .background {
+            RoundedRectangle(cornerRadius: radio).fill(Color.fondo.mix(with: color, by: fuerza)).opacity(fuerza > 0 ? 1 : 0)
+                .shadow(color: .black.opacity(elevada ? 0.24 : 0), radius: elevada ? 14 : 0, y: elevada ? 10 : 0)
+        }
+        .overlay { if elegida { RoundedRectangle(cornerRadius: radio).strokeBorder(color, lineWidth: 1.5).transition(.opacity) } }
         .opacity(tenue ? 0.45 : 1)
-        .contentShape(.rect(cornerRadius: radio))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(titulo), \(rango), \(pieza.elemento.coleccion.nombreVisible)")
     }

@@ -11,14 +11,14 @@ struct CalendarioVista: View {
             cabecera.escalon(0)
             GeometryReader { g in
                 ZStack(alignment: .topLeading) {
-                    let m = Medidas(tamano: g.size, camara: agenda.camara, altura: agenda.alturaMes)
+                    let m = Medidas(tamano: g.size, camara: agenda.ancla, altura: agenda.alturaMes)
                     LienzoVista(agenda: agenda, medidas: m)
                         // Al saltar lejos entra una hoja nueva por el lado al que se va.
                         .id(agenda.hoja)
                         .transition(quieto ? .opacity : .asymmetric(insertion: .offset(x: 70 * Double(agenda.sentido)).combined(with: .opacity),
                                                                     removal: .offset(x: -70 * Double(agenda.sentido)).combined(with: .opacity)))
                         .modifier(TrasElAno(agenda: agenda, tamano: g.size))
-                    AnoVista(agenda: agenda, periodos: periodos, tamano: g.size)
+                    if agenda.conAno { AnoVista(agenda: agenda, periodos: periodos, tamano: g.size).transition(.identity) }
                 }
                 .onChange(of: m0(g.size), initial: true) { _, nuevo in agenda.desliz.columna = nuevo }
                 .onChange(of: agenda.camara.modo, initial: true) { _, nuevo in agenda.desliz.modo = nuevo }
@@ -40,7 +40,7 @@ struct CalendarioVista: View {
         .onChange(of: quieto) { agenda.desliz.quieto = quieto }
     }
 
-    private func m0(_ t: CGSize) -> Double { Medidas(tamano: t, camara: agenda.camara, altura: 0).columna }
+    private func m0(_ t: CGSize) -> Double { Medidas(tamano: t, camara: agenda.ancla, altura: 0).columna }
 
     private var cabecera: some View {
         HStack(alignment: .center, spacing: 12) {
