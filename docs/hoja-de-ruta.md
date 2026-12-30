@@ -114,6 +114,6 @@ Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar 
 
 ## Decisiones pendientes
 
-1. Versión de macOS y modelo de Mac.
+1. Versión de macOS y modelo de Mac. Xcode 27 solo funciona en Mac con chip Apple; con un Mac Intel habría que usar Xcode 26.
 2. Cuentas de calendario que usas (iCloud, Google, Exchange del hospital).
 3. Funciones de Recordatorios que usas a diario, sobre todo etiquetas, secciones, subtareas y listas compartidas.
