@@ -79,6 +79,9 @@ extension Elemento {
                   lugar: e.location.flatMap { $0.isEmpty ? nil : $0 }, enlace: e.url)
         repetido = deSerie
         conInvitados = e.hasAttendees
+        repeticion = Repeticion(e.recurrenceRules)
+        avisos = (e.alarms ?? []).compactMap(\.minutos)
+        zona = e.isAllDay ? nil : e.timeZone?.identifier
         ajeno = e.hasAttendees && e.organizer.map { !$0.isCurrentUser } ?? false
     }
 

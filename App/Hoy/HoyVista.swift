@@ -4,6 +4,7 @@ import SwiftUI
 /// Izquierda: fecha, «Ahora» y lo que no tiene hora. Derecha: la semana y la línea del día.
 struct HoyVista: View {
     @Environment(Modelo.self) private var modelo
+    @Environment(\.accessibilityReduceMotion) private var quieto
 
     var body: some View {
         TimelineView(.everyMinute) { reloj in
@@ -22,6 +23,9 @@ struct HoyVista: View {
                 VStack(alignment: .leading, spacing: 18) {
                     SemanaVista().frame(maxWidth: .infinity, alignment: .trailing)
                     LineaVista(dia: dia, momento: reloj.date)
+                        .id(dia.fecha)
+                        .transition(quieto ? .opacity : .asymmetric(insertion: .offset(x: 46 * Double(modelo.sentidoDia)).combined(with: .opacity),
+                                                                    removal: .offset(x: -30 * Double(modelo.sentidoDia)).combined(with: .opacity).animation(.easeOut(duration: 0.16))))
                 }
             }
             .padding(.horizontal, 28)

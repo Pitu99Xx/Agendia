@@ -192,3 +192,32 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         #expect(r.fin == f(3, 29))
     }
 }
+
+@Suite struct DetallesTests {
+    @Test func nombraLosAvisos() {
+        #expect(Antelacion.texto(0, todoElDia: false) == "A la hora")
+        #expect(Antelacion.texto(90, todoElDia: false) == "1 h 30 min antes")
+        #expect(Antelacion.texto(1440, todoElDia: false) == "1 día antes")
+        #expect(Antelacion.texto(2880, todoElDia: false) == "2 días antes")
+        #expect(Antelacion.texto(-540, todoElDia: true) == "Ese día a las 9:00")
+        #expect(Antelacion.texto(-30, todoElDia: false) == "30 min después")
+    }
+
+    @Test func cambiarDeZonaConservaLaHoraDelReloj() {
+        let madrid = TimeZone(identifier: "Europe/Madrid")!, ny = TimeZone(identifier: "America/New_York")!
+        let f = ISO8601DateFormatter()
+        // Las 10:00 de Madrid en enero son las 9:00 UTC; las 10:00 de Nueva York, las 15:00 UTC.
+        #expect(Zonas.cambiar(f.date(from: "2027-01-12T09:00:00Z")!, de: madrid, a: ny) == f.date(from: "2027-01-12T15:00:00Z")!)
+        #expect(Zonas.cambiar(Zonas.cambiar(.init(timeIntervalSince1970: 1_800_000_000), de: madrid, a: ny), de: ny, a: madrid) == Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
+    @Test func todasLasZonasExisten() {
+        #expect(Zonas.frecuentes.allSatisfy { TimeZone(identifier: $0.id) != nil })
+        #expect(Zonas.nombre("America/Port_of_Spain") == "Port of Spain")
+    }
+
+    @Test func soloAlgunasReglasSiguenAlDia() {
+        #expect(Repeticion(.semanal).sigueAlDia && !Repeticion(.laborables).sigueAlDia && !Repeticion(.propia).sigueAlDia)
+        #expect(!Repeticion.Ritmo.elegibles.contains(.propia))
+    }
+}

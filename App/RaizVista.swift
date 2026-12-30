@@ -21,13 +21,23 @@ struct RaizVista: View {
 
 struct DentroVista: View {
     @Environment(Modelo.self) private var modelo
+    @Environment(\.accessibilityReduceMotion) private var quieto
+
+    /// Lo que sale se va antes y se mueve menos que lo que llega.
+    private var paso: AnyTransition {
+        let s = Double(modelo.sentidoSeccion)
+        return quieto ? .opacity : .asymmetric(insertion: .offset(y: 26 * s).combined(with: .opacity),
+                                               removal: .offset(y: -14 * s).combined(with: .opacity).animation(.easeOut(duration: 0.16)))
+    }
 
     var body: some View {
         @Bindable var modelo = modelo
         NavigationSplitView {
             List(selection: $modelo.seccion) {
                 ForEach(Seccion.allCases) { Label($0.rawValue, systemImage: $0.icono).tag($0) }
-                if !modelo.listas.isEmpty {
+                if modelo.seccion == .calendario {
+                    CalendariosLista(agenda: modelo.agenda)
+                } else if !modelo.listas.isEmpty {
                     Section("Listas") {
                         ForEach(modelo.listas) { lista in
                             Label { Text(lista.nombre) } icon: {
@@ -46,16 +56,22 @@ struct DentroVista: View {
             }
             .navigationSplitViewColumnWidth(232)
         } detail: {
-            if modelo.seccion == .pruebas {
-                PruebasVista(mac: modelo.mac)
+            ZStack {
+            if modelo.vista == .pruebas {
+                PruebasVista(mac: modelo.mac).transition(paso)
             } else if !modelo.permisos.completos {
-                PermisosVista()
-            } else if modelo.seccion == .calendario {
-                CalendarioVista(agenda: modelo.agenda)
+                PermisosVista().transition(paso)
+            } else if modelo.vista == .calendario {
+                CalendarioVista(agenda: modelo.agenda).transition(paso)
             } else {
-                HoyVista()
+                HoyVista().transition(paso)
             }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.fondo.ignoresSafeArea())
         }
+        .animation(.suave, value: modelo.seccion)
+        .task(id: modelo.seccion) { await modelo.cambiarSeccion() }
         .task { await modelo.cargar() }
         .task { await modelo.vigilarCambios() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

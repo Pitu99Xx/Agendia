@@ -46,6 +46,7 @@ struct CalendarioVista: View {
             .fixedSize()
             Button("Deshacer") { agenda.deshacer() }.keyboardShortcut("z").disabled(!agenda.puedeDeshacer)
                 .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+                .modifier(Teclas(agenda: agenda))
         }
         .controlSize(.large)
         .frame(height: 52)
@@ -87,6 +88,8 @@ private struct Arrastre {
 struct SemanaRejilla: View {
     let agenda: Agenda
     @State private var arrastre: Arrastre?
+    /// Los de todo el día no pueden comerse el calendario: a partir de aquí, se desplazan.
+    private static let filasVisibles = 3
 
     var body: some View {
         GeometryReader { g in
@@ -137,25 +140,39 @@ struct SemanaRejilla: View {
     private func franjas(_ m: Medidas) -> some View {
         let visibles = agenda.rejilla.franjas.filter { m.modo == .semana || ($0.desde...$0.hasta).contains(m.elegido) }
         let filas = (visibles.map(\.fila).max() ?? -1) + 1
-        return ZStack(alignment: .topLeading) {
+        return ScrollView {
+            ZStack(alignment: .topLeading) {
             Color.clear
             ForEach(visibles) { f in
                 let dia = m.modo == .dia
                 let ancho = dia ? m.columna : Double(f.hasta - f.desde + 1) * m.columna
-                Button { agenda.abrirFicha(f.elemento, en: f.id) } label: {
-                    Text(titulo(f.elemento)).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                        .padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading).frame(height: 21)
-                        .background(Color(f.elemento.coleccion.tinte).opacity(0.2), in: .rect(cornerRadius: 7))
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
+                let color = Color(f.elemento.coleccion.tinte), elegido = agenda.seleccion?.elemento.id == f.elemento.id
+                Text(titulo(f.elemento)).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    .padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading).frame(height: 21)
+                    .background(color.opacity(elegido ? 0.4 : 0.2), in: .rect(cornerRadius: 7))
+                    .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(color, lineWidth: 1.5).opacity(elegido ? 1 : 0) }
+                    .contentShape(.rect)
+                    .tocable(agenda, f.elemento, id: f.id)
                 .fichaDeEvento(agenda, id: f.id)
                 .frame(width: max(10, ancho - 5))
                 .offset(x: dia ? Medidas.margen : m.x(f.desde), y: Double(f.fila) * 24)
                 .transition(.opacity)
             }
+            }
+            .frame(height: Double(filas) * 24)
         }
-        .frame(height: filas == 0 ? 0 : Double(filas) * 24 + 4)
+        .scrollDisabled(filas <= Self.filasVisibles)
+        .scrollIndicators(filas > Self.filasVisibles ? .automatic : .never)
+        .frame(height: filas == 0 ? 0 : Double(min(filas, Self.filasVisibles)) * 24)
+        .padding(.bottom, filas == 0 ? 0 : 4)
+        .overlay(alignment: .bottomLeading) {
+            if filas > Self.filasVisibles {
+                Text("+\(filas - Self.filasVisibles)").font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(.secondary)
+                    .frame(width: 44, height: 24, alignment: .trailing).padding(.bottom, 4)
+                    .help("Hay más eventos de todo el día: desplázate para verlos")
+                    .accessibilityLabel("\(filas - Self.filasVisibles) filas más de eventos de todo el día")
+            }
+        }
     }
 
     // MARK: Horas
@@ -177,7 +194,9 @@ struct SemanaRejilla: View {
                 Rectangle().fill(.quaternary.opacity(0.6)).frame(width: 1).offset(x: m.x(i) - 3).opacity(m.modo == .semana ? 1 : 0)
             }
             Color.clear.contentShape(.rect).gesture(pintar(m))
-                .onTapGesture(count: 2, coordinateSpace: .named("horas")) { p in
+                .onTapGesture(coordinateSpace: .named("horas")) { p in
+                    agenda.soltar()
+                    guard NSEvent.esDobleClic else { return }
                     guard p.x > Medidas.margen else { return }
                     let a = (m.minuto(p.y) / 30).rounded(.down) * 30
                     withAnimation(.vivo) { agenda.pintarBorrador(agenda.rejilla.hueco(dia: m.dia(p.x), de: a, a: a + 60)) }
@@ -206,7 +225,8 @@ struct SemanaRejilla: View {
         let ancho = (m.columna - 7) / Double(p.columnas)
         let alto = max(18, m.y(p.hasta - p.desde) - 2 + (a?.alarga == true ? a!.traslado.height : 0))
         let mueve = a != nil && a?.alarga == false
-        return PiezaVista(pieza: p, titulo: titulo(p.elemento), alto: alto, horas: a?.propuesta ?? p.elemento, amplia: m.modo == .dia, elevada: a != nil)
+        return PiezaVista(pieza: p, titulo: titulo(p.elemento), alto: alto, horas: a?.propuesta ?? p.elemento, amplia: m.modo == .dia, elevada: a != nil,
+                          elegida: agenda.seleccion?.elemento.id == p.elemento.id)
             .overlay(alignment: .bottom) {
                 if p.esFin && p.elemento.modificable && alto > 26 {
                     Color.clear.frame(height: 8).contentShape(.rect).pointerStyle(.frameResize(position: .bottom))
@@ -221,7 +241,7 @@ struct SemanaRejilla: View {
             .opacity(m.visible(p.dia) ? 1 : 0)
             .allowsHitTesting(m.visible(p.dia)).accessibilityHidden(!m.visible(p.dia))
             .zIndex(a == nil ? 0 : 1)
-            .onTapGesture { agenda.abrirFicha(p.elemento, en: p.id) }
+            .tocable(agenda, p.elemento, id: p.id)
             .gesture(arrastrar(p, m, alarga: false), isEnabled: p.esInicio && p.elemento.modificable)
             .transition(.scale(scale: 0.92).combined(with: .opacity))
     }
@@ -286,6 +306,7 @@ struct PiezaVista: View {
     let horas: Elemento
     let amplia: Bool
     let elevada: Bool
+    let elegida: Bool
     @Environment(\.colorScheme) private var tema
 
     var body: some View {
@@ -305,14 +326,14 @@ struct PiezaVista: View {
         }
         .padding(.leading, 4).padding(.trailing, 3).padding(.vertical, alto < 24 ? 1 : 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(color.opacity((elevada ? 0.26 : 0.14) + (tema == .dark ? 0.12 : 0)), in: .rect(cornerRadius: 9))
+        .background(color.opacity((elevada ? 0.26 : elegida ? 0.34 : 0.14) + (tema == .dark ? 0.12 : 0)), in: .rect(cornerRadius: 9))
         .background(Color.fondo, in: .rect(cornerRadius: 9))
         .clipShape(.rect(cornerRadius: 9))
+        .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(color, lineWidth: 1.5).opacity(elegida ? 1 : 0) }
         .shadow(color: .black.opacity(elevada ? 0.24 : 0), radius: elevada ? 14 : 0, y: elevada ? 10 : 0)
         .contentShape(.rect(cornerRadius: 9))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(titulo), \(rango), \(pieza.elemento.coleccion.nombre)")
-        .accessibilityAddTraits(.isButton)
     }
 
     private var rango: String { "\(horas.inicio?.hora ?? "") – \(horas.fin?.hora ?? "")" }

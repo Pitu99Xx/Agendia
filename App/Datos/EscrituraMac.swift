@@ -28,10 +28,13 @@ extension FuenteMac {
         nuevo.calendar = try calendario(e.coleccion.id)
         nuevo.title = e.titulo
         nuevo.isAllDay = e.sinHora
+        if !e.sinHora { nuevo.timeZone = e.zona.flatMap(TimeZone.init(identifier:)) }
         nuevo.startDate = e.inicio
         nuevo.endDate = e.fin
         nuevo.location = e.lugar
-        try confirmar { try almacen.save(nuevo, span: .thisEvent, commit: true) }
+        nuevo.recurrenceRules = e.repeticion.regla.map { [$0] }
+        for m in e.avisos { nuevo.addAlarm(EKAlarm(relativeOffset: Double(m) * -60)) }
+        try confirmar { try almacen.save(nuevo, span: e.repeticion.ritmo == .nunca ? .thisEvent : .futureEvents, commit: true) }
         return Elemento(nuevo)
     }
 
@@ -41,11 +44,22 @@ extension FuenteMac {
         if e.titulo != original.titulo { ev.title = e.titulo }
         if e.lugar != original.lugar { ev.location = e.lugar }
         if e.sinHora != original.sinHora { ev.isAllDay = e.sinHora }
+        if e.zona != original.zona, !e.sinHora { ev.timeZone = e.zona.flatMap(TimeZone.init(identifier:)) }
         if e.inicio != original.inicio || e.fin != original.fin || e.sinHora != original.sinHora {
             ev.startDate = e.inicio
             ev.endDate = e.fin
         }
-        try confirmar { try almacen.save(ev, span: alcance == .este ? .thisEvent : .futureEvents, commit: true) }
+        if e.avisos != original.avisos {
+            // Los avisos por lugar o a una hora fija no son nuestros: se dejan como están.
+            let ajenos = (ev.alarms ?? []).filter { $0.minutos == nil }
+            ev.alarms = ajenos + e.avisos.map { EKAlarm(relativeOffset: Double($0) * -60) }
+        }
+        let otraRegla = e.repeticion != original.repeticion
+        let otroDia = !Calendar.current.isDate(e.inicio ?? .now, inSameDayAs: original.inicio ?? .now)
+        if otraRegla || (alcance == .siguientes && otroDia && e.repeticion.sigueAlDia) {
+            ev.recurrenceRules = e.repeticion.regla.map { [$0] }
+        }
+        try confirmar { try almacen.save(ev, span: alcance == .este && !otraRegla ? .thisEvent : .futureEvents, commit: true) }
         return Elemento(ev)
     }
 
@@ -56,6 +70,12 @@ extension FuenteMac {
         try confirmar { try almacen.remove(ev, span: alcance == .este ? .thisEvent : .futureEvents, commit: true) }
         guard let copia else { return nil }
         return { [self] in try confirmar { try almacen.save(copia, span: .thisEvent, commit: true) } }
+    }
+
+    func colorear(_ c: Coleccion, _ tinte: Tinte) throws {
+        guard let cal = almacen.calendar(withIdentifier: c.id) else { throw ErrorAgenda.noEsta }
+        cal.cgColor = CGColor(srgbRed: tinte.rojo, green: tinte.verde, blue: tinte.azul, alpha: 1)
+        try confirmar { try almacen.saveCalendar(cal, commit: true) }
     }
 
     private func copiar(_ ev: EKEvent) -> EKEvent {
@@ -89,8 +109,56 @@ extension FuenteMac {
     private func buscar(_ e: Elemento) throws -> EKEvent {
         guard let inicio = e.inicio else { throw ErrorAgenda.noEsta }
         let p = almacen.predicateForEvents(withStart: inicio.addingTimeInterval(-86400), end: max(inicio, e.fin ?? inicio).addingTimeInterval(86400), calendars: nil)
-        guard let ev = almacen.events(matching: p).first(where: { Elemento($0).id == e.id }) else { throw ErrorAgenda.noEsta }
+        let cercanos = almacen.events(matching: p)
+        // Al empezar o dejar de repetirse cambia nuestro identificador, pero no el del Mac.
+        let base = e.id.split(separator: "|").first.map(String.init)
+        guard let ev = cercanos.first(where: { Elemento($0).id == e.id })
+                ?? cercanos.first(where: { $0.calendarItemIdentifier == base && $0.startDate == inicio }) else { throw ErrorAgenda.noEsta }
         guard ev.calendar.allowsContentModifications else { throw ErrorAgenda.soloLectura }
         return ev
+    }
+}
+
+extension EKAlarm {
+    /// Minutos de antelación, o nada si el aviso es a una hora fija o al llegar a un lugar.
+    nonisolated var minutos: Int? { absoluteDate == nil && structuredLocation == nil ? Int((-relativeOffset / 60).rounded()) : nil }
+}
+
+extension Repeticion {
+    /// Nada si no se repite o si es una regla que no sabemos escribir.
+    var regla: EKRecurrenceRule? {
+        let fin = hasta.map { EKRecurrenceEnd(end: Calendar.current.date(bySettingHour: 23, minute: 59, second: 59, of: $0) ?? $0) }
+        switch ritmo {
+        case .nunca, .propia: return nil
+        case .diaria: return EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: fin)
+        case .laborables:
+            let dias = [EKWeekday.monday, .tuesday, .wednesday, .thursday, .friday].map { EKRecurrenceDayOfWeek($0) }
+            return EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, daysOfTheWeek: dias, daysOfTheMonth: nil, monthsOfTheYear: nil,
+                                    weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: fin)
+        case .semanal: return EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, end: fin)
+        case .quincenal: return EKRecurrenceRule(recurrenceWith: .weekly, interval: 2, end: fin)
+        case .mensual: return EKRecurrenceRule(recurrenceWith: .monthly, interval: 1, end: fin)
+        case .anual: return EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, end: fin)
+        }
+    }
+
+    /// Ante la duda, «personalizada»: así nunca se cambia una regla que no se ha entendido.
+    nonisolated init(_ reglas: [EKRecurrenceRule]?) {
+        guard let reglas, let r = reglas.first else { self.init(); return }
+        self.init(.propia)
+        guard reglas.count == 1, (r.recurrenceEnd?.occurrenceCount ?? 0) == 0, (r.setPositions ?? []).isEmpty,
+              (r.weeksOfTheYear ?? []).isEmpty, (r.daysOfTheYear ?? []).isEmpty else { return }
+        let dias = r.daysOfTheWeek ?? [], delMes = r.daysOfTheMonth ?? [], meses = r.monthsOfTheYear ?? []
+        let laborables: Set<EKWeekday> = [.monday, .tuesday, .wednesday, .thursday, .friday]
+        switch (r.frequency, r.interval) {
+        case (.daily, 1) where dias.isEmpty && delMes.isEmpty && meses.isEmpty: ritmo = .diaria
+        case (.weekly, 1) where dias.count == 5 && Set(dias.map(\.dayOfTheWeek)) == laborables: ritmo = .laborables
+        case (.weekly, 1) where dias.count <= 1 && meses.isEmpty: ritmo = .semanal
+        case (.weekly, 2) where dias.count <= 1 && meses.isEmpty: ritmo = .quincenal
+        case (.monthly, 1) where dias.isEmpty && delMes.count <= 1 && meses.isEmpty: ritmo = .mensual
+        case (.yearly, 1) where dias.isEmpty && delMes.count <= 1 && meses.count <= 1: ritmo = .anual
+        default: return
+        }
+        hasta = r.recurrenceEnd?.endDate
     }
 }

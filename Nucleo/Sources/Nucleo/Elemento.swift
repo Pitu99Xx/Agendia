@@ -45,6 +45,11 @@ public struct Elemento: Identifiable, Hashable, Sendable {
     public var conInvitados = false
     /// Lo organiza otra persona: aquí solo se puede ver.
     public var ajeno = false
+    public var repeticion = Repeticion()
+    /// Minutos de antelación de cada aviso.
+    public var avisos: [Int] = []
+    /// Zona horaria propia. Los de día completo no tienen.
+    public var zona: String?
 
     public var modificable: Bool { coleccion.editable && !ajeno }
 
@@ -71,4 +76,5 @@ public protocol FuenteAgenda: AnyObject {
     func guardar(_ e: Elemento, original: Elemento, alcance: Alcance) throws -> Elemento
     /// Devuelve cómo recuperarlo, si se puede.
     func borrar(_ e: Elemento, alcance: Alcance) throws -> (@MainActor () throws -> Void)?
+    func colorear(_ c: Coleccion, _ tinte: Tinte) throws
 }
