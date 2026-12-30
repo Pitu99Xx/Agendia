@@ -34,8 +34,16 @@ La opacidad no usa muelle: de 110 a 260 ms con salida suave.
 | Crear o buscar | La barra crece hasta ser el panel; lo creado vuela a su sitio | `glassEffectID` y `matchedGeometryEffect` |
 | Completar | La casilla se llena y el texto se tacha de izquierda a derecha | Trazo animado con `trim` |
 | Contadores y títulos | El texto antiguo sale y el nuevo entra | `.contentTransition(.numericText())` |
-| Pasar a hoy | La fila vuela a su lugar en la lista | `matchedGeometryEffect` |
+| Cambiar de día en Hoy | La marca negra se desliza por la semana; el día entra por el lado al que vas | `matchedGeometryEffect` y `.transition` |
+| Planificar | «Ahora» se pliega y cada tarjeta se convierte en su bloque de la rejilla de horas; al cerrar, hace el camino inverso | `Layout` propio con cambio animado |
+| Soltar a lápiz | La ficha vuela al hueco y queda con trazo discontinuo; sobre otra tarea, forman un bloque | `DragGesture` y `matchedGeometryEffect` |
+| Aceptar el plan | El trazo se vuelve sólido, cada pieza late una vez y vuelve la línea del día | `PhaseAnimator` |
+| Concentración | El bloque crece hasta ocupar la ventana y, al salir, vuelve a su sitio | `matchedGeometryEffect` con recorte |
+| Muesca | Se ensancha al empezar y se abre al pasar el puntero | Ventana propia (`NSPanel`); por probar |
+| Añadir desde otra app | El panel aparece sobre lo que haya y, al guardar, se recoge en el icono de la barra de menús | `NSPanel`; el destino en la barra, por probar |
 | Día, Semana y Mes | Los mismos días y eventos cambian de forma | `Layout` propio con cambio animado |
+| Año | El mes se encoge hasta su sitio entre los doce; al pulsar un mes, crece desde ahí | `matchedGeometryEffect` |
+| Pintar un periodo | El color sigue al puntero día a día, con las fechas al lado | `DragGesture` |
 | Arrastrar un evento | Se eleva y un hueco marca dónde caerá, cada 15 minutos | `DragGesture` |
 | Por lista o por fecha | Las filas se reagrupan | Identidad estable en la lista |
 | Nueva lista | Se abre un hueco en la barra lateral con nombre y color; al guardar, el hueco pasa a ser la lista | Cambio de altura animado y `matchedGeometryEffect` |

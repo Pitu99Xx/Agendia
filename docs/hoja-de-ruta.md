@@ -99,15 +99,15 @@ Páginas al estilo de Notion que pueden ir sueltas o vinculadas a un evento o a 
 
 ## Propuestas tras ver Anchor y Finalist
 
-**Pendientes de tu revisión.** Están en la página «Propuestas» de los [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD). Las que apruebes pasan al prototipo y a su fase.
+**Aprobadas las seis** y montadas en el [prototipo](https://claude.ai/artifact/PZtC8MUiHd6DFpJn3fZNbZ). Los dibujos siguen en la página «Propuestas» de los [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD).
 
-| Boceto | Qué añade | Fase si se aprueba |
+| Boceto | Qué añade | Fase |
 |---|---|---|
-| 1 · Hoy por partes | Mañana, tarde y noche; huecos libres; tiempo; «Unirse» en videollamadas; lo que no tiene hora, a la derecha | 4 |
+| 1 · Hoy por partes | Mañana, tarde y noche; huecos libres; tiempo; «Unirse» en videollamadas. Integrada en la nueva pantalla Hoy | 4 |
 | 2 · Planificar el día | Arrastrar lo pendiente a los huecos, a lápiz, y aceptar todo junto; bloques con varias tareas | 4 |
 | 3 · Concentración | El bloque en curso a pantalla completa, con su cuenta atrás y sus tareas | 6 |
 | 4 · Añadir desde cualquier app | La entrada rápida, con un atajo de teclado y sin abrir Agendia | 4 |
-| 5 · En la muesca del MacBook | El bloque en curso siempre a la vista; se abre al pasar el puntero | 6 |
+| 5 · En la muesca del MacBook | El bloque en curso siempre a la vista; se abre al pasar el puntero. Opcional y apagada de serie | 6 |
 | 6 · Año con periodos | La vista de año que faltaba, con temporadas pintadas | 2 |
 
 **Mejoras pequeñas, sin boceto:** posponer 15 minutos, 4 horas o a otro día; convertir un recordatorio en evento y al revés; copiar un evento a otro calendario; ocultar eventos repetidos en varias cuentas.
@@ -120,7 +120,7 @@ Páginas al estilo de Notion que pueden ir sueltas o vinculadas a un evento o a 
 
 - **Bloques y duraciones:** Recordatorios no guarda cuánto dura algo. Ese dato vive en Firebase. Al aceptar el plan, la hora sí se escribe en el recordatorio. Queda por decidir si un bloque se guarda también como evento, para verlo en Calendario.
 - **Tiempo:** el servicio de Apple exige la cuenta de pago. Habría que usar otro gratuito, que recibiría una ubicación aproximada.
-- **Muesca:** Apple no ofrece una forma oficial de usarla. Se hace con una ventana propia pegada a ella, así que se prueba antes de prometerla.
+- **Muesca:** Apple no ofrece una forma oficial de usarla. Se hace con una ventana propia pegada a ella, así que se prueba antes de prometerla. Se enciende en Ajustes → Concentración; apagada, no ocupa la muesca (la puede usar otra app) y la cuenta atrás queda en la barra de menús.
 - **Periodos del año:** se guardan en Firebase; no aparecen en Calendario.
 
 ## Fases
@@ -144,7 +144,7 @@ Prueba de Firebase con cuenta gratuita, prueba de lectura y escritura en tus cue
 
 ### Fase 2 · Calendario
 
-Vistas de día, semana, mes y año; crear, mover y alargar arrastrando; repeticiones («solo este» o «este y los siguientes»); avisos, zonas horarias, calendarios y colores.
+Vistas de día, semana, mes y año; crear, mover y alargar arrastrando; repeticiones («solo este» o «este y los siguientes»); avisos, zonas horarias, calendarios y colores. En la vista de año, periodos pintados.
 
 **Se cierra cuando** pasas una semana sin abrir Calendario, salvo para invitar a alguien a un evento.
 
@@ -156,9 +156,9 @@ Crear, renombrar, cambiar de color y borrar listas (con «+» y clic derecho en 
 
 ### Fase 4 · Un solo lugar → Agendia 1.0
 
-- Vista **Hoy** con eventos y recordatorios en la misma línea de tiempo.
-- Arrastrar un recordatorio al calendario para reservarle un hueco.
-- Entrada rápida en lenguaje natural: «revisar informes mañana a las 17».
+- Vista **Hoy**: a la izquierda, la fecha, «Ahora» y lo que no tiene hora; a la derecha, la semana y la línea del día por partes, con eventos y recordatorios.
+- **Planificar el día:** arrastrar lo que no tiene hora a los huecos, a lápiz, y aceptar todo junto; bloques con varias tareas.
+- Entrada rápida en lenguaje natural, también desde cualquier app: «revisar informes mañana a las 17 @Trabajo !!».
 - Búsqueda global, atajos de teclado y acceso desde la barra de menús.
 
 **Se cierra cuando** Agendia es la única que tienes abierta.
@@ -175,7 +175,7 @@ La parte más grande después del calendario, por eso va en tres entregas:
 
 ### Fase 6 · Funciones propias
 
-Recordatorios con inicio y fin, temporizadores personalizados, rutinas, plantillas y lo que vayas echando en falta. Cada una pasa antes por un miniciclo de diseño.
+Concentración en un bloque, con muesca opcional; recordatorios con inicio y fin, temporizadores personalizados, rutinas, plantillas y lo que vayas echando en falta. Cada una pasa antes por un miniciclo de diseño.
 
 ### Fase 7 · iPhone
 
@@ -212,6 +212,8 @@ Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar 
 
 - Diseño: estructura de paneles (B) con la tarjeta «Ahora» de A. Las columnas (C) se reservan para una vista de planificación.
 - Equipo: MacBook Pro M4 con la última versión de macOS.
+- Hoy: la distribución de la A (fecha, «Ahora» y «Sin hora» a la izquierda; semana y línea de tiempo con colores a la derecha) dentro de la estructura B, con las partes del día, los huecos libres y el tiempo. El calendario lateral de Hoy desaparece: lo sustituye la tira de la semana.
+- Muesca: opcional y apagada de serie.
 - Pantallas: aprobadas, incluidas las de notas.
 - Logo: Línea.
 - Calendarios: varias cuentas de Gmail, la de la universidad (Google) y algo en iCloud, todas a través del Mac. La conexión directa con Google se aplaza hasta que se quiera distribuir la app.
@@ -220,7 +222,7 @@ Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar 
 
 ## Pendiente
 
-- Revisar las seis propuestas tras ver Anchor y Finalist, y pasar al prototipo las aprobadas.
+- Decidir si un bloque se guarda también como evento, para verlo en Calendario.
 - Aprobar el movimiento en el [prototipo animado](https://claude.ai/artifact/PZtC8MUiHd6DFpJn3fZNbZ) (fase 0.3). Con eso se cierra la fase 0. Los [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD) siguen disponibles.
 - Después, fase 1, que empieza por las pruebas de Firebase y de las cuentas del Mac.
 - Sin dibujar todavía: el resto de pestañas de Ajustes. Se diseñan antes de programarlas.
