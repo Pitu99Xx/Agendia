@@ -92,3 +92,19 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         #expect(h("a").buscar(en: []) == .perdido)
     }
 }
+
+@Suite struct AccesoTests {
+    @Test func leeLasDosFormasDeRespuesta() throws {
+        let entrar = try JSONDecoder().decode(RespuestaAcceso.self, from: Data(#"{"localId":"u","email":"a@b.c","idToken":"p","refreshToken":"r","expiresIn":"3600"}"#.utf8))
+        #expect(entrar.usuario == "u" && entrar.correo == "a@b.c" && entrar.pase == "p" && entrar.segundos == 3600)
+        let renovar = try JSONDecoder().decode(RespuestaAcceso.self, from: Data(#"{"user_id":"u","id_token":"p2","refresh_token":"r2","expires_in":"1800"}"#.utf8))
+        #expect(renovar.usuario == "u" && renovar.correo == nil && renovar.renovacion == "r2" && renovar.segundos == 1800)
+    }
+
+    @Test func traduceLosErrores() {
+        #expect(ErrorAcceso(cuerpo: Data(#"{"error":{"code":400,"message":"INVALID_LOGIN_CREDENTIALS"}}"#.utf8)) == .credenciales)
+        #expect(ErrorAcceso(codigo: "WEAK_PASSWORD : Password should be at least 6 characters") == .claveCorta)
+        #expect(ErrorAcceso(codigo: "TOKEN_EXPIRED") == .sesionCaducada)
+        #expect(ErrorAcceso(cuerpo: Data("<html>".utf8)) == .otro("desconocido"))
+    }
+}

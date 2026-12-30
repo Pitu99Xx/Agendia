@@ -5,6 +5,24 @@ struct RaizVista: View {
     @Environment(Modelo.self) private var modelo
 
     var body: some View {
+        ZStack {
+            Color.fondo.ignoresSafeArea()
+            switch modelo.cuenta.estado {
+            case .abriendo: Color.clear
+            case .fuera: EntradaVista().transition(.scale(scale: 0.96).combined(with: .opacity))
+            case .dentro: DentroVista().transition(.opacity)
+            }
+        }
+        .animation(.amplio, value: modelo.cuenta.sesion?.usuario)
+        .animation(.amplio, value: modelo.cuenta.estado == .abriendo)
+        .task { await modelo.cuenta.abrir() }
+    }
+}
+
+struct DentroVista: View {
+    @Environment(Modelo.self) private var modelo
+
+    var body: some View {
         @Bindable var modelo = modelo
         NavigationSplitView {
             List(selection: $modelo.seccion) {
@@ -19,6 +37,12 @@ struct RaizVista: View {
                         }
                     }
                 }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Menu(modelo.cuenta.sesion?.correo ?? "") {
+                    Button("Cerrar sesión") { modelo.cuenta.salir() }
+                }
+                .menuStyle(.borderlessButton).foregroundStyle(.secondary).padding(14)
             }
             .navigationSplitViewColumnWidth(232)
         } detail: {

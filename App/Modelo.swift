@@ -11,6 +11,7 @@ enum Seccion: String, CaseIterable, Identifiable {
 @MainActor @Observable
 final class Modelo {
     let mac = FuenteMac()
+    let cuenta = Cuenta()
     var seccion: Seccion? = .hoy
     var fecha = Calendar.current.startOfDay(for: .now)
     private(set) var dia = Dia(fecha: .now, elementos: [])

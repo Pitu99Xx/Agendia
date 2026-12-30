@@ -7,7 +7,6 @@ struct PruebasVista: View {
     let mac: FuenteMac
     @State private var calendario = ""
     @State private var lista = ""
-    @State private var texto = ""
     @State private var resultados: [Resultado] = []
     @State private var ocupado = false
 
@@ -32,11 +31,11 @@ struct PruebasVista: View {
                 elegir("Lista", $lista, todas.filter { $0.tipo == .lista && $0.editable })
                 Button("Probar a escribir un recordatorio") { lanzar("Recordatorio en \(nombre(lista, todas))") { await pruebas.recordatorio(en: lista) } }
                     .disabled(lista.isEmpty)
-                TextField("Nombre de un recordatorio con fecha límite", text: $texto)
-                Button("Ver sus fechas") { lanzar("Fechas de «\(texto)»") { await pruebas.fechas(de: texto) } }
-                    .disabled(texto.trimmingCharacters(in: .whitespaces).isEmpty)
-            } header: { Text("Recordatorios") } footer: {
-                Text("Para la fecha límite: en Recordatorios, pon a uno una fecha y una fecha límite distintas, y búscalo aquí.")
+            } header: { Text("Recordatorios") }
+            Section {
+                Button("Probar a guardar en la nube") { lanzar("Nube") { await pruebas.nube(modelo.cuenta) } }
+            } header: { Text("Nube") } footer: {
+                Text("Guarda un dato de prueba en Firebase, lo lee, lo borra y comprueba que no puedes ver lo de otra persona.")
             }
             Section("Sesión y caducidad") {
                 Button("Probar el llavero y la caducidad") { lanzar("Llavero y caducidad") { pruebas.llavero() + pruebas.caducidad() } }

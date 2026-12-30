@@ -127,28 +127,26 @@ struct Pruebas {
         return r
     }
 
-    /// Enseña todas las fechas que el Mac deja ver, para saber si la fecha límite está entre ellas.
-    nonisolated func fechas(de texto: String) async -> [Resultado] {
-        let almacen = await self.almacen
-        let p = almacen.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
-        return await withCheckedContinuation { c in
-            almacen.fetchReminders(matching: p) { todos in
-                let hallados = (todos ?? []).filter { ($0.title ?? "").localizedCaseInsensitiveContains(texto) }.prefix(5)
-                let r = hallados.map { x in
-                    Resultado(estado: .dato, titulo: x.title ?? "Sin título", detalle: [
-                        "fecha: \(Self.texto(x.dueDateComponents))",
-                        "inicio: \(Self.texto(x.startDateComponents))",
-                        "avisos: \((x.alarms ?? []).map { $0.absoluteDate?.formatted() ?? "relativo o por lugar" }.joined(separator: ", "))",
-                    ].joined(separator: "; "))
-                }
-                c.resume(returning: r.isEmpty ? [Resultado(estado: .mal, titulo: "Ningún recordatorio pendiente contiene «\(texto)»")] : r)
-            }
-        }
-    }
+    // MARK: Nube
 
-    private nonisolated static func texto(_ c: DateComponents?) -> String {
-        guard let c, let d = (c.calendar ?? .current).date(from: c) else { return "ninguna" }
-        return d.formatted(date: .numeric, time: c.hour == nil ? .omitted : .shortened)
+    func nube(_ cuenta: Cuenta) async -> [Resultado] {
+        guard let usuario = cuenta.sesion?.usuario else { return [Resultado(estado: .mal, titulo: "No hay sesión")] }
+        let f = Firebase()
+        let ruta = "usuarios/\(usuario)/pruebas/\(UUID().uuidString)"
+        do {
+            let pase = try await cuenta.paseVigente()
+            func paso(_ titulo: String, _ codigo: Int, _ esperado: Int = 200) -> Resultado {
+                Resultado(estado: codigo == esperado ? .bien : .mal, titulo: titulo, detalle: codigo == esperado ? "" : "código \(codigo)")
+            }
+            var r = [paso("Guardar en Firebase", try await f.documento(ruta, metodo: "PATCH", campos: ["texto": ["stringValue": Self.aviso]], pase: pase).codigo)]
+            let leido = try await f.documento(ruta, pase: pase)
+            r.append(paso("Leer de Firebase", String(decoding: leido.cuerpo, as: UTF8.self).contains(Self.aviso) ? leido.codigo : 0))
+            r.append(paso("Borrar de Firebase", try await f.documento(ruta, metodo: "DELETE", pase: pase).codigo))
+            r.append(paso("Lo de otra persona está cerrado", try await f.documento("usuarios/otra-persona/pruebas/x", pase: pase).codigo, 403))
+            return r
+        } catch {
+            return [Resultado(estado: .mal, titulo: "Nube", detalle: (error as? ErrorAcceso)?.texto ?? error.localizedDescription)]
+        }
     }
 
     // MARK: Llavero
