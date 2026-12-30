@@ -32,3 +32,12 @@ Aún no se ha compilado en tu Mac: puede cambiar algo antes de que lo pruebes.
 9. **Teclado:** ↑ y ↓ eligen, espacio completa, Intro edita el título, retroceso elimina, ⌘Z deshace.
 10. **Listas:** «+» para crear; clic derecho para cambiar nombre y color o eliminar. Al eliminar tienes 6 segundos para deshacer: después se borra también en el iPhone.
 11. **Contadores:** los de Hoy y los de cada lista cuadran.
+
+## Bocetos por aprobar
+
+No hace falta el Mac: están en el lienzo de bocetos, página «Fase 3».
+
+1. **Secciones de una lista:** se pliegan pulsando su nombre; la sección se cambia desde el panel.
+2. **Etiquetas:** pulsa varias arriba para combinar.
+3. **Lista inteligente:** activa condiciones y la lista cambia al momento.
+4. **Aviso por lugar:** elige lugar, si es al llegar o al salir, y la distancia.
