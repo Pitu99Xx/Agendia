@@ -6,7 +6,7 @@ App nativa de organización personal. Empieza en el Mac, une Calendario y Record
 
 ## Principios
 
-1. **Tus datos siguen en su sitio.** Eventos y recordatorios se leen y escriben donde ya están, en Google o en iCloud. Lo que cambies en Agendia aparece en el iPhone, y al revés. Si un día dejas Agendia, no pierdes nada de lo guardado en Calendario y Recordatorios.
+1. **Tus datos siguen en su sitio.** Eventos y recordatorios se leen y escriben en las cuentas que ya tienes en el Mac, sean de Google o de iCloud. Lo que cambies en Agendia aparece en el iPhone, y al revés. Si un día dejas Agendia, no pierdes nada de lo guardado en Calendario y Recordatorios.
 2. **Lo que Apple no permite, lo añade Agendia.** Una capa propia guarda lo extra, enlazado al evento o recordatorio original.
 3. **Nada depende de un solo equipo.** Todo se guarda en la nube; el Mac solo conserva una copia para trabajar sin conexión.
 4. **Todo es un módulo.** Calendario y Recordatorios son los dos primeros. Un módulo nuevo se añade sin rehacer los anteriores.
@@ -43,25 +43,18 @@ Son referencias de estilo: Agendia tendrá identidad propia, no será una copia.
 
 | Dato | Dónde vive |
 |---|---|
-| Eventos de Gmail y de la universidad | En tus cuentas de Google |
-| Eventos y recordatorios de iCloud | En iCloud |
-| Lo propio: subtareas, temporizadores, rutinas, preferencias | En Firebase, accesible solo con tu usuario |
+| Eventos de Gmail y de la universidad | En tus cuentas de Google, a través del Mac |
+| Eventos y recordatorios de iCloud | En iCloud, a través del Mac |
+| Lo propio: notas, subtareas, temporizadores, rutinas, preferencias | En Firebase, accesible solo con tu usuario |
 
 ### Cuentas de calendario
 
-Agendia no depende de la app Calendario: inicias sesión en cada cuenta de Google dentro de Agendia.
+**Todo pasa por el Mac.** Agendia usa las cuentas que ya tienes en Ajustes del Sistema (los Gmail, la universidad e iCloud), con un único permiso para Calendario y otro para Recordatorios. No hay que iniciar sesión en cada cuenta.
 
-| Origen | Cómo se conecta |
-|---|---|
-| Cada Gmail y la universidad | Directamente con Google Calendar, una sesión por cuenta |
-| Calendario de iCloud | A través del Mac, con tu permiso |
-| Recordatorios | A través del Mac, con tu permiso. Apple no ofrece otra vía |
-
-- **Ventaja:** en las cuentas de Google se podrá invitar a personas desde Agendia.
-- **Sin duplicados:** si esas cuentas también están en el Mac, Agendia ignora la copia que ofrece el Mac.
-- **Sin copias en Firebase:** los eventos siguen en Google e iCloud. Firebase guarda qué cuentas usas, pero las llaves de acceso quedan en cada equipo; en uno nuevo habrá que volver a entrar en cada cuenta.
-- **Caducidad de Google:** con el proyecto de Google en modo de pruebas, cada sesión caduca a los 7 días. Hay que pasarlo a «En producción»; al ser una app sin verificar, Google mostrará un aviso al conectar cada cuenta.
-- **Universidad:** su administrador puede bloquear apps externas. Si ocurre, esa cuenta se leería a través del Mac.
+- **Se puede leer y escribir:** crear, editar, mover y borrar eventos y recordatorios. El Mac sincroniza los cambios con Google o iCloud. Los calendarios que alguien comparte contigo solo para verlos siguen siendo de solo lectura.
+- **Lo que se pierde:** invitar a personas desde Agendia. Se verán los invitados, pero para añadirlos habrá que abrir el evento en Calendario o en Google.
+- **Requisito:** cada equipo debe tener las cuentas añadidas en sus ajustes.
+- **Si algún día se distribuye:** se añadirá la conexión directa con Google, una sesión por cuenta. Para que sea posible sin rehacer la app, el resto de Agendia no sabrá de dónde viene cada evento.
 
 **Por comprobar al empezar la fase 1:** Firebase recomienda en Mac un permiso de llavero («Keychain Sharing») que, con cuenta gratuita, podría traer también al Mac la caducidad de 7 días. Se prueba lo primero. Si ocurre, la alternativa es usar Firebase a través de su interfaz web (REST) y guardar la sesión sin ese permiso.
 
@@ -74,9 +67,31 @@ Apple no abre todo a otras apps. Por eso sustituirlas al 100 % no es posible, au
 | Crear, editar, repetir, avisos, ubicación, notas | Disponible | Completo en Agendia |
 | Etiquetas y secciones de Recordatorios | No accesibles | Versión propia, visible solo en Agendia |
 | Subtareas de Recordatorios | Sin acceso conocido | Versión propia, visible solo en Agendia |
-| Invitar a personas a un evento de iCloud | Se ven los invitados, no se añaden | Abrir ese evento en Calendario. En Google sí se podrá |
+| Invitar a personas a un evento | Se ven los invitados, no se añaden | Abrir ese evento en Calendario o en Google |
 | Compartir listas o calendarios | No accesible | Se hace una vez en la app de Apple |
 | Fecha límite de Recordatorios, distinta de la fecha | Sin acceso documentado que hayamos encontrado | Probar en la fase 1; si no se puede, versión propia |
+
+## Notas
+
+Páginas al estilo de Notion que pueden ir sueltas o vinculadas a un evento o a un recordatorio.
+
+- **Vínculo opcional y en los dos sentidos.** Desde el evento se abre su nota, y desde la nota se vuelve al evento. Una nota puede tener varios vínculos, y un evento, varias notas.
+- **Eventos que se repiten:** eliges si la nota es de ese día o de toda la serie.
+- **Si borras el evento, la nota se conserva** como nota suelta.
+- **Se guardan en Firebase,** porque ni Calendario ni Recordatorios admiten este contenido. En esas apps no se verán.
+
+| Función | Cuándo |
+|---|---|
+| Páginas y subpáginas, texto, encabezados, listas, tareas, citas, avisos, código, separadores | 5.1 |
+| Menú «/» para insertar, arrastrar bloques, deshacer, búsqueda | 5.1 |
+| Vínculos con eventos y recordatorios, y entre páginas | 5.1 |
+| Tablas, plantillas, imágenes y archivos | 5.2 |
+| Bases de datos con propiedades, filtros y orden | 5.3 |
+| Vistas de tablero, tabla, lista y calendario | 5.3 |
+| Relaciones entre bases, fórmulas, importar desde Notion | Después, si las echas en falta |
+| Edición simultánea entre varias personas | Solo si algún día se distribuye |
+
+**Por decidir en la 5.2:** guardar imágenes y archivos en Firebase [exige su plan de pago por uso](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024), con tarjeta. El texto no lo necesita.
 
 ## Fases
 
@@ -86,22 +101,22 @@ Apple no abre todo a otras apps. Por eso sustituirlas al 100 % no es posible, au
   - **A · Línea:** el día como línea de tiempo única, casi monocroma.
   - **B · Paneles:** barra lateral, día y calendario plegable.
   - **C · Columnas:** varios días en paralelo con el horario al lado.
-- **0.2 Bocetos:** inicio de sesión, Hoy, Día, Semana, Mes, Recordatorios, crear y editar, búsqueda, barra de menús y ajustes.
+- **0.2 Bocetos:** inicio de sesión, Hoy, Día, Semana, Mes, Recordatorios, crear y editar, búsqueda, barra de menús, ajustes y notas (inicio, página, base de datos y evento con nota).
 - **0.3 Prototipo animado:** las transiciones importantes, para probarlas con el ratón.
 
 **Se cierra cuando** apruebas pantallas y movimiento.
 
 ### Fase 1 · Cimientos
 
-Pruebas de Firebase con cuenta gratuita y de conexión con Google (incluida la universidad), proyecto de Xcode, inicio de sesión, permisos, sistema de diseño (colores, tipografía, cristal, animaciones), navegación y lectura de tus calendarios y listas reales.
+Prueba de Firebase con cuenta gratuita, prueba de lectura y escritura en tus cuentas a través del Mac (incluida la universidad), proyecto de Xcode, inicio de sesión, permisos, sistema de diseño (colores, tipografía, cristal, animaciones), navegación y lectura de tus calendarios y listas reales.
 
-**Se cierra cuando** entras con tu usuario en tu Mac y ves tu día de verdad, solo en lectura.
+**Se cierra cuando** entras con tu usuario en tu Mac y ves tu día de verdad. La app aún solo muestra; editar llega en las fases 2 y 3.
 
 ### Fase 2 · Calendario
 
 Vistas de día, semana, mes y año; crear, mover y alargar arrastrando; repeticiones («solo este» o «este y los siguientes»); avisos, zonas horarias, calendarios y colores.
 
-**Se cierra cuando** pasas una semana sin abrir Calendario, salvo para invitar a alguien a un evento de iCloud.
+**Se cierra cuando** pasas una semana sin abrir Calendario, salvo para invitar a alguien a un evento.
 
 ### Fase 3 · Recordatorios
 
@@ -118,27 +133,36 @@ Listas, fechas, prioridad, repeticiones, avisos por hora y lugar, completados; s
 
 **Se cierra cuando** Agendia es la única que tienes abierta.
 
-### Fase 5 · Funciones propias
+### Fase 5 · Notas
+
+La parte más grande después del calendario, por eso va en tres entregas:
+
+- **5.1 Páginas:** editor por bloques, subpáginas, búsqueda y vínculos con eventos y recordatorios.
+- **5.2 Contenido:** tablas, plantillas, imágenes y archivos.
+- **5.3 Bases de datos:** propiedades, filtros y vistas de tablero, tabla, lista y calendario.
+
+**Se cierra cuando** preparas una reunión real desde su evento sin abrir otra app de notas.
+
+### Fase 6 · Funciones propias
 
 Recordatorios con inicio y fin, temporizadores personalizados, rutinas, plantillas y lo que vayas echando en falta. Cada una pasa antes por un miniciclo de diseño.
 
-### Fase 6 · iPhone
+### Fase 7 · iPhone
 
 Misma base, interfaz rediseñada para el móvil. Aquí se decide entre reinstalar cada 7 días o pagar la cuenta. Los datos propios ya estarán en Firebase.
 
-### Fase 7 · Apple Watch y widgets
+### Fase 8 · Apple Watch y widgets
 
 Próximo evento, completar recordatorios y temporizadores desde la muñeca.
 
-### Fase 8 · Nuevos ámbitos
+### Fase 9 · Nuevos ámbitos
 
 Módulos para otras partes de tu vida, personales o profesionales. Muy a futuro; lo único que condiciona hoy es que la base sea modular.
 
 ## Base técnica
 
 - **Swift y SwiftUI**, para compartir la mayor parte entre Mac, iPhone y Watch.
-- **Google Calendar API** para las cuentas de Google.
-- **EventKit** para Recordatorios y el calendario de iCloud.
+- **EventKit** para todos los calendarios y recordatorios, a través del Mac.
 - **Firebase** para el acceso y la capa propia, con copia local para trabajar sin conexión.
 - **macOS 26 o posterior**, el mínimo para Liquid Glass.
 
@@ -146,22 +170,24 @@ Módulos para otras partes de tu vida, personales o profesionales. Muy a futuro;
 Agendia (app)
 ├── Núcleo        elementos comunes, fechas, búsqueda, avisos
 ├── Diseño        colores, cristal, animaciones, componentes
-├── Datos         Google + Apple + Firebase
-└── Módulos       Calendario · Recordatorios · Temporizadores · …
+├── Datos         Mac (EventKit) + Firebase
+└── Módulos       Calendario · Recordatorios · Notas · Temporizadores · …
 ```
 
 Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar y qué acciones ofrece. El resto de la app no necesita conocerlo por dentro.
 
-**Riesgo principal:** los identificadores de Apple y Google pueden cambiar al sincronizar y romper el enlace con la capa propia. Se resuelve y se prueba en la fase 1, antes de construir nada encima.
+**Riesgo principal:** los identificadores de eventos y recordatorios pueden cambiar al sincronizar y romper el enlace con la capa propia, incluidas las notas vinculadas. Se resuelve y se prueba en la fase 1, antes de construir nada encima.
 
 ## Decisiones tomadas
 
 - Diseño: estructura de paneles (B) con la tarjeta «Ahora» de A. Las columnas (C) se reservan para una vista de planificación.
 - Equipo: MacBook Pro M4 con la última versión de macOS.
-- Calendarios: varias cuentas de Gmail, la de la universidad (Google) y algo en iCloud.
+- Pantallas: aprobadas las nueve primeras.
+- Calendarios: varias cuentas de Gmail, la de la universidad (Google) y algo en iCloud, todas a través del Mac. La conexión directa con Google se aplaza hasta que se quiera distribuir la app.
+- Notas: páginas al estilo de Notion, vinculables o no a eventos y recordatorios, después de la versión 1.0.
 - Recordatorios: sobre todo listas y fecha límite. El detalle se cierra en la fase 3.
 
 ## Pendiente
 
-- Validar pantallas y elegir logo (fase 0.2): [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD).
+- Validar las pantallas de notas y elegir logo entre las ocho propuestas (fase 0.2): [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD).
 - Después, prototipo animado (fase 0.3).
