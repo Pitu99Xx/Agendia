@@ -20,6 +20,8 @@ App nativa de organización personal. Empieza en el Mac, une Calendario y Record
 | **Orivo** (iPhone) | Blanco y negro casi puro; línea de tiempo única; tarjeta negra para lo que ocurre ahora, con el tiempo restante | Se queda corta para un Mac: una sola columna |
 | **Woday** (Mac, iPad, iPhone) | Barra lateral, zona central y panel derecho plegable; resumen del día en una frase; pendientes de ayer; barra única para buscar o crear | Demasiadas secciones y etiquetas a la vista |
 | **Nook** (iPhone, Mac) | Varios días en columnas con el calendario al lado; bloques que se estiran; ficha de edición sencilla; barra flotante | Color de fondo en todos los bloques |
+| **[Anchor](https://tryanchor.app/es/)** (Mac, iPhone) | Bloques de tiempo que contienen varias tareas; concentración en un bloque cada vez, sin marcar nada como atrasado; captura desde cualquier app con las palabras reconocidas resaltadas; la muesca del MacBook; número del día en grande | Paneles muy oscuros junto a otros blancos; fondo de color en cada bloque |
+| **[Finalist](https://www.finalist.works)** (Mac, iPad, iPhone, Watch) | Planificar «a lápiz» y aceptar al final; día en mañana, tarde y noche con los huecos libres a la vista; año con periodos pintados; botón «Unirse»; tiempo discreto | Estética de periódico, etiquetas y decoración por todas partes; demasiadas secciones |
 
 **Propuesta de partida:** estructura de Woday con muchas menos secciones, la calma y la tarjeta «Ahora» de Orivo, y la forma de manejar los bloques de Nook. Un solo color de acento; los colores de tus calendarios aparecen solo como detalle pequeño.
 
@@ -94,6 +96,32 @@ Páginas al estilo de Notion que pueden ir sueltas o vinculadas a un evento o a 
 | Edición simultánea entre varias personas | Solo si algún día se distribuye |
 
 **Por decidir en la 5.2:** guardar imágenes y archivos en Firebase [exige su plan de pago por uso](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024), con tarjeta. El texto no lo necesita.
+
+## Propuestas tras ver Anchor y Finalist
+
+**Pendientes de tu revisión.** Están en la página «Propuestas» de los [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD). Las que apruebes pasan al prototipo y a su fase.
+
+| Boceto | Qué añade | Fase si se aprueba |
+|---|---|---|
+| 1 · Hoy por partes | Mañana, tarde y noche; huecos libres; tiempo; «Unirse» en videollamadas; lo que no tiene hora, a la derecha | 4 |
+| 2 · Planificar el día | Arrastrar lo pendiente a los huecos, a lápiz, y aceptar todo junto; bloques con varias tareas | 4 |
+| 3 · Concentración | El bloque en curso a pantalla completa, con su cuenta atrás y sus tareas | 6 |
+| 4 · Añadir desde cualquier app | La entrada rápida, con un atajo de teclado y sin abrir Agendia | 4 |
+| 5 · En la muesca del MacBook | El bloque en curso siempre a la vista; se abre al pasar el puntero | 6 |
+| 6 · Año con periodos | La vista de año que faltaba, con temporadas pintadas | 2 |
+
+**Mejoras pequeñas, sin boceto:** posponer 15 minutos, 4 horas o a otro día; convertir un recordatorio en evento y al revés; copiar un evento a otro calendario; ocultar eventos repetidos en varias cuentas.
+
+**Para mucho más adelante:** sacar tareas de una foto o de una captura, y que un asistente de IA proponga el plan del día, siempre con tu permiso.
+
+**Descartado:** hábitos con rachas, resumen leído en voz alta, compartir el día como imagen, temas y maquetaciones a medida. Añaden pantallas y ajustes sin ayudar a organizarse mejor. El diario ya tiene sitio en Notas.
+
+**Lo que conviene saber:**
+
+- **Bloques y duraciones:** Recordatorios no guarda cuánto dura algo. Ese dato vive en Firebase. Al aceptar el plan, la hora sí se escribe en el recordatorio. Queda por decidir si un bloque se guarda también como evento, para verlo en Calendario.
+- **Tiempo:** el servicio de Apple exige la cuenta de pago. Habría que usar otro gratuito, que recibiría una ubicación aproximada.
+- **Muesca:** Apple no ofrece una forma oficial de usarla. Se hace con una ventana propia pegada a ella, así que se prueba antes de prometerla.
+- **Periodos del año:** se guardan en Firebase; no aparecen en Calendario.
 
 ## Fases
 
@@ -192,6 +220,7 @@ Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar 
 
 ## Pendiente
 
+- Revisar las seis propuestas tras ver Anchor y Finalist, y pasar al prototipo las aprobadas.
 - Aprobar el movimiento en el [prototipo animado](https://claude.ai/artifact/PZtC8MUiHd6DFpJn3fZNbZ) (fase 0.3). Con eso se cierra la fase 0. Los [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD) siguen disponibles.
 - Después, fase 1, que empieza por las pruebas de Firebase y de las cuentas del Mac.
-- Sin dibujar todavía: vista de año y el resto de pestañas de Ajustes. Se diseñan antes de programarlas.
+- Sin dibujar todavía: el resto de pestañas de Ajustes. Se diseñan antes de programarlas.
