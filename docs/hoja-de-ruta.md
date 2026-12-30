@@ -58,7 +58,7 @@ Son referencias de estilo: Agendia tendrá identidad propia, no será una copia.
 - **Requisito:** cada equipo debe tener las cuentas añadidas en sus ajustes.
 - **Si algún día se distribuye:** se añadirá la conexión directa con Google, una sesión por cuenta. Para que sea posible sin rehacer la app, el resto de Agendia no sabrá de dónde viene cada evento.
 
-**Por comprobar al empezar la fase 1:** Firebase recomienda en Mac un permiso de llavero («Keychain Sharing») que, con cuenta gratuita, podría traer también al Mac la caducidad de 7 días. Se prueba lo primero. Si ocurre, la alternativa es usar Firebase a través de su interfaz web (REST) y guardar la sesión sin ese permiso.
+**Comprobado en el Mac:** sin el permiso «Keychain Sharing», la app guarda la sesión en el llavero normal y no lleva perfil, así que no caduca a los 7 días. Por eso Firebase se usa a través de su interfaz web (REST). La prueba se hizo sin equipo de Apple en la firma; si algún día se firma con el equipo gratuito, hay que repetirla.
 
 ### Límites de Apple con Calendario y Recordatorios
 
@@ -224,8 +224,9 @@ Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar 
 
 ## Pendiente
 
-- **Fase 1, en curso.** Escrito: la base (`Nucleo`, con sus pruebas), el proyecto de Xcode, los permisos, la vista Hoy en modo lectura y la pantalla Pruebas. La app compila con Xcode 27.3 y Hoy se ha revisado en claro y oscuro con datos de ejemplo; falta abrirla con las cuentas reales.
-- Pasar la pantalla **Pruebas** con un Gmail, la universidad e iCloud, y anotar aquí qué sale: escritura, identificadores tras sincronizar, fecha límite, llavero y caducidad.
+- **Fase 1, en curso.** Escrito: la base (`Nucleo`, con sus pruebas), el proyecto de Xcode, los permisos, la vista Hoy en modo lectura y la pantalla Pruebas. La app compila con Xcode 27.3 y Hoy se ha revisado en claro y oscuro con datos de ejemplo. Abierta con las cuentas reales, funciona bien.
+- **Pruebas en las cuentas reales, superadas** (30 de diciembre de 2026). En Google, la universidad e iCloud se puede crear, mover, leer y borrar un evento; la marca de bloque se conserva y ni el identificador del Mac ni el del servidor cambian tras unos 25 segundos de sincronización. Crear, completar y borrar recordatorios funciona en iCloud.
+- **Fecha de los recordatorios:** Recordatorios ofrece una sola fecha, y Agendia usa esa. Sobra la búsqueda de fechas de la pantalla Pruebas; se quita en la próxima entrega.
 - Crear el proyecto de Firebase; después, inicio de sesión y sincronización de lo propio.
 - Decidir en qué calendario se guardan los bloques.
 - Sin dibujar todavía: el resto de pestañas de Ajustes. Se diseñan antes de programarlas.
