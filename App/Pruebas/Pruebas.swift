@@ -129,7 +129,7 @@ struct Pruebas {
 
     /// Enseña todas las fechas que el Mac deja ver, para saber si la fecha límite está entre ellas.
     nonisolated func fechas(de texto: String) async -> [Resultado] {
-        let almacen = self.almacen
+        let almacen = await self.almacen
         let p = almacen.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
         return await withCheckedContinuation { c in
             almacen.fetchReminders(matching: p) { todos in

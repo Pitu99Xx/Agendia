@@ -19,9 +19,16 @@ extension Color {
     static let ahoraTexto = Color(nsColor: NSColor(name: nil) {
         $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 0.09, alpha: 1) : NSColor(white: 0.96, alpha: 1)
     })
+    static let fondo = Color(nsColor: NSColor(name: nil) {
+        $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 0.10, alpha: 1) : NSColor(white: 0.98, alpha: 1)
+    })
     static let tarjeta = Color(nsColor: NSColor(name: nil) {
         $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 0.16, alpha: 1) : .white
     })
+}
+
+extension String {
+    var primeraMayuscula: String { prefix(1).uppercased() + dropFirst() }
 }
 
 extension Date {

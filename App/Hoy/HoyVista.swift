@@ -28,6 +28,8 @@ struct HoyVista: View {
             .padding(.vertical, 22)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color.fondo.ignoresSafeArea())
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .animation(.suave, value: modelo.dia.conHora)
         .animation(.suave, value: modelo.dia.sinHora)
         .task(id: modelo.fecha) { await modelo.cargar() }
@@ -44,12 +46,12 @@ struct FechaVista: View {
                 .contentTransition(.numericText())
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 7) {
-                    Text(fecha.formatted(.dateTime.weekday(.wide)).capitalized).font(.system(size: 23, weight: .bold))
+                    Text(fecha.formatted(.dateTime.weekday(.wide)).primeraMayuscula).font(.system(size: 23, weight: .bold))
                     if Calendar.current.isDateInToday(fecha) {
                         Circle().fill(.tint).frame(width: 9, height: 9).accessibilityHidden(true)
                     }
                 }
-                Text(fecha.formatted(.dateTime.month(.wide).year())).font(.system(size: 15)).foregroundStyle(.secondary)
+                Text(fecha.formatted(.dateTime.month(.wide).year()).primeraMayuscula).font(.system(size: 15)).foregroundStyle(.secondary)
             }
         }
         .frame(height: 58)
@@ -164,7 +166,7 @@ struct SemanaVista: View {
                 let elegido = cal.isDate(d, inSameDayAs: modelo.fecha)
                 Button { ir(d) } label: {
                     VStack(spacing: 1) {
-                        Text(d, format: .dateTime.weekday(.abbreviated)).font(.system(size: 12)).opacity(0.65)
+                        Text(d.formatted(.dateTime.weekday(.abbreviated)).lowercased()).font(.system(size: 12)).opacity(0.65)
                         Text(d, format: .dateTime.day()).font(.system(size: 17, weight: .semibold)).monospacedDigit()
                     }
                     .frame(width: 50, height: 58)
@@ -227,10 +229,25 @@ struct LineaVista: View {
                     }
                 }
             }
+            .backgroundPreferenceValue(PuntosClave.self) { puntos in
+                GeometryReader { g in
+                    let y = puntos.map { g[$0].y }
+                    if let a = y.min(), let b = y.max(), b > a {
+                        Capsule().fill(.quaternary).frame(width: 2, height: b - a).offset(x: 79, y: a)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
             .padding(.vertical, 6).padding(.horizontal, 2)
         }
         .scrollIndicators(.never)
     }
+}
+
+/// Dónde queda cada punto de color, para unirlos con una línea.
+struct PuntosClave: PreferenceKey {
+    static var defaultValue: [Anchor<CGPoint>] { [] }
+    static func reduce(value: inout [Anchor<CGPoint>], nextValue: () -> [Anchor<CGPoint>]) { value += nextValue() }
 }
 
 struct FilaVista: View {
@@ -245,7 +262,9 @@ struct FilaVista: View {
                 if let fin = elemento.fin { Text(fin.hora).font(.system(size: 12)).foregroundStyle(.secondary) }
             }
             .monospacedDigit().frame(width: 64, alignment: .trailing)
-            Circle().strokeBorder(color, lineWidth: 3).frame(width: 12, height: 12).frame(width: 32)
+            Circle().fill(Color.fondo).strokeBorder(color, lineWidth: 3).frame(width: 12, height: 12)
+                .anchorPreference(key: PuntosClave.self, value: .center) { [$0] }
+                .frame(width: 32)
                 .accessibilityHidden(true)
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {

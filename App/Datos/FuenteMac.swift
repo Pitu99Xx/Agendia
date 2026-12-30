@@ -63,7 +63,7 @@ extension Coleccion {
     nonisolated init(_ c: EKCalendar, _ tipo: Tipo) {
         let color = c.color.usingColorSpace(.sRGB)
         self.init(id: c.calendarIdentifier, nombre: c.title, cuenta: c.source?.title ?? "", tipo: tipo,
-                  tinte: Tinte(rojo: color?.redComponent ?? 0.5, verde: color?.greenComponent ?? 0.5, azul: color?.blueComponent ?? 0.5),
+                  tinte: Tinte(rojo: Double(color?.redComponent ?? 0.5), verde: Double(color?.greenComponent ?? 0.5), azul: Double(color?.blueComponent ?? 0.5)),
                   editable: c.allowsContentModifications)
     }
 }

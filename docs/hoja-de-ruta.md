@@ -224,7 +224,7 @@ Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar 
 
 ## Pendiente
 
-- **Fase 1, en curso.** Escrito: la base (`Nucleo`, con sus pruebas), el proyecto de Xcode, los permisos, la vista Hoy en modo lectura y la pantalla Pruebas. Falta compilar la app en el Mac: desde la nube solo se compila y se prueba `Nucleo`.
+- **Fase 1, en curso.** Escrito: la base (`Nucleo`, con sus pruebas), el proyecto de Xcode, los permisos, la vista Hoy en modo lectura y la pantalla Pruebas. La app compila con Xcode 27.3 y Hoy se ha revisado en claro y oscuro con datos de ejemplo; falta abrirla con las cuentas reales.
 - Pasar la pantalla **Pruebas** con un Gmail, la universidad e iCloud, y anotar aquí qué sale: escritura, identificadores tras sincronizar, fecha límite, llavero y caducidad.
 - Crear el proyecto de Firebase; después, inicio de sesión y sincronización de lo propio.
 - Decidir en qué calendario se guardan los bloques.
