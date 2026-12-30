@@ -31,7 +31,8 @@ struct FichaVista: View {
                     avisos(e).entra(5, abierta)
                     calendario(e, puede).entra(6, abierta)
                     Fila("mappin.and.ellipse", "Lugar") {
-                        TextField("Lugar", text: lugar, prompt: Text("Añadir").foregroundStyle(.secondary)).textFieldStyle(.plain).multilineTextAlignment(.trailing)
+                        TextField("Lugar", text: lugar, prompt: Text(verbatim: "")).textFieldStyle(.plain).multilineTextAlignment(.trailing)
+                            .overlay(alignment: .trailing) { if lugar.wrappedValue.isEmpty { Text("Añadir").foregroundStyle(.secondary).allowsHitTesting(false).accessibilityHidden(true) } }
                     }
                     .entra(7, abierta)
                 }
