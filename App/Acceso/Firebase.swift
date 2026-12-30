@@ -8,7 +8,7 @@ enum Proyecto {
     static let id = "agendia-3cca7"
     static let clave = "AIzaSyBC8CU8DEn7YLcT90LOZ2S-GINWFDIbdlE"
     /// Cliente de Google para esta app. Sin él, el botón de Google no aparece.
-    static let clienteGoogle: String? = nil
+    static let clienteGoogle: String? = "405497061502-jbfgn0feesqqnah1mktkcamma2pkv1is.apps.googleusercontent.com"
 }
 
 /// Firebase a través de su interfaz web, para no necesitar «Keychain Sharing».
