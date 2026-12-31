@@ -84,7 +84,7 @@ struct ComandoCapa: View {
                     ScrollView {
                         contenido(c).frame(width: c.ancho)
                             .onGeometryChange(for: Double.self) { $0.size.height } action: { nuevo in
-                                if alto == 0 { alto = nuevo; abrir() } else if abierta { withAnimation(.suave) { alto = nuevo } }
+                                if alto == 0 { alto = nuevo; abrir() } else if modelo.comando != nil { withAnimation(abierta ? .suave : nil) { alto = nuevo } }
                             }
                     }
                     .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)

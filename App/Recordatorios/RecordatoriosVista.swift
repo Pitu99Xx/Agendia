@@ -229,7 +229,7 @@ private struct RecordatorioFila: View, Equatable {
             }
             .padding(.leading, 4).accessibilityElement(children: .combine)
             Spacer(minLength: 12)
-            if suena { Image(systemName: "bell.and.waves.left.and.right").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).accessibilityLabel("Suena") }
+            if suena { Image(systemName: "alarm").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).accessibilityLabel("Suena") }
             if e.repeticion.ritmo != .nunca { Image(systemName: "repeat").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).accessibilityLabel("Se repite") }
             Text(detalle).font(.system(size: 13)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).fixedSize()
         }

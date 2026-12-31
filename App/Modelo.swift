@@ -179,6 +179,8 @@ final class Modelo {
         }
         Task {
             try? await Task.sleep(for: .milliseconds(420))
+            // Con el calendario ya en su sitio: al moverse suelta lo que hubiera elegido.
+            if e.tipo != .recordatorio, comando == nil, seccion == .calendario { agenda.seleccionar(e, en: e.sinHora ? e.id : "\(e.id)#0") }
             nacimiento.senalar(e.id)
         }
     }

@@ -192,7 +192,8 @@ struct CrearVista: View {
                 Text("No hay ningún calendario en el que se pueda escribir.").foregroundStyle(.secondary)
             }
             Fila("mappin.and.ellipse", "Lugar") {
-                TextField("Lugar", text: $lugar, prompt: Text("Añadir").foregroundStyle(.secondary)).textFieldStyle(.plain).multilineTextAlignment(.trailing).onSubmit(crear)
+                TextField("Lugar", text: $lugar, prompt: Text(verbatim: "")).textFieldStyle(.plain).multilineTextAlignment(.trailing).onSubmit(crear)
+                    .overlay(alignment: .trailing) { if lugar.isEmpty { Text("Añadir").foregroundStyle(.secondary).allowsHitTesting(false).accessibilityHidden(true) } }
             }
             filaAviso(p)
         } else {
@@ -210,7 +211,7 @@ struct CrearVista: View {
             }
             filaAviso(p)
             if p.e?.avisos.isEmpty == false {
-                Fila("bell.and.waves.left.and.right", "Que suene hasta pararlo") {
+                Fila("alarm", "Que suene hasta pararlo") {
                     Toggle("Que suene hasta pararlo", isOn: $alarma).labelsHidden().toggleStyle(.switch).controlSize(.small)
                 }
                 .transition(.fila)

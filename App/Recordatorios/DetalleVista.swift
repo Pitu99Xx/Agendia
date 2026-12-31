@@ -100,7 +100,7 @@ struct DetalleVista: View {
     }
 
     private func suena(_ r: Recordatorios) -> some View {
-        Fila("bell.and.waves.left.and.right", "Que suene") {
+        Fila("alarm", "Que suene") {
             Toggle("Que suene hasta pararlo", isOn: Binding(get: { r.anexo(e)?.alarma == true }, set: { si in
                 r.cambiarAnexo(e) { $0.alarma = si }
                 if si { modelo.alarmas.pedirPermiso() }
