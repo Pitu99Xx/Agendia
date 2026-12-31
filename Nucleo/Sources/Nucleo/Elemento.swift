@@ -112,4 +112,7 @@ public protocol FuenteAgenda: AnyObject {
     /// Devuelve cómo recuperarlo, si se puede.
     func borrar(_ e: Elemento, alcance: Alcance) throws -> (@MainActor () throws -> Void)?
     func colorear(_ c: Coleccion, _ tinte: Tinte) throws
+    /// La cuenta en la que se puede crear un calendario, si hay alguna. Google y Exchange no dejan.
+    var cuentaPropia: String? { get }
+    func crearCalendario(nombre: String, tinte: Tinte) throws -> Coleccion
 }

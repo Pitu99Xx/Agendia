@@ -2,22 +2,23 @@ import Nucleo
 import SwiftUI
 
 /// Izquierda: fecha, «Ahora» y lo que no tiene hora. Derecha: la semana y la línea del día.
+/// Al planificar, la línea se convierte en una rejilla de horas y la lista en fichas que se arrastran hasta ella.
 struct HoyVista: View {
     @Environment(Modelo.self) private var modelo
     @Environment(\.accessibilityReduceMotion) private var quieto
 
     var body: some View {
         TimelineView(.everyMinute) { reloj in
-            let dia = modelo.dia
+            let dia = modelo.dia, planificador = modelo.planificador, plan = planificador.plan
             HStack(alignment: .top, spacing: 36) {
                 VStack(alignment: .leading, spacing: 24) {
-                    FechaVista(fecha: modelo.fecha, sentido: modelo.sentidoDia).escalon(0)
-                    if let actual = dia.ahora(reloj.date) {
+                    FechaVista(fecha: modelo.fecha, sentido: modelo.sentidoDia, libre: plan?.libre(ahora: reloj.date)).escalon(0)
+                    if plan == nil, let actual = dia.ahora(reloj.date) {
                         AhoraVista(elemento: actual, momento: reloj.date)
                             .transition(.opacity.combined(with: .scale(scale: 0.97)))
                             .escalon(1)
                     }
-                    SinHoraVista(elementos: dia.sinHora, comienzo: dia.fecha, completar: modelo.completar)
+                    SinHoraVista(modelo: modelo, dia: dia, plan: plan)
                         .id(dia.fecha)
                         .transition(paso(26))
                         .escalon(2)
@@ -28,15 +29,18 @@ struct HoyVista: View {
                 .frame(width: 336)
                 VStack(alignment: .leading, spacing: 18) {
                     SemanaVista().frame(maxWidth: .infinity, alignment: .trailing).escalon(1)
-                    LineaVista(dia: dia, momento: reloj.date, completar: modelo.completar)
+                    LineaVista(modelo: modelo, dia: dia, plan: plan, momento: reloj.date)
                         .id(dia.fecha)
                         .transition(paso(44))
                 }
+                .overlay(alignment: .bottom) { BarraLapiz(planificador: planificador).padding(.bottom, 4) }
             }
             .padding(.horizontal, 28)
             .padding(.vertical, 22)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .overlay { VuelosVista(planificador: modelo.planificador) }
+        .coordinateSpace(Planificador.espacio)
         .animation(.suave, value: modelo.dia.conHora)
         .animation(.suave, value: modelo.dia.sinHora)
         .overlay(alignment: .bottom) { AvisoVista(aviso: modelo.recordatorios.aviso, deshacer: modelo.recordatorios.deshacer).padding(.bottom, 82) }
@@ -54,6 +58,8 @@ struct HoyVista: View {
 struct FechaVista: View {
     let fecha: Date
     let sentido: Int
+    /// Al planificar, lo que queda libre en lugar del mes.
+    var libre: String?
 
     var body: some View {
         HStack(spacing: 15) {
@@ -66,7 +72,7 @@ struct FechaVista: View {
                         Circle().fill(.tint).frame(width: 9, height: 9).accessibilityHidden(true).transition(.scale.combined(with: .opacity))
                     }
                 }
-                Rueda(fecha.formatted(.dateTime.month(.wide).year()).primeraMayuscula, sentido: sentido).font(.system(size: 15)).foregroundStyle(.secondary)
+                Rueda(libre ?? fecha.formatted(.dateTime.month(.wide).year()).primeraMayuscula, sentido: sentido).font(.system(size: 15)).foregroundStyle(.secondary)
             }
         }
         .frame(height: 58)
@@ -99,8 +105,11 @@ struct AhoraVista: View {
                 .clipShape(.capsule)
                 .padding(.vertical, 10)
                 .accessibilityHidden(true)
-            Text("Quedan \(Texto.duracion(max(0, Int((fin.timeIntervalSince(momento) / 60).rounded(.up)))))")
-                .font(.system(size: 15, weight: .semibold))
+            HStack {
+                Text("Quedan \(Texto.duracion(max(0, Int((fin.timeIntervalSince(momento) / 60).rounded(.up)))))").font(.system(size: 15, weight: .semibold))
+                Spacer()
+                if let u = elemento.videollamada { BotonUnirse(u: u, color: .ahoraTexto) }
+            }
         }
         .padding(.horizontal, 20).padding(.vertical, 17)
         .foregroundStyle(Color.ahoraTexto)
@@ -110,36 +119,63 @@ struct AhoraVista: View {
 }
 
 struct SinHoraVista: View {
-    let elementos: [Elemento]
-    let comienzo: Date
-    let completar: (Elemento) -> Void
+    let modelo: Modelo
+    let dia: Dia
+    let plan: Plan?
 
     var body: some View {
+        let planificador = modelo.planificador, si = plan != nil, elementos = plan?.sueltos ?? dia.sinHora
         VStack(alignment: .leading, spacing: 6) {
-            Text("Sin hora").font(.system(size: 17, weight: .semibold))
+            HStack {
+                Text("Sin hora").font(.system(size: 17, weight: .semibold))
+                Spacer()
+                if planificador.puede(dia.fecha) { BotonPlanificar(planificador: planificador) }
+            }
+            .frame(height: 32)
             if elementos.isEmpty {
-                Text("Nada pendiente sin hora.").foregroundStyle(.secondary).padding(.vertical, 8)
+                Text(si ? "Todo tiene su hueco." : "Nada pendiente sin hora.").foregroundStyle(.secondary).padding(.vertical, 8).transition(.opacity)
             }
             ScrollView {
-                LazyVStack(spacing: 0) {
+                VStack(spacing: 0) {
                     ForEach(elementos) { e in
                         HStack(spacing: 5) {
-                            Casilla(e, color: Color(e.coleccion.tinte)) { completar(e) }.padding(.leading, -5)
+                            Casilla(e, color: Color(e.coleccion.tinte)) { modelo.completar(e) }.padding(.leading, -5)
                             Text(e.titulo).font(.system(size: 15, weight: .medium)).lineLimit(1).tachado(e.hecho)
                             Spacer(minLength: 8)
-                            Text(detalle(e)).font(.system(size: 13)).foregroundStyle(.secondary)
+                            ZStack(alignment: .trailing) {
+                                if si, !e.hecho {
+                                    DuracionBoton(minutos: plan?.duracion(e) ?? 30) { planificador.alargar(e) }.transition(.opacity)
+                                } else {
+                                    Text(detalle(e)).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize().transition(.opacity)
+                                }
+                            }
                         }
-                        .frame(height: 44).nace(e.id)
+                        .modifier(FichaSuelta(planificador: planificador, e: e))
+                        .nace(e.id)
+                        .transition(.opacity)
+                    }
+                    if si {
+                        Button { planificador.nuevoBloque() } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "square.stack").font(.system(size: 14, weight: .semibold)).frame(width: 21)
+                                Text("Nuevo bloque").font(.system(size: 14, weight: .semibold))
+                                Spacer()
+                            }
+                            .padding(.horizontal, 12).frame(height: 40).contentShape(.rect)
+                        }
+                        .buttonStyle(.plain).padding(.top, 4).transition(.opacity)
                     }
                 }
             }
             .scrollIndicators(.never)
+            // Las fichas asoman por los lados para que el texto no se mueva de su sitio.
+            .padding(.horizontal, -12)
         }
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private func detalle(_ e: Elemento) -> String {
-        guard let i = e.inicio, i < comienzo else { return e.coleccion.nombreVisible }
+        guard let i = e.inicio, i < dia.fecha else { return e.coleccion.nombreVisible }
         return i.formatted(.dateTime.day().month(.abbreviated))
     }
 }
@@ -212,103 +248,292 @@ private struct DiasDeSemana: View {
     }
 }
 
+/// Cada cosa sabe su sitio en la línea y en la rejilla: al planificar, las mismas fichas viajan de uno a otro.
 struct LineaVista: View {
+    static let altoEntero = 24.0
+    private struct Renglon: Identifiable {
+        enum Cosa { case entero(Elemento), parte(ParteDelDia), hueco(Int), ficha(Plan.Puesto) }
+        var id: String
+        var cosa: Cosa
+        var y: Double
+        var alto: Double
+    }
+
+    let modelo: Modelo
     let dia: Dia
+    let plan: Plan?
     let momento: Date
-    let completar: (Elemento) -> Void
+    @State private var ancho = 0.0
+    /// El bloque que enseña sus tareas.
+    @State private var abierto: UUID?
+    @State private var posicion = ScrollPosition(edge: .top)
 
     var body: some View {
+        let filas = plan.map(enRejilla) ?? enLinea(), planificador = modelo.planificador
+        let puntos = filas.compactMap { r in if case .ficha = r.cosa { r.y + 28 } else { nil } }
+        let horas = plan?.horas(ahora: momento), base = plan.map(Planificador.base) ?? 0
+        let alto = horas.map { base + Double($0.count - 1) * Planificador.Medida.hora + 80 } ?? (filas.last.map { $0.y + $0.alto } ?? 0) + 14
         ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(dia.todoElDia) { e in
-                    HStack(spacing: 8) {
-                        Circle().fill(Color(e.coleccion.tinte)).frame(width: 8, height: 8)
-                        Text(e.titulo).font(.system(size: 14, weight: .medium))
-                        Text("Todo el día").font(.system(size: 13)).foregroundStyle(.secondary)
-                    }
-                    .padding(.leading, 104)
+            ZStack(alignment: .topLeading) {
+                if plan == nil, let a = puntos.first, let b = puntos.last, b > a {
+                    Capsule().fill(.quaternary).frame(width: 2, height: b - a).offset(x: 79, y: a).accessibilityHidden(true).transition(.opacity)
                 }
-                if dia.conHora.isEmpty {
-                    Text("Nada con hora. Un día entero para ti.").foregroundStyle(.secondary).padding(.vertical, 20)
+                if let horas { HorasVista(horas: horas, minuto: plan?.minuto(momento)).offset(y: base).transition(.opacity) }
+                if dia.conHora.isEmpty, plan == nil {
+                    Text("Nada con hora. Un día entero para ti.").foregroundStyle(.secondary).padding(.vertical, 20).offset(y: Double(dia.todoElDia.count) * Self.altoEntero).transition(.opacity)
                 }
-                ForEach(Array(dia.tramos(ahora: momento).enumerated()), id: \.element.id) { i, tramo in
-                    Group { switch tramo {
-                    case .parte(let p):
-                        HStack(spacing: 0) {
-                            Text(p.nombre).font(.system(size: 14, weight: .semibold)).frame(width: 104, alignment: .leading)
-                            Rectangle().fill(.quaternary).frame(height: 1)
-                        }
-                        .frame(height: 28)
-                    case .hueco(_, let minutos):
-                        Text(Texto.libre(minutos)).font(.system(size: 13)).foregroundStyle(.secondary).padding(.leading, 116)
-                    case .elemento(let e):
-                        FilaVista(elemento: e, enCurso: dia.ahora(momento)?.id == e.id) { completar(e) }
-                    } }
-                    .escalon(i + 2)
+                ForEach(Array(filas.enumerated()), id: \.element.id) { i, r in
+                    renglon(r).escalon(i + 2).offset(y: r.y).transition(.opacity)
                 }
+                if let plan { HuecoMarcado(planificador: planificador, plan: plan) }
             }
-            .backgroundPreferenceValue(PuntosClave.self) { puntos in
-                GeometryReader { g in
-                    let y = puntos.map { g[$0].y }
-                    if let a = y.min(), let b = y.max(), b > a {
-                        Capsule().fill(.quaternary).frame(width: 2, height: b - a).offset(x: 79, y: a)
-                    }
-                }
-                .accessibilityHidden(true)
-            }
+            .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: alto, alignment: .top)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: Planificador.espacio) } action: { planificador.rejilla = $0; if ancho != $0.width { ancho = $0.width } }
             .padding(.vertical, 6).padding(.horizontal, 2)
         }
         .scrollIndicators(.never)
+        .scrollPosition($posicion)
+        .onChange(of: plan == nil) {
+            // Con un día muy largo, la rejilla empieza cerca de la hora que es.
+            let y = plan.flatMap { p in p.minuto(momento).map { base + (Double($0) / 60 - Double(p.horas(ahora: momento).lowerBound) - 2) * Planificador.Medida.hora } } ?? 0
+            withAnimation(.amplio) { posicion.scrollTo(y: horas.map { $0.count > 16 } == true ? max(0, y) : 0) }
+        }
+    }
+
+    /// Un bloque recién aceptado cambia de identificador: su marca, no.
+    private func clave(_ e: Elemento) -> String { e.bloque.map { "bloque-\($0.uuidString)" } ?? e.id }
+
+    private func enteros() -> [Renglon] { dia.todoElDia.enumerated().map { Renglon(id: $1.id, cosa: .entero($1), y: Double($0) * Self.altoEntero, alto: Self.altoEntero) } }
+
+    private func enLinea() -> [Renglon] {
+        var salida = enteros(), y = Double(salida.count) * Self.altoEntero
+        func anadir(_ id: String, _ c: Renglon.Cosa, _ alto: Double, _ aire: Double) { salida.append(Renglon(id: id, cosa: c, y: y, alto: alto)); y += alto + aire }
+        for t in dia.tramos(ahora: momento) {
+            switch t {
+            case .parte(let p): anadir(t.id, .parte(p), 28, 6)
+            case .hueco(_, let n): anadir(t.id, .hueco(n), 18, 6)
+            case .elemento(let e):
+                let tareas = e.bloque.flatMap { dia.tareas[$0] } ?? []
+                let abre = abierto != nil && abierto == e.bloque && !tareas.isEmpty
+                anadir(clave(e), .ficha(Plan.Puesto(elemento: e, rato: .init(0, 0), lapiz: false, tareas: tareas)), 56 + (abre ? Double(tareas.count) * 34 + 8 : 0), 6)
+            }
+        }
+        return salida
+    }
+
+    private func enRejilla(_ p: Plan) -> [Renglon] {
+        enteros() + p.puestos.map { let m = Planificador.marco($0, p, ancho: ancho); return Renglon(id: clave($0.elemento), cosa: .ficha($0), y: m.minY, alto: m.height) }
+    }
+
+    @ViewBuilder private func renglon(_ r: Renglon) -> some View {
+        switch r.cosa {
+        case .entero(let e):
+            HStack(spacing: 8) {
+                Circle().fill(Color(e.coleccion.tinte)).frame(width: 8, height: 8)
+                Text(e.titulo).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                Text("Todo el día").font(.system(size: 13)).foregroundStyle(.secondary)
+            }
+            .padding(.leading, plan == nil ? 104 : Planificador.Medida.izquierda).frame(height: 18)
+        case .parte(let p):
+            HStack(spacing: 0) {
+                Text(p.nombre).font(.system(size: 14, weight: .semibold)).frame(width: 104, alignment: .leading)
+                Rectangle().fill(.quaternary).frame(height: 1)
+            }
+            .frame(height: r.alto)
+        case .hueco(let n):
+            Button { modelo.planificador.abrir() } label: { Text(Texto.libre(n)).font(.system(size: 13)).foregroundStyle(.secondary).frame(height: r.alto).contentShape(.rect) }
+                .buttonStyle(.plain).padding(.leading, 116).help("Planificar el día")
+        case .ficha(let p):
+            FilaVista(modelo: modelo, p: p, plan: plan, ancho: ancho, alto: r.alto, enCurso: dia.ahora(momento)?.id == p.elemento.id,
+                      abierta: plan == nil && abierto != nil && abierto == p.elemento.bloque) {
+                guard let b = p.elemento.bloque else { return }
+                withAnimation(.suave) { abierto = abierto == b ? nil : b }
+            }
+        }
     }
 }
 
-/// Dónde queda cada punto de color, para unirlos con una línea.
-struct PuntosClave: PreferenceKey {
-    static var defaultValue: [Anchor<CGPoint>] { [] }
-    static func reduce(value: inout [Anchor<CGPoint>], nextValue: () -> [Anchor<CGPoint>]) { value += nextValue() }
-}
-
-struct FilaVista: View {
-    let elemento: Elemento
-    let enCurso: Bool
-    let completar: () -> Void
+/// Las horas y la raya de ahora.
+private struct HorasVista: View {
+    let horas: ClosedRange<Int>
+    let minuto: Int?
 
     var body: some View {
-        let color = Color(elemento.coleccion.tinte)
-        HStack(spacing: 0) {
-            VStack(alignment: .trailing, spacing: 0) {
-                Text(elemento.inicio?.hora ?? "").font(.system(size: 14, weight: .semibold))
-                if let fin = elemento.fin { Text(fin.hora).font(.system(size: 12)).foregroundStyle(.secondary) }
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(horas), id: \.self) { h in
+                HStack(spacing: 0) {
+                    Text("\(h % 24):00").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
+                    Rectangle().fill(.quaternary).frame(height: 1)
+                }
+                .frame(height: 16).offset(y: Double(h - horas.lowerBound) * Planificador.Medida.hora - 8)
             }
-            .monospacedDigit().frame(width: 64, alignment: .trailing)
-            Circle().fill(Color.fondo).strokeBorder(color, lineWidth: 3).frame(width: 12, height: 12)
-                .anchorPreference(key: PuntosClave.self, value: .center) { [$0] }
-                .frame(width: 32)
-                .accessibilityHidden(true)
-            HStack(spacing: 10) {
+            if let minuto {
+                HStack(spacing: 0) {
+                    Text(String(format: "%d:%02d", minuto / 60, minuto % 60)).font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
+                        .padding(.horizontal, 7).frame(height: 20).background(.tint, in: .capsule).frame(width: 52, alignment: .leading)
+                    Rectangle().fill(.tint).frame(height: 2)
+                }
+                .offset(y: (Double(minuto) / 60 - Double(horas.lowerBound)) * Planificador.Medida.hora - 10)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// Un evento, un recordatorio o un bloque. La misma ficha sirve para la línea del día y para la rejilla de planificar.
+struct FilaVista: View {
+    let modelo: Modelo
+    let p: Plan.Puesto
+    let plan: Plan?
+    let ancho: Double
+    let alto: Double
+    let enCurso: Bool
+    let abierta: Bool
+    let abrir: () -> Void
+    @State private var marco = CGRect.zero
+    @State private var titulo = ""
+    @FocusState private var dentro: Bool
+
+    var body: some View {
+        let planificador = modelo.planificador, e = p.elemento, color = Color(e.coleccion.tinte), en = plan != nil
+        let lapiz = p.lapiz && !planificador.aceptando
+        let m = plan.map { Planificador.marco(p, $0, ancho: ancho) } ?? CGRect(x: 104, y: 0, width: max(0, ancho - 104), height: alto)
+        let baja = en && alto < 44, encima = planificador.destino == .sobre(p.id)
+        ZStack(alignment: .topLeading) {
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(e.inicio?.hora ?? "").font(.system(size: 14, weight: .semibold))
+                if let fin = e.fin { Text(fin.hora).font(.system(size: 12)).foregroundStyle(.secondary) }
+            }
+            .monospacedDigit().frame(width: 64, height: 56, alignment: .trailing).opacity(en ? 0 : 1).accessibilityHidden(en)
+            ficha(e, color, en, baja, planificador).frame(width: m.width, height: alto, alignment: .topLeading)
+                .foregroundStyle(enCurso ? Color.ahoraTexto : .primary)
+                .background { fondo(en, lapiz, encima) }
+                .clipShape(.rect(cornerRadius: en ? 11 : 17))
+                .contentShape(.rect)
+                .nace(e.id, radio: 17)
+                .overlay(alignment: .bottom) { if lapiz { asa(planificador) } }
+                .scaleEffect(encima ? 1.012 : 1)
+                .gota(planificador.latidos[p.id] ?? 0, x: 1.02, y: 1.02)
+                .pointerStyle(lapiz ? .grabIdle : nil)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: Planificador.espacio) } action: { marco = $0 }
+                .gesture(DragGesture(minimumDistance: 4, coordinateSpace: Planificador.espacio)
+                    .onChanged { planificador.arrastrar(e, $0, desde: marco, enRejilla: true) }
+                    .onEnded { _ in planificador.soltar() }, isEnabled: lapiz)
+                .onTapGesture { if en { planificador.escribir(p.id) } else { abrir() } }
+                .contextMenu { if en { menu(planificador) } }
+                .offset(x: m.minX)
+            // El punto de color de la línea se estira y pasa a ser la barra de la ficha.
+            RoundedRectangle(cornerRadius: 6).fill(en ? color : Color.fondo).strokeBorder(color, lineWidth: en ? 2 : 3)
+                .frame(width: en ? 4 : 12, height: en ? max(4, alto - 10) : 12)
+                .offset(x: en ? m.minX + 6 : 74, y: en ? 5 : 22)
+                .opacity(lapiz ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: alto, alignment: .topLeading)
+        .opacity(planificador.ocultos.contains(p.id) ? 0 : planificador.arrastre?.id == p.id ? 0.25 : 1)
+        .accessibilityElement(children: e.tipo == .evento && e.videollamada == nil ? .combine : .contain)
+    }
+
+    private func fondo(_ en: Bool, _ lapiz: Bool, _ encima: Bool) -> some View {
+        let forma = RoundedRectangle(cornerRadius: en ? 11 : 17)
+        return forma.fill(enCurso ? Color.ahora : en ? Color.fondo : Color.tarjeta)
+            .overlay { forma.fill(Color.accentColor.opacity(encima ? 0.22 : lapiz ? 0.08 : 0)) }
+            .overlay { forma.fill(Color.marca).opacity(en && !lapiz && !enCurso ? 1 : 0) }
+            .overlay { forma.strokeBorder(.tint, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).opacity(lapiz ? 1 : 0) }
+            .shadow(color: .black.opacity(en ? 0 : 0.08), radius: 1.5, y: 1)
+    }
+
+    private func ficha(_ e: Elemento, _ color: Color, _ en: Bool, _ baja: Bool, _ planificador: Planificador) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(elemento.titulo).font(.system(size: 15.5, weight: .semibold)).lineLimit(1).tachado(elemento.hecho)
-                    Text([elemento.coleccion.nombreVisible, elemento.lugar].compactMap { $0 }.joined(separator: " · "))
-                        .font(.system(size: 13)).opacity(0.65).lineLimit(1)
+                    HStack(spacing: 7) {
+                        if e.tipo == .bloque { Image(systemName: "square.stack").font(.system(size: 12, weight: .semibold)).foregroundStyle(enCurso ? AnyShapeStyle(.foreground) : AnyShapeStyle(.secondary)).accessibilityLabel("Bloque") }
+                        if planificador.escribiendo == p.id {
+                            TextField("Nombre del bloque", text: $titulo).textFieldStyle(.plain).focused($dentro)
+                                .onSubmit { planificador.renombrar(p.id, titulo) }
+                                .onChange(of: dentro) { if !dentro { planificador.renombrar(p.id, titulo) } }
+                                .onAppear { titulo = e.titulo; trasPintar { dentro = true } }
+                        } else {
+                            Text(e.titulo).lineLimit(1).tachado(e.hecho)
+                        }
+                    }
+                    .font(.system(size: en ? 14 : 15.5, weight: .semibold))
+                    Text(debajo(e, en)).font(.system(size: en ? 12 : 13)).opacity(baja ? 0 : 0.65).lineLimit(1)
                 }
-                Spacer(minLength: 8)
-                if elemento.tipo == .recordatorio {
-                    Casilla(elemento, color: color, accion: completar).padding(.trailing, -5)
-                } else if let i = elemento.inicio, let f = elemento.fin {
-                    Text(Texto.duracion(Int(f.timeIntervalSince(i) / 60)))
-                        .font(.system(size: 12, weight: .semibold))
-                        .padding(.horizontal, 10).frame(height: 24)
-                        .background(enCurso ? Color.ahoraTexto.opacity(0.17) : color.opacity(0.15), in: .capsule)
+                .padding(.top, en ? (baja ? max(0, (alto - 18) / 2) : 5) : 9)
+                Spacer(minLength: 0)
+                HStack(spacing: 10) {
+                    if !en, let u = e.videollamada { BotonUnirse(u: u, color: enCurso ? .ahoraTexto : .primary).transition(.opacity) }
+                    if !en, e.tipo == .recordatorio {
+                        Casilla(e, color: color) { modelo.completar(e) }.padding(.trailing, -5).transition(.opacity)
+                    } else if let n = minutos(e) {
+                        Rueda(Texto.duracion(n)).font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, en ? 0 : 10).frame(height: 24)
+                            .background((enCurso ? Color.ahoraTexto.opacity(0.17) : color.opacity(0.15)).opacity(en ? 0 : 1), in: .capsule)
+                    }
+                    if !en, !p.tareas.isEmpty {
+                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).opacity(0.5).rotationEffect(.degrees(abierta ? 180 : 0)).transition(.opacity)
+                    }
                 }
+                .frame(height: en ? min(alto, 28) : 56).fixedSize(horizontal: true, vertical: false)
             }
             .padding(.leading, 18).padding(.trailing, 14)
-            .frame(height: 56)
-            .foregroundStyle(enCurso ? Color.ahoraTexto : .primary)
-            .background(enCurso ? Color.ahora : Color.tarjeta, in: .rect(cornerRadius: 17))
-            .shadow(color: .black.opacity(0.08), radius: 1.5, y: 1)
-            .nace(elemento.id, radio: 17)
-            .padding(.leading, 8)
+            if abierta {
+                VStack(spacing: 0) {
+                    ForEach(p.tareas) { t in
+                        HStack(spacing: 5) {
+                            Casilla(t, color: enCurso ? .ahoraTexto : Color(t.coleccion.tinte)) { modelo.completar(t) }.padding(.leading, -5)
+                            Text(t.titulo).font(.system(size: 14, weight: .medium)).lineLimit(1).tachado(t.hecho)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(height: 34)
+                    }
+                }
+                .padding(.horizontal, 18).transition(.opacity)
+            }
         }
-        .accessibilityElement(children: elemento.tipo == .recordatorio ? .contain : .combine)
+    }
+
+    private func minutos(_ e: Elemento) -> Int? {
+        if plan != nil { return p.rato.minutos }
+        guard let a = e.inicio, let b = e.fin else { return nil }
+        return Int(b.timeIntervalSince(a) / 60)
+    }
+
+    private func debajo(_ e: Elemento, _ en: Bool) -> String {
+        if !p.tareas.isEmpty { return p.tareas.map(\.titulo).joined(separator: ", ") }
+        if e.tipo == .bloque, en { return "Arrastra aquí varias tareas" }
+        return [e.coleccion.nombreVisible, e.lugar].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Para cambiar lo que dura.
+    private func asa(_ planificador: Planificador) -> some View {
+        UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3).fill(.tint).frame(width: 28, height: 5)
+            .frame(maxWidth: .infinity).frame(height: 8, alignment: .bottom).contentShape(.rect)
+            .pointerStyle(.frameResize(position: .bottom))
+            .modifier(Estira(planificador: planificador, p: p))
+            .accessibilityHidden(true)
+    }
+
+    private struct Estira: ViewModifier {
+        let planificador: Planificador
+        let p: Plan.Puesto
+        @State private var antes: Plan.Rato?
+        func body(content: Content) -> some View {
+            content.gesture(DragGesture(minimumDistance: 1, coordinateSpace: Planificador.espacio)
+                .onChanged { v in
+                    let r = antes ?? p.rato
+                    antes = r
+                    planificador.estirar(p.id, desde: r, v.translation.height)
+                }
+                .onEnded { _ in antes = nil; planificador.dejarDeEstirar() })
+        }
+    }
+
+    @ViewBuilder private func menu(_ planificador: Planificador) -> some View {
+        if planificador.plan?.nuevos.contains(where: { $0.clave == p.id }) == true { Button("Cambiar el nombre") { planificador.escribir(p.id) } }
+        ForEach(p.tareas.filter { planificador.plan?.dentro[$0.id] != nil }) { t in Button("Sacar «\(t.titulo)»") { planificador.sacar(t.id) } }
+        if p.lapiz { Button(p.elemento.tipo == .bloque ? "Deshacer el bloque" : "Quitar la hora", role: .destructive) { planificador.sacar(p.id) } }
     }
 }

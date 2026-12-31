@@ -9,6 +9,7 @@ struct CrearVista: View {
     @State private var elegida: [Elemento.Tipo: Coleccion] = [:]
     @State private var eligiendo = false
     @State private var lugar = ""
+    @State private var notas = ""
     /// Sin tocarlo, el que toca según lo escrito.
     @State private var aviso: Int??
     @State private var alarma = false
@@ -33,7 +34,7 @@ struct CrearVista: View {
                 .aparece(0, espera: 0.08, escalon: 0.032, desde: Self.abajo).padding(.bottom, 16)
             campo(f).modifier(Temblor(veces: temblor)).aparece(1, espera: 0.08, escalon: 0.032, desde: Self.abajo)
             fichas(f, p).frame(minHeight: 32, alignment: .topLeading).padding(.top, 10).padding(.bottom, 8).aparece(2, espera: 0.08, escalon: 0.032, desde: Self.abajo)
-            VStack(spacing: 7) { filas(f, p) }.aparece(3, espera: 0.08, escalon: 0.032, desde: Self.abajo)
+            VStack(spacing: 7) { filas(f, p); NotasCaja(texto: $notas) }.aparece(3, espera: 0.08, escalon: 0.032, desde: Self.abajo)
             if let fallo { Text(fallo).font(.system(size: 13)).foregroundStyle(.red).padding(.top, 10).padding(.horizontal, 6).transition(.fila) }
             HStack(spacing: 8) {
                 Spacer()
@@ -91,6 +92,8 @@ struct CrearVista: View {
             p.cambia = sinDia
             p.supuesto = f.dia != nil ? nil : sinDia ? (paraHoy ? "Hoy" : "Sin fecha") : nombre(dia)
         }
+        // En un recordatorio todo va a las notas: Recordatorios no enseña el campo URL de otras apps.
+        if tipo == .evento { (e.notas, e.enlace) = Notas.separar(notas, antes: nil) } else { e.notas = notas.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : notas }
         e.repeticion = Repeticion(f.ritmo)
         e.avisos = [avisoDe(e)].compactMap { $0 }
         p.e = e

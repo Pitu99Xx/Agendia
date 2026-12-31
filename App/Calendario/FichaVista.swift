@@ -37,10 +37,11 @@ struct FichaVista: View {
                     .entra(7, abierta)
                 }
                 .disabled(!puede)
+                if puede || e.notas != nil || !e.enlaces.isEmpty { NotasEvento(agenda: agenda, e: e).entra(8, abierta) }
                 if let nota = nota(e) {
-                    Text(nota).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8).padding(.top, 3).entra(8, abierta)
+                    Text(nota).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8).padding(.top, 3).entra(9, abierta)
                 }
-                acciones(e, nuevo, puede).entra(9, abierta)
+                acciones(e, nuevo, puede).entra(10, abierta)
             }
             .padding(16)
             .animation(.suave, value: e.sinHora)
@@ -231,5 +232,24 @@ struct FichaVista: View {
                 agenda.edicion?.fin = cal.date(bySettingHour: 10, minute: 0, second: 0, of: dia)
             }
         })
+    }
+}
+
+/// Lo que se escribe se guarda aparte mientras se escribe: al separarlo en notas y URL se perderían los saltos de línea.
+private struct NotasEvento: View {
+    let agenda: Agenda
+    let e: Elemento
+    @State private var texto = ""
+
+    var body: some View {
+        let bloque = e.tipo == .bloque
+        NotasCaja(texto: Binding(get: { texto }, set: { t in
+            texto = t
+            guard let antes = agenda.edicion else { return }
+            // La URL de un bloque es su marca: no se toca ni se enseña.
+            let v: (notas: String?, enlace: URL?) = bloque ? (t.isEmpty ? nil : t, antes.enlace) : Notas.separar(t, antes: antes.enlace)
+            agenda.edicion?.notas = v.notas; agenda.edicion?.enlace = v.enlace
+        }), enlaces: e.enlaces, editable: e.modificable)
+        .onChange(of: "\(e.id) \(agenda.edicion == nil)", initial: true) { texto = bloque ? e.notas ?? "" : Notas.juntar(e.notas, e.enlace) }
     }
 }

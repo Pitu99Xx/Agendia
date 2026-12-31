@@ -41,9 +41,10 @@ struct DetalleVista: View {
                     }) { Text(e.prioridad.nombre).apagado(e.prioridad == .ninguna) }.llega(6, e.id)
                     EtiquetasCaja(recordatorios: r, e: e).llega(7, e.id)
                     SubtareasCaja(recordatorios: r, e: e).llega(7, e.id)
-                    NotasCaja(notas: Binding(get: { e.notas ?? "" }, set: { t in r.editar { $0.notas = t.isEmpty ? nil : t } })).llega(8, e.id)
                 }
                 .disabled(!e.modificable)
+                // Fuera del grupo: aunque la lista no deje escribir, sus enlaces se abren.
+                NotasCaja(texto: Binding(get: { e.notas ?? "" }, set: { t in r.editar { $0.notas = t.isEmpty ? nil : t } }), enlaces: e.enlaces, editable: e.modificable).id(e.id).llega(8, e.id)
                 HStack {
                     Button("Eliminar") { r.eliminar(e) }.buttonStyle(.peligro).disabled(!e.modificable)
                     Spacer()
@@ -120,16 +121,6 @@ private struct TituloCampo: View {
             .focused($dentro)
             .onSubmit { dentro = false; recordatorios.guardarYa() }
             .onChange(of: recordatorios.pideTitulo) { trasPintar { dentro = true } }
-    }
-}
-
-private struct NotasCaja: View {
-    @Binding var notas: String
-
-    var body: some View {
-        Caja(titulo: "Notas") {
-            TextField("Notas", text: $notas, prompt: Text("Añadir").foregroundStyle(.secondary), axis: .vertical).textFieldStyle(.plain).font(.system(size: 13.5)).lineLimit(1...12)
-        }
     }
 }
 

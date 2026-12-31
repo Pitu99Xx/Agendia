@@ -430,3 +430,123 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         #expect(s.es(de: casa, entre: [casa]) && !s.es(de: casa, entre: [casa, otra]) && s.es(de: otra, entre: [casa, otra]))
     }
 }
+
+@Suite struct NotasTests {
+    let a = URL(string: "https://a.com/x")!
+
+    @Test func seJuntanYSeSeparan() {
+        #expect(Notas.juntar(nil, nil) == "" && Notas.juntar(nil, a) == "https://a.com/x" && Notas.juntar("Hola", a) == "https://a.com/x\nHola")
+        #expect(Notas.juntar("Ver https://a.com/x", a) == "Ver https://a.com/x")
+        for (n, u) in [(nil, a), ("Hola", a), ("Hola\nadiós", nil), (nil, nil), ("Ver https://a.com/x aquí", a)] as [(String?, URL?)] {
+            let v = Notas.separar(Notas.juntar(n, u), antes: u)
+            #expect(v.notas == n && v.enlace == u)
+        }
+        #expect(Notas.separar("www.a.com", antes: nil).enlace?.absoluteString == "https://www.a.com")
+        #expect(Notas.separar("Hola", antes: a).enlace == nil && Notas.separar("  \n ", antes: a).notas == nil)
+        // Uno raro que puso otra app no se pierde al editar las notas.
+        let raro = URL(string: "message://abc")!
+        #expect(Notas.separar(Notas.juntar("Hola", raro) + "!", antes: raro) == ("Hola!", raro))
+    }
+
+    @Test func encuentraEnlaces() {
+        #expect(Notas.enlaces("Mira (https://a.com/x). Y <https://b.es/?q=1>, y https://a.com/x").map(\.absoluteString) == ["https://a.com/x", "https://b.es/?q=1"])
+        #expect(Notas.enlaces("ana@www.a.com file:///etc/passwd ftp://a.com").isEmpty)
+    }
+
+    @Test func encuentraLaReunion() {
+        let c = Coleccion(id: "c", nombre: "C", cuenta: "", tipo: .calendario, tinte: Tinte(hex: 0), editable: true)
+        func e(_ lugar: String?, _ notas: String?, _ url: String? = nil) -> URL? {
+            var e = Elemento(id: "e", tipo: .evento, titulo: "R", coleccion: c, lugar: lugar, enlace: url.flatMap(URL.init(string:)))
+            e.notas = notas
+            return e.videollamada
+        }
+        #expect(e(nil, "Ver https://a.com y https://meet.google.com/abc-defg-hij")?.host == "meet.google.com")
+        #expect(e("https://us02web.zoom.us/j/123?pwd=x", nil) != nil && e(nil, nil, "https://teams.microsoft.com/l/meetup-join/19%3a") != nil)
+        #expect(e(nil, "https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fteams.microsoft.com%2Fl%2Fmeetup-join%2F19&data=05") != nil)
+        #expect(e("Sala 2", "https://zoom.us/pricing https://meet.google.com https://zoom.us.malo.com/j/1") == nil && e(nil, nil, "agendia://bloque/x") == nil)
+    }
+}
+
+@Suite struct PlanTests {
+    let cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Madrid")!; return c }()
+    let c = Coleccion(id: "c", nombre: "Agendia", cuenta: "", tipo: .calendario, tinte: Tinte(hex: 0), editable: true)
+    func f(_ h: Int, _ m: Int = 0, dia: Int = 30) -> Date { cal.date(from: DateComponents(year: 2026, month: 12, day: dia, hour: h, minute: m))! }
+    func ev(_ id: String, _ a: Date, _ b: Date) -> Elemento { Elemento(id: id, tipo: .evento, titulo: id, coleccion: c, inicio: a, fin: b) }
+    func re(_ id: String) -> Elemento { Elemento(id: id, tipo: .recordatorio, titulo: id, coleccion: c, inicio: f(0), sinHora: true) }
+    var plan: Plan { Plan(dia: Dia(fecha: f(12), elementos: [ev("Visita", f(9), f(11)), ev("Reunión", f(12), f(13)), re("a"), re("b"), re("d")], calendario: cal), coleccion: c, minutos: ["b": 90]) }
+
+    @Test func encuentraHuecos() {
+        #expect(plan.huecos(ahora: f(8, dia: 29)) == [.init(660, 720), .init(780, 1320)] && plan.libre(ahora: f(8, dia: 29)) == "10 h libres")
+        #expect(plan.huecos(ahora: f(11, 20)) == [.init(690, 720), .init(780, 1320)])
+        #expect(plan.huecos(ahora: f(22, 10)).isEmpty && plan.libre(ahora: f(23)) == "Sin huecos libres")
+        #expect(plan.horas(ahora: f(10)) == 8...22 && plan.horas(ahora: f(6, 30)) == 6...22 && plan.horas(ahora: f(21, 5)) == 8...24)
+        // Una guardia que empezó ayer ocupa desde medianoche, y la de esta noche, hasta el final.
+        let g = Plan(dia: Dia(fecha: f(0), elementos: [ev("Ayer", f(20, dia: 29), f(10)), ev("Hoy", f(20), f(8, dia: 31))], calendario: cal), coleccion: c)
+        #expect(g.huecos(ahora: f(8, dia: 29)) == [.init(600, 1200)] && g.horas(ahora: f(12)) == 0...24)
+    }
+
+    @Test func colocaMueveYEstira() {
+        var p = plan
+        let ahora = f(8, dia: 29)
+        #expect(p.colocar(p.dia.sinHora[0], ahora: ahora) && p.ratos["a"] == .init(660, 690))
+        #expect(p.colocar(p.dia.sinHora[1], ahora: ahora) && p.ratos["b"] == .init(780, 870))
+        #expect(p.sueltos.map(\.id) == ["d"] && p.lapices == 2)
+        p.poner("a", en: 1435); #expect(p.ratos["a"] == .init(1410, 1440))
+        p.poner("a", en: 540); p.estirar("a", hasta: 500); #expect(p.ratos["a"] == .init(540, 555))
+        let s = p.puestos.first { $0.id == "a" }!
+        #expect(s.lapiz && s.columnas == 2 && s.elemento.inicio == f(9))
+        p.quitar("a"); #expect(p.sueltos.map(\.id) == ["a", "d"] && p.duracion(p.dia.sinHora[0]) == 15)
+        p.alargar(p.dia.sinHora[1]); #expect(p.duracion(p.dia.sinHora[1]) == 120)
+        p.alargar(p.dia.sinHora[1]); #expect(p.duracion(p.dia.sinHora[1]) == 15)
+        var lleno = Plan(dia: Dia(fecha: f(0), elementos: [ev("Todo", f(9), f(21, 50)), re("a")], calendario: cal), coleccion: c)
+        #expect(!lleno.colocar(lleno.dia.sinHora[0], ahora: ahora) && lleno.lapices == 0)
+    }
+
+    @Test func juntarHaceUnBloque() {
+        var p = plan
+        p.poner("a", en: 660)
+        let clave = p.juntar("b", con: p.puestos.first { $0.id == "a" }!)
+        // Quiere dos horas, pero a las 12 hay una reunión.
+        #expect(p.ratos == [clave: .init(660, 720)] && p.lapices == 1 && p.puestos.first { $0.id == clave }?.tareas.map(\.id) == ["a", "b"])
+        p.poner(clave, en: 780)
+        p.juntar("d", con: p.puestos.first { $0.id == clave }!)
+        #expect(p.ratos[clave] == .init(780, 930) && p.sueltos.isEmpty)
+        let sobre = p.puestos.first { $0.id == clave }!
+        #expect(!p.admite(clave, sobre: sobre) && !p.admite("a", sobre: p.puestos.first { $0.id == "Visita" }!))
+        p.renombrar(clave, "  "); p.renombrar(clave, " Papeleo ")
+        let k = p.cambios
+        #expect(k.nuevos.map(\.titulo) == ["Papeleo"] && k.nuevos[0].bloque != nil && k.recordatorios.allSatisfy { $0.bloque == k.nuevos[0].bloque && $0.despues.sinHora && $0.despues.inicio == f(0) })
+        #expect(k.recordatorios.map(\.minutos) == [30, 90, 30])
+        p.quitar(clave); #expect(p.lapices == 0 && p.sueltos.count == 3 && p.nuevos.isEmpty)
+    }
+
+    @Test func unBloqueQueYaEstaba() {
+        let u = UUID()
+        var b = ev("Papeleo", f(16), f(17)); b.tipo = .bloque; b.enlace = MarcaBloque.url(u)
+        let dia = Dia(fecha: f(0), elementos: [b, re("a"), re("b"), re("d")], bloques: ["a": u, "d": UUID()], calendario: cal)
+        #expect(dia.tareas[u]?.map(\.id) == ["a"] && dia.sinHora.map(\.id) == ["b", "d"] && dia.pendientes(ahora: f(8)) == 4)
+        var hecha = re("a"); hecha.hecho = true
+        #expect(dia.cambiando(hecha).tareas[u]?.first?.hecho == true)
+        var p = Plan(dia: dia, coleccion: c)
+        p.juntar("b", con: p.puestos[0])
+        #expect(p.lapices == 1 && p.ratos.isEmpty && p.cambios.bloques.isEmpty && p.cambios.recordatorios.first?.bloque == u)
+        p.juntar("d", con: p.puestos[0])
+        #expect(p.lapices == 1 && p.cambios.bloques.first?.despues.fin == f(17, 30))
+        p.quitar("Papeleo"); #expect(p.lapices == 0 && p.sueltos.count == 2)
+    }
+
+    @Test func aceptarYCambiosDeFuera() {
+        var p = plan
+        p.poner("a", en: 660); _ = p.nuevoBloque(ahora: f(8, dia: 29))
+        let k = p.cambios
+        #expect(k.recordatorios.count == 1 && k.recordatorios[0].despues.inicio == f(11) && k.recordatorios[0].despues.fin == nil && k.recordatorios[0].despues.avisos == [0] && k.nuevos.first?.inicio == f(13))
+        p.actualizar(Dia(fecha: f(12), elementos: [re("b")], calendario: cal))
+        #expect(p.lapices == 1 && p.sueltos.map(\.id) == ["b"])
+    }
+
+    @Test func losAnexosGuardanDuracionYBloque() throws {
+        let a = Anexo(local: "L", externo: nil, minutos: 45, bloque: UUID())
+        let v = try Anexo.leer(JSONSerialization.data(withJSONObject: ["documents": [["name": "x/\(a.id.uuidString)", "fields": a.campos]]])).lista.first
+        #expect(v == a && !a.vacio)
+    }
+}

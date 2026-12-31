@@ -2,7 +2,7 @@ import EventKit
 import Nucleo
 
 enum ErrorAgenda: LocalizedError {
-    case noEsta, soloLectura, recordatorioPerdido, listaPerdida, listaCerrada
+    case noEsta, soloLectura, recordatorioPerdido, listaPerdida, listaCerrada, sinCuenta
     var errorDescription: String? {
         switch self {
         case .noEsta: "Ese evento ya no está donde estaba. Puede que haya cambiado en otro dispositivo."
@@ -10,6 +10,7 @@ enum ErrorAgenda: LocalizedError {
         case .recordatorioPerdido: "Ese recordatorio ya no está. Puede que se haya borrado en otro dispositivo."
         case .listaPerdida: "Esa lista ya no está. Puede que se haya borrado en otro dispositivo."
         case .listaCerrada: "Esa lista no se puede cambiar."
+        case .sinCuenta: "No hay ninguna cuenta en la que se pueda crear un calendario."
         }
     }
 }
@@ -35,6 +36,8 @@ extension FuenteMac {
         nuevo.startDate = e.inicio
         nuevo.endDate = e.fin
         nuevo.location = e.lugar
+        nuevo.notes = e.notas
+        nuevo.url = e.enlace
         nuevo.recurrenceRules = e.repeticion.regla.map { [$0] }
         for m in e.avisos { nuevo.addAlarm(EKAlarm(relativeOffset: Double(m) * -60)) }
         try confirmar { try almacen.save(nuevo, span: e.repeticion.ritmo == .nunca ? .thisEvent : .futureEvents, commit: true) }
@@ -46,6 +49,8 @@ extension FuenteMac {
         if e.coleccion.id != original.coleccion.id { ev.calendar = try calendario(e.coleccion.id) }
         if e.titulo != original.titulo { ev.title = e.titulo }
         if e.lugar != original.lugar { ev.location = e.lugar }
+        if e.notas != original.notas { ev.notes = e.notas }
+        if e.enlace != original.enlace { ev.url = e.enlace }
         if e.sinHora != original.sinHora { ev.isAllDay = e.sinHora }
         if e.zona != original.zona, !e.sinHora { ev.timeZone = e.zona.flatMap(TimeZone.init(identifier:)) }
         if e.inicio != original.inicio || e.fin != original.fin || e.sinHora != original.sinHora {
@@ -79,6 +84,21 @@ extension FuenteMac {
         guard let cal = almacen.calendar(withIdentifier: c.id) else { throw ErrorAgenda.noEsta }
         cal.cgColor = CGColor(srgbRed: tinte.rojo, green: tinte.verde, blue: tinte.azul, alpha: 1)
         try confirmar { try almacen.saveCalendar(cal, commit: true) }
+    }
+
+    private var origenPropio: EKSource? {
+        almacen.sources.first { $0.sourceType == .calDAV && $0.title.localizedCaseInsensitiveContains("icloud") } ?? almacen.sources.first { $0.sourceType == .local }
+    }
+    var cuentaPropia: String? { Permisos.actuales.calendario == .fullAccess ? origenPropio?.title : nil }
+
+    func crearCalendario(nombre: String, tinte: Tinte) throws -> Coleccion {
+        guard let origen = origenPropio else { throw ErrorAgenda.sinCuenta }
+        let c = EKCalendar(for: .event, eventStore: almacen)
+        c.source = origen
+        c.title = nombre
+        c.cgColor = CGColor(srgbRed: tinte.rojo, green: tinte.verde, blue: tinte.azul, alpha: 1)
+        try confirmar { try almacen.saveCalendar(c, commit: true) }
+        return Coleccion(c, .calendario)
     }
 
     private func copiar(_ ev: EKEvent) -> EKEvent {

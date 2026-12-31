@@ -95,10 +95,16 @@ public struct Anexo: Propio {
     public var apartado: UUID?
     /// A la hora del aviso suena hasta que se para.
     public var alarma: Bool
+    /// Lo que se calcula que ocupa. Recordatorios no lo guarda.
+    public var minutos: Int?
+    /// El bloque en el que se hará.
+    public var bloque: UUID?
 
-    public init(id: UUID = UUID(), local: String, externo: String?, subtareas: [Subtarea] = [], etiquetas: [String] = [], apartado: UUID? = nil, alarma: Bool = false) {
+    public init(id: UUID = UUID(), local: String, externo: String?, subtareas: [Subtarea] = [], etiquetas: [String] = [], apartado: UUID? = nil, alarma: Bool = false,
+                minutos: Int? = nil, bloque: UUID? = nil) {
         self.id = id; self.local = local; self.externo = externo; self.subtareas = subtareas
         self.etiquetas = etiquetas; self.apartado = apartado; self.alarma = alarma
+        self.minutos = minutos; self.bloque = bloque
     }
 
     /// Lo guardado por versiones anteriores no tiene todos los campos.
@@ -106,11 +112,12 @@ public struct Anexo: Propio {
         let c = try d.container(keyedBy: CodingKeys.self)
         self.init(id: try c.decode(UUID.self, forKey: .id), local: try c.decode(String.self, forKey: .local), externo: try c.decodeIfPresent(String.self, forKey: .externo),
                   subtareas: try c.decodeIfPresent([Subtarea].self, forKey: .subtareas) ?? [], etiquetas: try c.decodeIfPresent([String].self, forKey: .etiquetas) ?? [],
-                  apartado: try c.decodeIfPresent(UUID.self, forKey: .apartado), alarma: try c.decodeIfPresent(Bool.self, forKey: .alarma) ?? false)
+                  apartado: try c.decodeIfPresent(UUID.self, forKey: .apartado), alarma: try c.decodeIfPresent(Bool.self, forKey: .alarma) ?? false,
+                  minutos: try c.decodeIfPresent(Int.self, forKey: .minutos), bloque: try c.decodeIfPresent(UUID.self, forKey: .bloque))
     }
 
     /// No dice nada: no hace falta guardarlo.
-    public var vacio: Bool { subtareas.isEmpty && etiquetas.isEmpty && apartado == nil && !alarma }
+    public var vacio: Bool { subtareas.isEmpty && etiquetas.isEmpty && apartado == nil && !alarma && minutos == nil && bloque == nil }
 
     /// El del servidor manda: es el único que sirve en otro equipo.
     public func es(de e: Elemento) -> Bool {
@@ -128,6 +135,8 @@ public struct Anexo: Propio {
         if !etiquetas.isEmpty { c["etiquetas"] = ["arrayValue": ["values": etiquetas.map { ["stringValue": $0] }]] }
         if let apartado { c["seccion"] = ["stringValue": apartado.uuidString] }
         if alarma { c["alarma"] = ["booleanValue": true] }
+        if let minutos { c["minutos"] = ["integerValue": String(minutos)] }
+        if let bloque { c["bloque"] = ["stringValue": bloque.uuidString] }
         return c
     }
 
@@ -138,7 +147,8 @@ public struct Anexo: Propio {
             return Subtarea(id: id, texto: t, hecha: f["hecha"]?.booleanValue ?? false)
         }
         self.init(id: id, local: local, externo: c["externo"]?.stringValue, subtareas: s, etiquetas: (c["etiquetas"]?.arrayValue?.values ?? []).compactMap(\.stringValue),
-                  apartado: c["seccion"]?.stringValue.flatMap(UUID.init(uuidString:)), alarma: c["alarma"]?.booleanValue ?? false)
+                  apartado: c["seccion"]?.stringValue.flatMap(UUID.init(uuidString:)), alarma: c["alarma"]?.booleanValue ?? false,
+                  minutos: c["minutos"]?.integerValue.flatMap(Int.init), bloque: c["bloque"]?.stringValue.flatMap(UUID.init(uuidString:)))
     }
 }
 

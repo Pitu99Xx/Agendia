@@ -11,6 +11,11 @@ public enum MarcaBloque {
     }
 }
 
+extension Elemento {
+    /// El bloque que es, si lo es.
+    public var bloque: UUID? { tipo == .bloque ? MarcaBloque.id(en: enlace) : nil }
+}
+
 /// Lo que se recuerda de un evento o recordatorio para volver a encontrarlo.
 public struct Huella: Codable, Hashable, Sendable {
     public var idLocal: String

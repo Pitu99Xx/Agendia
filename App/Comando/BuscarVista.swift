@@ -60,7 +60,7 @@ struct BuscarVista: View {
             let vienen = (eventos.filter { !$0.sinHora && $0.inicio! > ahora } + modelo.recordatorios.proximos).sorted { $0.inicio! < $1.inicio! }.prefix(4)
             return vienen.isEmpty ? [] : [Grupo(id: "Lo siguiente", filas: vienen.map(fila))]
         }
-        let ev = eventos.filter { $0.titulo.sencillo.contains(t) || $0.lugar?.sencillo.contains(t) == true }.prefix(3)
+        let ev = eventos.filter { $0.titulo.sencillo.contains(t) || $0.lugar?.sencillo.contains(t) == true || $0.notas?.sencillo.contains(t) == true }.prefix(3)
         let re = modelo.recordatorios.buscar(t).prefix(3)
         return [Grupo(id: "Eventos", filas: ev.map(fila)), Grupo(id: "Recordatorios", filas: re.map(fila)),
                 Grupo(id: "Crear", filas: [Resultado(id: "nuevo", icono: "plus", texto: "Nuevo: «\(texto.trimmingCharacters(in: .whitespaces))»", detalle: "")])].filter { !$0.filas.isEmpty }

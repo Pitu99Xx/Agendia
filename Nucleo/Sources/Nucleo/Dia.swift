@@ -34,29 +34,38 @@ public struct Dia: Hashable, Sendable {
     public let sinHora: [Elemento]
     /// Eventos de día completo.
     public let todoElDia: [Elemento]
+    /// Las tareas sin hora que se harán en cada bloque del día.
+    public let tareas: [UUID: [Elemento]]
+    let bloques: [String: UUID]
     let calendario: Calendar
 
     /// Un recordatorio sin hora de fin ocupa esto al calcular los huecos.
     public static let duracionSupuesta: TimeInterval = 30 * 60
     static let huecoMinimo = 45
 
-    public init(fecha: Date, elementos: [Elemento], calendario: Calendar = .current) {
+    /// `bloques` dice en qué bloque va cada recordatorio. Si ese bloque ya no está en el día, vuelve con los que no tienen hora.
+    public init(fecha: Date, elementos: [Elemento], bloques: [String: UUID] = [:], calendario: Calendar = .current) {
         let comienzo = calendario.startOfDay(for: fecha)
         self.fecha = comienzo
         self.calendario = calendario
+        self.bloques = bloques
         let final = calendario.date(byAdding: .day, value: 1, to: comienzo)!
         // Lo atrasado, y lo de otro día que se ha completado hoy: su hora no es de este día.
         let esDeOtroDia = { (e: Elemento) in e.tipo == .recordatorio && (e.inicio.map { $0 < comienzo || $0 >= final } ?? false) }
         conHora = elementos.filter { !$0.sinHora && $0.inicio != nil && !esDeOtroDia($0) }
             .sorted { ($0.inicio!, $1.fin ?? $1.inicio!, $0.id) < ($1.inicio!, $0.fin ?? $0.inicio!, $1.id) }
-        sinHora = elementos.filter { $0.tipo == .recordatorio && ($0.sinHora || $0.inicio == nil || esDeOtroDia($0)) }
+        let sueltos = elementos.filter { $0.tipo == .recordatorio && ($0.sinHora || $0.inicio == nil || esDeOtroDia($0)) }
             .sorted { ($0.inicio ?? comienzo, $0.titulo) < ($1.inicio ?? comienzo, $1.titulo) }
+        let hay = Set(conHora.compactMap(\.bloque))
+        let suyo = { (e: Elemento) in e.sinHora ? bloques[e.id].flatMap { hay.contains($0) ? $0 : nil } : nil }
+        sinHora = sueltos.filter { suyo($0) == nil }
+        tareas = Dictionary(grouping: sueltos.filter { suyo($0) != nil }) { suyo($0)! }
         todoElDia = elementos.filter { $0.tipo != .recordatorio && $0.sinHora }.sorted { $0.titulo < $1.titulo }
     }
 
     /// El mismo día con un elemento cambiado, sin volver a pedirlo todo.
     public func cambiando(_ e: Elemento) -> Dia {
-        Dia(fecha: fecha, elementos: (conHora + sinHora + todoElDia).map { $0.id == e.id ? e : $0 }, calendario: calendario)
+        Dia(fecha: fecha, elementos: (conHora + sinHora + todoElDia + tareas.values.flatMap(\.self)).map { $0.id == e.id ? e : $0 }, bloques: bloques, calendario: calendario)
     }
 
     static func fin(_ e: Elemento) -> Date {
@@ -91,7 +100,7 @@ public struct Dia: Hashable, Sendable {
     }
 
     private func cuenta(_ ahora: Date) -> (eventos: Int, recordatorios: Int) {
-        (conHora.count { $0.tipo != .recordatorio && Self.fin($0) > ahora }, (conHora + sinHora).count { $0.tipo == .recordatorio && !$0.hecho })
+        (conHora.count { $0.tipo != .recordatorio && Self.fin($0) > ahora }, (conHora + sinHora + tareas.values.flatMap(\.self)).count { $0.tipo == .recordatorio && !$0.hecho })
     }
     /// Eventos que no han terminado y recordatorios sin hacer.
     public func pendientes(ahora: Date) -> Int { let c = cuenta(ahora); return c.eventos + c.recordatorios }

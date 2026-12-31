@@ -40,6 +40,11 @@ struct Teclas: ViewModifier {
         }
         // Una «n» suelta crea, si no se está escribiendo.
         if ev.charactersIgnoringModifiers == "n", !ev.isARepeat, agenda.edicion == nil, !(ev.window?.firstResponder is NSText), modelo.seccion != .pruebas { modelo.abrir(.crear("")); return true }
+        // En Hoy, la «p» abre y cierra la planificación.
+        if modelo.seccion == .hoy, !(ev.window?.firstResponder is NSText) {
+            if ev.charactersIgnoringModifiers == "p" { if !ev.isARepeat { modelo.planificador.alternar() }; return true }
+            if ev.keyCode == 53, modelo.planificador.activo { modelo.planificador.cerrar(); return true }
+        } else if modelo.seccion == .hoy, ev.keyCode == 53, modelo.planificador.escribiendo != nil { ev.window?.makeFirstResponder(nil); return true }
         // Escribiendo o con la ficha abierta, las teclas son del texto; Esc la cierra.
         if enCalendario, ev.keyCode == 53, agenda.edicion != nil || ev.window?.firstResponder is NSText { agenda.escapar(); return true }
         if modelo.seccion == .recordatorios { return teclaDeLista(ev, modelo) }
@@ -87,11 +92,11 @@ struct Atajos: View {
     let modelo: Modelo
 
     var body: some View {
-        let agenda = modelo.agenda, enCalendario = modelo.seccion == .calendario
+        let agenda = modelo.agenda, enCalendario = modelo.seccion == .calendario, planifica = modelo.seccion == .hoy && modelo.planificador.activo
         Group {
             Button("Hoy") { enCalendario ? agenda.ir(a: Almanaque.hoy) : modelo.ir(aDia: .now) }.keyboardShortcut("t")
-            Button("Deshacer") { enCalendario ? agenda.deshacer() : modelo.recordatorios.deshacer() }.keyboardShortcut("z")
-                .disabled(enCalendario ? !agenda.puedeDeshacer || agenda.edicion != nil : !modelo.recordatorios.puedeDeshacer)
+            Button("Deshacer") { planifica ? modelo.planificador.deshacer() : enCalendario ? agenda.deshacer() : modelo.recordatorios.deshacer() }.keyboardShortcut("z")
+                .disabled(planifica ? !modelo.planificador.puedeDeshacer : enCalendario ? !agenda.puedeDeshacer || agenda.edicion != nil : !modelo.recordatorios.puedeDeshacer)
             Button("Crear") { modelo.abrir(.crear("")) }.keyboardShortcut("n")
             Button("Buscar") { modelo.abrir(.buscar) }.keyboardShortcut("k")
             Button("Anterior") { enCalendario ? agenda.avanzar(-1) : modelo.pasarDia(-7) }.keyboardShortcut(.leftArrow)

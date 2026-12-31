@@ -20,6 +20,7 @@ final class Modelo {
     let periodos = Periodos()
     let alarmas = Alarmas()
     let nacimiento = Nacimiento()
+    let planificador = Planificador()
     /// El panel que se abre desde la barra de abajo.
     private(set) var comando: Comando?
     private(set) var aviso: Aviso?
@@ -28,7 +29,7 @@ final class Modelo {
     func mover(_ n: Int) { flecha = (flecha.veces + 1, n) }
     /// Dónde está lo que hay a la derecha de la barra lateral.
     var zona = CGRect.zero
-    @ObservationIgnored private let fuente: any FuenteAgenda & FuenteRecordatorios
+    @ObservationIgnored let fuente: any FuenteAgenda & FuenteRecordatorios
     @ObservationIgnored let deslizDias = DeslizDias()
     private(set) var seccion = Seccion.hoy
     /// 1 al bajar en la barra lateral, -1 al subir: decide de dónde viene el contenido.
@@ -38,6 +39,8 @@ final class Modelo {
     private(set) var fecha = Calendar.current.startOfDay(for: .now)
     /// El día al que se va, mientras no se ha pintado: dos pasos seguidos cuentan como dos.
     @ObservationIgnored private var pedida: Date?
+    /// Lo leído del Mac, antes de repartirlo.
+    @ObservationIgnored private var leido: [Elemento] = []
     private(set) var sentidoDia = 1
     private(set) var dia = Dia(fecha: .now, elementos: [])
     /// Lo que falta por hacer hoy, para la barra lateral.
@@ -52,7 +55,10 @@ final class Modelo {
         recordatorios.alColocar = { [weak self] in
             guard let self else { return }
             alarmas.programar(recordatorios.conAlarma)
+            // Lo que dura cada uno y su bloque pueden llegar de otro equipo.
+            armar(.suave)
         }
+        planificador.modelo = self
         alarmas.completar = { [weak self] e in if !e.hecho { self?.completar(e) } }
     }
 
@@ -73,8 +79,22 @@ final class Modelo {
         let elementos = await fuente.elementos(del: pedida).filter { !recordatorios.oculto($0) }
         // Si mientras tanto se ha cambiado de día, esta respuesta ya no sirve.
         guard pedida == fecha else { return }
-        let nuevo = Dia(fecha: pedida, elementos: elementos)
-        if nuevo != dia { withAnimation(.suave) { dia = nuevo } }
+        leido = elementos
+        armar(.suave, pedida)
+    }
+
+    /// Reparte lo leído. Recordatorios no sabe cuánto dura nada ni conoce los bloques: eso lo pone Agendia.
+    private func armar(_ curva: Animation, _ f: Date? = nil) {
+        var bloques: [String: UUID] = [:]
+        let vestidos = leido.map { e in
+            guard e.tipo == .recordatorio, let a = recordatorios.anexo(e) else { return e }
+            var e = e
+            bloques[e.id] = a.bloque
+            if !e.sinHora, let n = a.minutos { e.fin = e.inicio?.addingTimeInterval(Double(n) * 60) }
+            return e
+        }
+        let nuevo = Dia(fecha: f ?? dia.fecha, elementos: vestidos, bloques: bloques)
+        if nuevo != dia { withAnimation(curva) { dia = nuevo; planificador.actualizar(nuevo) } }
         contar()
     }
 
@@ -83,8 +103,8 @@ final class Modelo {
     /// Se completa igual desde Hoy que desde Recordatorios.
     func completar(_ e: Elemento) {
         let nuevo = recordatorios.completar(e)
-        withAnimation(.vivo) { dia = dia.cambiando(nuevo) }
-        contar()
+        leido = leido.map { $0.id == nuevo.id ? nuevo : $0 }
+        armar(.vivo)
     }
 
     /// Bajar en la barra lateral trae el contenido desde abajo; subir, desde arriba.
@@ -110,6 +130,7 @@ final class Modelo {
         let actual = pedida ?? fecha
         guard d != actual else { return }
         sentidoDia = d > actual ? 1 : -1
+        planificador.alCambiarDeDia(d)
         pedida = d
         trasPintar { [self] in
             guard pedida == d else { return }
@@ -185,7 +206,7 @@ final class Modelo {
         }
     }
 
-    private func mostrar(_ a: Aviso) {
+    func mostrar(_ a: Aviso) {
         withAnimation(.suave) { aviso = a }
         Task {
             try? await Task.sleep(for: .seconds(5))

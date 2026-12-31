@@ -83,6 +83,7 @@ extension Elemento {
                   inicio: e.startDate, fin: e.endDate, sinHora: e.isAllDay,
                   lugar: e.location.flatMap { $0.isEmpty ? nil : $0 }, enlace: e.url)
         repetido = deSerie
+        notas = e.hasNotes ? e.notes.flatMap { $0.isEmpty ? nil : $0 } : nil
         conInvitados = e.hasAttendees
         repeticion = Repeticion(e.recurrenceRules)
         avisos = (e.alarms ?? []).compactMap(\.minutos)

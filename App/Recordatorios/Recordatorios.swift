@@ -325,6 +325,44 @@ final class Recordatorios {
         return e
     }
 
+    // MARK: Planificar
+
+    /// Escribe de una vez lo planificado y devuelve cómo deshacerlo. Si algo falla, lo ya escrito vuelve a como estaba.
+    func planificar(_ c: [(antes: Elemento, despues: Elemento, minutos: Int, bloque: UUID?)]) throws -> @MainActor () throws -> Void {
+        guardarYa()
+        var hechos: [(antes: Elemento, ahora: Elemento, anexo: Anexo?)] = []
+        let volver: @MainActor ([(antes: Elemento, ahora: Elemento, anexo: Anexo?)]) throws -> Void = { [self] lista in
+            guardarYa()
+            for h in lista {
+                try sustituir(h.ahora, por: h.antes)
+                cambiarAnexo(h.antes) { $0.minutos = h.anexo?.minutos; $0.bloque = h.anexo?.bloque }
+            }
+            withAnimation(.suave) { componer() }
+        }
+        do {
+            for x in c {
+                let antes = vivo(x.antes.id) ?? x.antes, anexo = anexo(antes)
+                var nuevo = antes
+                nuevo.inicio = x.despues.inicio; nuevo.sinHora = x.despues.sinHora; nuevo.avisos = x.despues.avisos
+                nuevo = try sustituir(antes, por: nuevo)
+                hechos.append((antes, nuevo, anexo))
+                cambiarAnexo(nuevo) { $0.minutos = x.minutos; $0.bloque = x.bloque }
+            }
+        } catch { try? volver(hechos); throw error }
+        withAnimation(.suave) { componer() }
+        return { [hechos] in try volver(hechos) }
+    }
+
+    @discardableResult private func sustituir(_ antes: Elemento, por nuevo: Elemento) throws -> Elemento {
+        var n = nuevo
+        cambios += 1
+        let h = try fuente.guardarRecordatorio(nuevo, original: antes)
+        n.id = h.id; n.externo = h.externo
+        poner(n)
+        if edicion?.id == n.id { edicion = n; original = n }
+        return n
+    }
+
     func eliminar(_ e: Elemento) {
         guard e.modificable else { return avisar("Esa lista es de solo lectura.") }
         guardarYa()
