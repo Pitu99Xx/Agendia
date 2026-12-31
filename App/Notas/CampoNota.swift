@@ -15,7 +15,14 @@ struct Letra: Equatable {
     var lado = NSTextAlignment.natural
 
     var fuente: NSFont { codigo ? .monospacedSystemFont(ofSize: tamano, weight: peso) : .systemFont(ofSize: tamano, weight: peso) }
-    var aire: Double { max(0, linea - NSLayoutManager().defaultLineHeight(for: fuente)) }
+    /// Se pide en cada fotograma mientras algo crece: solo se calcula la primera vez.
+    var aire: Double {
+        let c = "\(tamano)|\(peso.rawValue)|\(codigo)"
+        let alto = Self.altos[c] ?? NSLayoutManager().defaultLineHeight(for: fuente)
+        Self.altos[c] = alto
+        return max(0, linea - alto)
+    }
+    private nonisolated(unsafe) static var altos: [String: Double] = [:]
     var estilo: [NSAttributedString.Key: Any] {
         let f = fuente, p = NSMutableParagraphStyle()
         p.lineSpacing = aire; p.alignment = lado
