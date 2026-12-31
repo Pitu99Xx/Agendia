@@ -25,7 +25,8 @@ struct BloqueVista: View {
             .padding(.top, arriba).padding(.bottom, abajo)
             .background { RoundedRectangle(cornerRadius: 8).fill(Color.ficha).padding(.horizontal, -8).opacity(elegido ? 1 : 0) }
             .overlay(alignment: .topLeading) { asa.offset(x: -30, y: arriba + centro - 13) }
-            .background { Color.clear.contentShape(.rect).padding(.leading, -34).onHover { encima = $0 } }
+            // El margen del asa cuenta como parte de la línea: al ir hacia ella no se apaga.
+            .padding(.leading, 34).contentShape(.rect).onHover { encima = $0 }.padding(.leading, -34)
             .zIndex(k.insercion?.bloque == b.id ? 5 : 0)
     }
 
@@ -33,11 +34,12 @@ struct BloqueVista: View {
 
     private var asa: some View {
         Image(systemName: "circle.grid.2x3.fill").font(.system(size: 11)).foregroundStyle(.tertiary)
-            .frame(width: 22, height: 26).background(Color.marca.opacity(encima ? 0.6 : 0), in: .rect(cornerRadius: 7)).contentShape(.rect)
+            .frame(width: 22, height: 26).background(Color.marca.opacity(0.6), in: .rect(cornerRadius: 7))
+            .opacity(encima || elegido ? 1 : 0).animation(.easeOut(duration: 0.14), value: encima)
+            .contentShape(.rect)
             .onTapGesture { k.elegir([b.id]) }
             .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global).onChanged(arrastrar).onEnded { _ in soltar() })
             .contextMenu { menu }
-            .opacity(encima || elegido ? 1 : 0).animation(.easeOut(duration: 0.14), value: encima)
             .help("Arrastra para mover. Con el clic derecho, más opciones").accessibilityLabel("Mover el bloque")
             .accessibilityAction(named: "Subir") { k.mover([b.id], -1) }.accessibilityAction(named: "Bajar") { k.mover([b.id], 1) }
     }
