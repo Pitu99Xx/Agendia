@@ -292,9 +292,9 @@ struct LineaVista: View {
         .scrollIndicators(.never)
         .scrollPosition($posicion)
         .onChange(of: plan == nil) {
-            // Con un día muy largo, la rejilla empieza cerca de la hora que es.
+            // Con un día muy largo, la rejilla empieza cerca de la hora que es o, si no es hoy, a primera hora.
             var y = 0.0
-            if let horas, horas.count > 16, let m = plan?.minuto(momento) { y = max(0, base + (Double(m) / 60 - Double(horas.lowerBound) - 2) * Planificador.Medida.hora) }
+            if let horas, horas.count > 16, case let m = plan?.minuto(momento) ?? 600 { y = max(0, base + (Double(m) / 60 - Double(horas.lowerBound) - 2) * Planificador.Medida.hora) }
             withAnimation(.amplio) { posicion.scrollTo(y: y) }
         }
     }
