@@ -579,7 +579,7 @@ final class Cuaderno {
     func desvincular(_ id: UUID, de e: Elemento) { quitar(en: id) { [self] v in es(v, e) } }
     func desvincular(_ v: Vinculo) { cambiar(.suave) { n in n.vinculos.removeAll { $0.id == v.id } } }
 
-    private func quitar(en id: UUID, _ sobra: (Vinculo) -> Bool) {
+    private func quitar(en id: UUID, _ sobra: @escaping (Vinculo) -> Bool) {
         let f = { (n: inout Nota) in
             n.vinculos.removeAll(where: sobra)
             n.bloques.removeAll { $0.vinculo.map(sobra) == true }

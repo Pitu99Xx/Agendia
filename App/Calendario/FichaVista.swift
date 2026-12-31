@@ -41,7 +41,7 @@ struct FichaVista: View {
                 }
                 if !tareas.isEmpty { TareasCaja(tareas: tareas, completar: completar).entra(8, abierta) }
                 if puede || e.notas != nil || !e.enlaces.isEmpty { NotasEvento(agenda: agenda, e: e).entra(8, abierta) }
-                if !nuevo || !abierta, e.tipo != .bloque { NotasDeFicha(e: agenda.original ?? e).entra(9, abierta) }
+                if e.id != Agenda.idBorrador, e.tipo != .bloque { NotasDeFicha(e: agenda.original ?? e).entra(9, abierta) }
                 if let nota = nota(e) {
                     Text(nota).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8).padding(.top, 3).entra(9, abierta)
                 }
