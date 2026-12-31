@@ -75,7 +75,7 @@ struct LugarFila: View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
             TextField("Buscar un lugar", text: $texto, prompt: Text("Busca una dirección o un sitio").foregroundStyle(.secondary)).textFieldStyle(.plain).font(.system(size: 13.5)).focused($dentro)
-                .onSubmit { if let i = marcado, lista.indices.contains(i) { lista[i].elegir() } else { alternar() } }
+                .onSubmit(enviar)
                 .onKeyPress(.downArrow) { mover(1, lista.count) }
                 .onKeyPress(.upArrow) { mover(-1, lista.count) }
         }
@@ -89,6 +89,12 @@ struct LugarFila: View {
         if !lista.isEmpty {
             VStack(spacing: 1) { ForEach(lista) { o in OpcionLugar(titulo: o.titulo, detalle: o.detalle, marcada: marcado == o.id, elegir: o.elegir).transition(.opacity) } }.transition(.opacity)
         }
+    }
+
+    /// Se mira en el momento: el campo puede guardar la acción de cuando aún no había sugerencias.
+    private func enviar() {
+        let l = opciones
+        if let i = marcado, l.indices.contains(i) { l[i].elegir() } else { alternar() }
     }
 
     private func mover(_ n: Int, _ cuantas: Int) -> KeyPress.Result {

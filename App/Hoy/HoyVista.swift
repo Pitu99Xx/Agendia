@@ -41,15 +41,15 @@ struct HoyVista: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .overlay { VuelosVista(planificador: modelo.planificador) }
         .coordinateSpace(Planificador.espacio)
+        .animation(.suave, value: modelo.dia.conHora)
+        .animation(.suave, value: modelo.dia.sinHora)
+        .overlay(alignment: .bottom) { AvisoVista(aviso: modelo.recordatorios.aviso, deshacer: modelo.recordatorios.deshacer).padding(.bottom, 82) }
+        .overlay(alignment: .bottom) { AvisoVista(aviso: modelo.agenda.aviso, deshacer: modelo.agenda.deshacer).padding(.bottom, 82) }
         .overlayPreferenceValue(AnclaFicha.self) { ancla in
             GeometryReader { g in
                 FichaCapa(ficha: { modelo.detalle }, origen: ancla.map { g[$0] }, sitio: g.size, radio: 17, izquierda: false, cerrarla: modelo.cerrarDetalle) { DetalleHoy(modelo: modelo, abierta: $0) }
             }
         }
-        .animation(.suave, value: modelo.dia.conHora)
-        .animation(.suave, value: modelo.dia.sinHora)
-        .overlay(alignment: .bottom) { AvisoVista(aviso: modelo.recordatorios.aviso, deshacer: modelo.recordatorios.deshacer).padding(.bottom, 82) }
-        .overlay(alignment: .bottom) { AvisoVista(aviso: modelo.agenda.aviso, deshacer: modelo.agenda.deshacer).padding(.bottom, 82) }
         .task(id: modelo.fecha) { await modelo.cargarDia() }
     }
 
