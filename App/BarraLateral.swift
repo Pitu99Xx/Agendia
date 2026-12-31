@@ -33,6 +33,8 @@ struct BarraLateral: View {
         .scrollIndicators(.never)
         .safeAreaInset(edge: .bottom) {
             Menu(modelo.cuenta.sesion?.correo ?? "") {
+                Button(modelo.cuaderno.carpeta.url == nil ? "Elegir la carpeta de archivos…" : "Carpeta de archivos: \(modelo.cuaderno.carpeta.nombre)…") { modelo.cuaderno.cambiarCarpeta() }
+                Divider()
                 Button("Cerrar sesión") { modelo.cuenta.salir() }
             }
             .menuStyle(.borderlessButton).foregroundStyle(.secondary).padding(14)

@@ -6,7 +6,11 @@ import SwiftUI
 /// Las páginas de notas: cuáles hay, la que está abierta y todo lo que la cambia.
 @MainActor @Observable
 final class Cuaderno {
-    enum Campo: Hashable { case titulo, bloque(UUID) }
+    enum Campo: Hashable {
+        case titulo, bloque(UUID), celda(UUID, Tabla.Sitio)
+        /// El bloque en el que está.
+        var dueno: UUID? { switch self { case .titulo: nil; case .bloque(let id), .celda(let id, _): id } }
+    }
     /// Dónde hay que poner el cursor. `vez` cambia con cada petición.
     struct Foco: Equatable {
         enum Punto: Equatable { case principio, final, en(Int), trozo(NSRange), linea(x: Double, arriba: Bool) }
@@ -26,13 +30,17 @@ final class Cuaderno {
         var paso = Paso.menu
         enum Paso: Equatable { case menu, vinculo, pagina }
     }
+    struct Hallazgo: Equatable { var campo: Campo; var sitio: NSRange }
     enum Muestra: String, CaseIterable { case todas = "Todas", vinculadas = "Vinculadas", sueltas = "Sueltas" }
     struct ParaHoy: Identifiable, Equatable { var nota: Nota; var elemento: Elemento; var id: UUID { nota.id } }
 
     let paginas = Paginas()
+    let carpeta = Carpeta()
     /// Todas, con lo que se esté escribiendo en la abierta.
     private(set) var lista: [Nota] = []
     private(set) var ramas: [Rama] = []
+    /// Las páginas que solo sirven para empezar otras. No salen con las demás.
+    private(set) var plantillas: [Nota] = []
     private(set) var paraHoy: [ParaHoy] = []
     /// La abierta, con lo que se está escribiendo.
     private(set) var pagina: Nota?
@@ -59,6 +67,19 @@ final class Cuaderno {
     private(set) var busca: String?
     private(set) var halla = 0
 
+    /// El menú de una fila o de una columna.
+    var menuTabla: MenuTabla?
+    /// Hace falta la carpeta y no se ha elegido.
+    var preguntaCarpeta = false
+    /// Lo que se hará en cuanto la haya.
+    @ObservationIgnored var luego: (() -> Void)?
+    var vistaRapida: URL?
+    /// Delante de qué bloque caería lo que se está arrastrando desde fuera.
+    var hueco: Int?
+    /// Lo que mide cada bloque, y dónde empieza el primero en la ventana.
+    @ObservationIgnored var altos: [UUID: Double] = [:]
+    @ObservationIgnored var techo = 0.0
+
     /// Dónde está cada tarjeta y cada fila de la portada.
     @ObservationIgnored var marcos: [UUID: CGRect] = [:]
     @ObservationIgnored var hoy: [Elemento] = [] { didSet { if hoy != oldValue { componer() } } }
@@ -68,7 +89,7 @@ final class Cuaderno {
     @ObservationIgnored private var nueva: UUID?
     @ObservationIgnored private var guardado: Task<Void, Never>?
     @ObservationIgnored private var resolviendo: Task<Void, Never>?
-    @ObservationIgnored private var atras: [(nota: Nota, foco: Foco?)] = []
+    @ObservationIgnored private(set) var atras: [(nota: Nota, foco: Foco?)] = []
     @ObservationIgnored private var adelante: [(nota: Nota, foco: Foco?)] = []
     @ObservationIgnored private var racha: (campo: Campo, hora: Date)?
     @ObservationIgnored private var extremo: UUID?
@@ -83,7 +104,7 @@ final class Cuaderno {
         paginas.usar(usuario: usuario, nube: nube)
     }
 
-    func nota(_ id: UUID?) -> Nota? { id.flatMap { x in lista.first { $0.id == x } } }
+    func nota(_ id: UUID?) -> Nota? { id.flatMap { x in lista.first { $0.id == x } ?? plantillas.first { $0.id == x } } }
     var nombres: (UUID) -> String? { { [lista] id in lista.first { $0.id == id }?.nombre } }
 
     private func alLeer() {
@@ -102,6 +123,9 @@ final class Cuaderno {
         if let p = pagina {
             if let i = t.firstIndex(where: { $0.id == p.id }) { t[i] = p } else { t.append(p) }
         }
+        let p = t.filter(\.plantilla)
+        if p != plantillas { plantillas = p }
+        t.removeAll(where: \.plantilla)
         if t != lista { lista = t }
         let r = Rama.visibles(t)
         if r != ramas { ramas = r }
@@ -144,6 +168,7 @@ final class Cuaderno {
         origen = desde
         pagina = conSitio(n); ultima = pagina
         atras = []; adelante = []; racha = nil
+        carpeta.mirar()
         withAnimation(.vivo) { componer() }
     }
 
@@ -152,19 +177,19 @@ final class Cuaderno {
         guard let p = pagina else { return }
         guardarYa()
         if p.id == nueva, p.vacia, !paginas.lista.contains(where: { $0.id == p.id }) { ultima = p }
-        nueva = nil; insercion = nil; vinculando = false; elegidos = []; busca = nil
+        nueva = nil; insercion = nil; vinculando = false; menuTabla = nil; elegidos = []; busca = nil
         pagina = nil
     }
 
     func cerrar(guardando: Bool = true) {
         guard pagina != nil else { return }
-        if guardando { soltarPagina() } else { guardado?.cancel(); guardado = nil; pagina = nil; nueva = nil; insercion = nil; vinculando = false; elegidos = []; busca = nil }
+        if guardando { soltarPagina() } else { guardado?.cancel(); guardado = nil; pagina = nil; nueva = nil; insercion = nil; vinculando = false; menuTabla = nil; elegidos = []; busca = nil }
         withAnimation(.vivo) { componer() }
     }
 
     /// La subpágina queda también como enlace al final de la que la contiene.
-    @discardableResult func crear(en madre: UUID? = nil, titulo: String = "", vinculo: Vinculo? = nil, desde: CGRect? = nil, abriendo: Bool = true) -> UUID {
-        let n = Nota(titulo: titulo, madre: madre, vinculos: [vinculo].compactMap { $0 })
+    @discardableResult func crear(en madre: UUID? = nil, titulo: String = "", vinculo: Vinculo? = nil, desde: CGRect? = nil, abriendo: Bool = true, plantilla: Bool = false) -> UUID {
+        let n = Nota(titulo: titulo, madre: madre, vinculos: [vinculo].compactMap { $0 }, plantilla: plantilla)
         if let madre {
             enlazar(n.id, en: madre)
             desplegar(madre)
@@ -207,7 +232,7 @@ final class Cuaderno {
     /// Al irse a otra sección o abrir un panel: guarda y suelta el cursor, pero la página sigue abierta.
     func dejar() {
         guardarYa()
-        insercion = nil; vinculando = false
+        insercion = nil; vinculando = false; menuTabla = nil
         if activo != nil { NSApp.keyWindow?.makeFirstResponder(nil) }
     }
 
@@ -251,7 +276,7 @@ final class Cuaderno {
     // MARK: Cambiar
 
     /// Todo lo que cambia la página pasa por aquí. Lo que se teclea seguido en un sitio se deshace de una vez.
-    private func cambiar(tecleando campo: Campo? = nil, _ curva: Animation? = .vivo, _ f: (inout Nota) -> Void) {
+    func cambiar(tecleando campo: Campo? = nil, _ curva: Animation? = .vivo, _ f: (inout Nota) -> Void) {
         guard var n = pagina else { return }
         let antes = n
         f(&n)
@@ -275,7 +300,7 @@ final class Cuaderno {
     private func volver(_ de: inout [(nota: Nota, foco: Foco?)], _ a: inout [(nota: Nota, foco: Foco?)]) {
         guard let p = pagina, let x = de.popLast() else { return }
         a.append((p, activo.map { Foco(campo: $0) }))
-        racha = nil; insercion = nil; elegidos = []
+        racha = nil; insercion = nil; menuTabla = nil; elegidos = []
         var n = x.nota
         n.plegada = p.plegada; n.madre = p.madre
         n.cambiada = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded())
@@ -287,13 +312,14 @@ final class Cuaderno {
     func pedir(_ c: Campo, _ p: Foco.Punto = .final) { foco = Foco(campo: c, punto: p, vez: (foco?.vez ?? 0) + 1); pedido = .now; cola = [] }
     func enCamino(desde c: Campo) -> Bool { foco.map { $0.vez > atendido && $0.campo != c } == true && pedido.timeIntervalSinceNow > -0.4 }
     /// Lo dice el propio campo.
-    func entrar(_ c: Campo) { if activo != c { activo = c }; if !elegidos.isEmpty { elegidos = [] } }
+    func entrar(_ c: Campo) { if activo != c { activo = c }; if !elegidos.isEmpty { elegidos = [] }; if menuTabla != nil { cerrarMenuTabla() } }
     func salir(_ c: Campo) { if activo == c { activo = nil } }
 
     // MARK: Escribir
 
     func escribir(_ t: String, en c: Campo) {
         switch c {
+        case .celda(let id, let s): cambiar(tecleando: c, nil) { n in if let i = n.bloques.firstIndex(where: { $0.id == id }) { n.bloques[i].tabla?[s] = t } }
         case .titulo: cambiar(tecleando: c, nil) { $0.titulo = t.replacingOccurrences(of: "\n", with: " ") }
         case .bloque(let id):
             guard let b = pagina?.bloques.first(where: { $0.id == id }), b.texto != t else { return }
@@ -327,6 +353,13 @@ final class Cuaderno {
             return true
         }
         guard let b = pagina?.bloques.first(where: { $0.id == id }) else { return false }
+        if b.clase == .imagen {
+            // Del pie se sale debajo.
+            let nuevo = Bloque()
+            cambiar { n in n.bloques.insert(nuevo, at: n.bloques.firstIndex { $0.id == id }! + 1) }
+            pedir(.bloque(nuevo.id))
+            return true
+        }
         if b.clase == .codigo {
             // Dos veces Intro al final sale del código.
             guard b.texto.hasSuffix("\n"), NSMaxRange(r) == (b.texto as NSString).length else { return false }
@@ -353,6 +386,7 @@ final class Cuaderno {
             pedir(.titulo)
             return true
         }
+        if p.bloques[i].clase == .imagen { if p.bloques[i].texto.isEmpty { elegir([id]) }; return true }
         cambiar { va = $0.juntar(id) }
         guard let va, let b = pagina?.bloques.first(where: { $0.id == va.id }) else { return true }
         if b.clase.escribe { pedir(.bloque(va.id), .en(va.en)) } else { elegir([va.id]) }
@@ -362,7 +396,9 @@ final class Cuaderno {
     /// Suprimir al final trae la línea siguiente.
     func suprimir(_ c: Campo) -> Bool {
         guard case .bloque(let id) = c, let b = pagina?.bloques, let i = b.firstIndex(where: { $0.id == id }), b.indices.contains(i + 1) else { return false }
+        if b[i].clase == .imagen { return true }
         let n = (b[i].texto as NSString).length, s = b[i + 1]
+        if s.clase.conCuerpo { elegir([s.id]); return true }
         cambiar { x in
             if s.clase.escribe { x.bloques[i].texto += s.texto }
             x.bloques.remove(at: i + 1)
@@ -382,20 +418,28 @@ final class Cuaderno {
     /// Las flechas saltan de una línea a otra sin perder la columna.
     func saltar(_ c: Campo, _ n: Int, x: Double?) -> Bool {
         guard let b = pagina?.bloques else { return false }
-        let i: Int
-        if case .bloque(let id) = c { i = b.firstIndex { $0.id == id } ?? -1 } else { i = -1 }
+        let i = c.dueno.flatMap { id in b.firstIndex { $0.id == id } } ?? -1
         var j = i + n
-        while b.indices.contains(j), !b[j].clase.escribe { j += n }
+        while b.indices.contains(j), !b[j].clase.escribe, b[j].clase != .tabla { j += n }
         let punto: Foco.Punto = x.map { .linea(x: $0, arriba: n > 0) } ?? (n > 0 ? .principio : .final)
+        if b.indices.contains(j), let t = b[j].tabla, let s = t.sitio(n > 0 ? 0 : t.filas.count - 1, 0) { pedir(.celda(b[j].id, s), punto); return true }
         if b.indices.contains(j) { pedir(.bloque(b[j].id), punto); return true }
         if j < 0, c != .titulo { pedir(.titulo, punto); return true }
         return false
     }
 
     func pegar(_ t: String, en c: Campo, _ r: NSRange) -> Bool {
-        guard case .bloque(let id) = c, t.contains(where: \.isNewline), pagina?.bloques.first(where: { $0.id == id })?.clase != .codigo else { return false }
-        let nuevos = Bloque.partir(t)
-        guard !nuevos.isEmpty else { return false }
+        if case .celda(let id, let s) = c, let x = Tabla.leer(t) {
+            var va: Tabla.Sitio?
+            cambiar { n in if let i = n.bloques.firstIndex(where: { $0.id == id }) { va = n.bloques[i].tabla?.pegar(x, en: s) } }
+            if let va { pedir(.celda(id, va)) }
+            return true
+        }
+        guard t.contains(where: \.isNewline) else { return false }
+        return pegar(Bloque.partir(t), en: c, r)
+    }
+    func pegar(_ nuevos: [Bloque], en c: Campo, _ r: NSRange) -> Bool {
+        guard case .bloque(let id) = c, let clase = pagina?.bloques.first(where: { $0.id == id })?.clase, clase.escribe, clase != .codigo, !nuevos.isEmpty else { return false }
         var va: (id: UUID, en: Int)?
         cambiar { va = $0.pegar(nuevos, en: id, r.location, quitando: r.length) }
         if let va { pedir(.bloque(va.id), .en(va.en)) }
@@ -405,7 +449,7 @@ final class Cuaderno {
     /// Pulsar debajo de lo escrito sigue escribiendo.
     func seguir() {
         guard let u = pagina?.bloques.last else { return }
-        if u.vacio { return pedir(.bloque(u.id)) }
+        if u.clase.escribe, u.texto.isEmpty { return pedir(.bloque(u.id)) }
         let nuevo = Bloque()
         cambiar(nil) { $0.bloques.append(nuevo) }
         pedir(.bloque(nuevo.id))
@@ -434,7 +478,7 @@ final class Cuaderno {
     }
 
     func alargar(desde c: Campo, _ n: Int) {
-        guard case .bloque(let id) = c else { return }
+        guard let id = c.dueno else { return }
         elegir([id]); moverEleccion(n, alargando: true)
     }
 
@@ -447,16 +491,17 @@ final class Cuaderno {
     }
 
     func escribirElegido() {
-        guard let b = pagina?.bloques.first(where: { elegidos.contains($0.id) && $0.clase.escribe }) else { return }
+        guard let b = pagina?.bloques.first(where: { elegidos.contains($0.id) && ($0.clase.escribe || $0.clase.conCuerpo) }) else { return }
+        if b.adjunto != nil { return abrirArchivo(b) }
+        if let s = b.tabla?.sitio(0, 0) { elegidos = []; return pedir(.celda(b.id, s)) }
         elegidos = []
         pedir(.bloque(b.id))
     }
 
     func copiar() {
         guard let b = pagina?.bloques else { return }
-        let num = Nota.numeros(b)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(b.filter { elegidos.contains($0.id) }.map { $0.suelto(numero: num[$0.id] ?? 1, paginas: nombres) }.joined(separator: "\n"), forType: .string)
+        let num = Nota.numeros(b), suyos = b.filter { elegidos.contains($0.id) }
+        Portapapeles.poner(suyos, texto: suyos.map { $0.suelto(numero: num[$0.id] ?? 1, paginas: nombres) }.joined(separator: "\n"), archivos: suyos.compactMap { $0.adjunto.flatMap { carpeta.lista($0.archivo) } })
     }
 
     func mover(_ ids: Set<UUID>, _ n: Int) { cambiar { $0.mover(ids, n) } }
@@ -482,6 +527,7 @@ final class Cuaderno {
         Opcion(icono: "textformat.size.smaller", nombre: "Encabezado pequeño", clase: .apartado, otros: "titulo apartado"), Opcion(icono: "checkmark.square", nombre: "Lista de tareas", clase: .tarea, otros: "casilla pendiente"),
         Opcion(icono: "list.bullet", nombre: "Lista", clase: .punto, otros: "puntos viñetas"), Opcion(icono: "list.number", nombre: "Lista numerada", clase: .numero, otros: "numeros"),
         Opcion(icono: "lightbulb", nombre: "Aviso", clase: .aviso, otros: "nota destacado"), Opcion(icono: "text.quote", nombre: "Cita", clase: .cita), Opcion(icono: "chevron.left.forwardslash.chevron.right", nombre: "Código", clase: .codigo),
+        Opcion(icono: "tablecells", nombre: "Tabla", clase: .tabla, otros: "filas columnas cuadro"), Opcion(icono: "photo", nombre: "Imagen o archivo", clase: .archivo, otros: "foto adjunto pdf documento"),
         Opcion(icono: "minus", nombre: "Separador", clase: .separador, otros: "raya linea"), Opcion(icono: "calendar", nombre: "Evento o recordatorio", clase: .vinculo, otros: "vincular enlace"),
         Opcion(icono: "doc.badge.plus", nombre: "Subpágina", clase: .pagina, otros: "pagina nueva"), Opcion(icono: "doc.text", nombre: "Enlace a otra página", clase: .pagina, otros: "vincular"),
     ]
@@ -501,7 +547,7 @@ final class Cuaderno {
             if i.filtro != insercion?.filtro { i.indice = 0 }
             insercion = i
             if opciones.isEmpty || i.filtro.count > 22 { cerrarBarra() }
-        } else if escrita, cursor > 0, s.character(at: cursor - 1) == 47, cursor == 1 || [32, 10].contains(s.character(at: cursor - 2)), pagina?.bloques.first(where: { $0.id == id })?.clase != .codigo {
+        } else if escrita, cursor > 0, s.character(at: cursor - 1) == 47, cursor == 1 || [32, 10].contains(s.character(at: cursor - 2)), let b = pagina?.bloques.first(where: { $0.id == id }), b.clase.escribe, b.clase != .codigo {
             withAnimation(.vivo) { insercion = Insercion(bloque: id, barra: cursor - 1, sitio: sitio, arriba: debajo < MenuBloques.alto + 40) }
         }
     }
@@ -534,6 +580,8 @@ final class Cuaderno {
             abrir(n.id)
             return pedir(.titulo)
         }
+        if o.clase == .archivo { return elegirArchivos(.en(i.bloque)) }
+        if o.clase == .tabla { return insertarTabla(en: i.bloque) }
         insertar(Bloque(o.clase), en: i.bloque)
     }
 
@@ -639,15 +687,19 @@ final class Cuaderno {
     func escribirBusca(_ t: String) { if busca != nil { busca = t; halla = 0 } }
     func buscar(_ t: String?) { withAnimation(.vivo) { busca = t }; halla = 0 }
 
-    var hallazgos: [(bloque: UUID, sitio: NSRange)] {
+    var hallazgos: [Hallazgo] {
         guard let t = busca, !t.isEmpty, let b = pagina?.bloques else { return [] }
-        return b.flatMap { x in
+        let donde = b.flatMap { x -> [(campo: Campo, texto: String)] in
+            guard let t = x.tabla else { return x.clase.escribe || x.clase == .imagen ? [(.bloque(x.id), x.texto)] : [] }
+            return t.filas.flatMap { f in zip(t.columnas, f.celdas).map { (.celda(x.id, .init(f.id, $0.id)), $1) } }
+        }
+        return donde.flatMap { x in
             let s = x.texto as NSString
-            var r: [(bloque: UUID, sitio: NSRange)] = [], desde = 0
+            var r: [Hallazgo] = [], desde = 0
             while desde < s.length {
                 let y = s.range(of: t, options: [.caseInsensitive, .diacriticInsensitive], range: NSRange(location: desde, length: s.length - desde))
                 guard y.location != NSNotFound, y.length > 0 else { break }
-                r.append((x.id, y)); desde = NSMaxRange(y)
+                r.append(Hallazgo(campo: x.campo, sitio: y)); desde = NSMaxRange(y)
             }
             return r
         }
@@ -656,17 +708,19 @@ final class Cuaderno {
         let h = hallazgos
         guard !h.isEmpty else { return }
         halla = halla == 0 ? (n > 0 ? 1 : h.count) : (halla - 1 + n + h.count) % h.count + 1
-        pedir(.bloque(h[halla - 1].bloque), .trozo(h[halla - 1].sitio))
+        pedir(h[halla - 1].campo, .trozo(h[halla - 1].sitio))
     }
 
     // MARK: Esc
 
     /// De dentro hacia fuera: el menú, el texto, lo elegido y la página.
     func escapar() {
+        if preguntaCarpeta { return responderCarpeta(false) }
+        if menuTabla != nil { return cerrarMenuTabla() }
         if insercion != nil { if insercion?.paso != .menu, let b = insercion?.bloque { pedir(.bloque(b)) }; return cerrarBarra() }
         if vinculando { return withAnimation(.suave) { vinculando = false } }
         if busca != nil { return buscar(nil) }
-        if case .bloque(let id) = activo { return elegir([id]) }
+        if let id = activo?.dueno { return elegir([id]) }
         if activo == .titulo { NSApp.keyWindow?.makeFirstResponder(nil); return }
         if !elegidos.isEmpty { return withAnimation(.easeOut(duration: 0.12)) { elegidos = [] } }
         cerrar()

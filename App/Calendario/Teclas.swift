@@ -83,9 +83,11 @@ private extension Teclas {
     static func teclaDeNotas(_ ev: NSEvent, _ modelo: Modelo) -> Bool? {
         let k = modelo.cuaderno, m = ev.modifierFlags.intersection([.command, .option, .control, .shift])
         guard k.pagina != nil else { return nil }
+        // Mientras se pregunta por la carpeta, solo Esc es nuestra.
+        if k.preguntaCarpeta { if ev.keyCode == 53 { k.escapar(); return true }; return false }
         if ev.keyCode == 53, m.isEmpty { k.escapar(); return true }
         if m == [.command, .shift], ev.keyCode == 125 || ev.keyCode == 126 {
-            let ids: Set<UUID> = if case .bloque(let id) = k.activo { [id] } else { k.elegidos }
+            let ids: Set<UUID> = if let id = k.activo?.dueno { [id] } else { k.elegidos }
             guard !ids.isEmpty else { return nil }
             k.mover(ids, ev.keyCode == 125 ? 1 : -1)
             return true
@@ -98,6 +100,7 @@ private extension Teclas {
             case "c": k.copiar()
             case "x": k.copiar(); k.eliminarElegidos()
             case "a": k.elegirTodo()
+            case "v": k.pegarDetras()
             default: return nil
             }
             return true
@@ -108,6 +111,7 @@ private extension Teclas {
         case 126: k.moverEleccion(-1, alargando: m == .shift)
         case 51, 117: if !ev.isARepeat { k.eliminarElegidos() }
         case 36, 76: k.escribirElegido()
+        case 49: if !ev.isARepeat { k.verRapido() }
         default: return nil
         }
         return true

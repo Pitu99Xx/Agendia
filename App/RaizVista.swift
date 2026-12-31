@@ -48,6 +48,7 @@ struct DentroVista: View {
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         }
         .overlay { ComandoCapa(modelo: modelo) }
+        .overlay { PreguntaCarpeta(k: modelo.cuaderno) }
         .modifier(PreguntaAgenda(agenda: modelo.agenda))
         .environment(modelo.nacimiento)
         .modifier(Teclas(modelo: modelo))

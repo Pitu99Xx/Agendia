@@ -674,8 +674,98 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         #expect(try JSONDecoder().decode(Nota.self, from: JSONEncoder().encode(a)) == a)
         // Una lista vacía llega de Firestore sin «values».
         #expect(try leer(["titulo": ["stringValue": "B"], "bloques": ["arrayValue": [String: Any]()]])?.bloques == [])
-        let raro = try leer(["titulo": ["stringValue": "B"], "bloques": ["arrayValue": ["values": [["mapValue": ["fields": ["id": ["stringValue": UUID().uuidString], "clase": ["stringValue": "tabla"], "texto": ["stringValue": "hola"]]]]]]]])
+        let raro = try leer(["titulo": ["stringValue": "B"], "bloques": ["arrayValue": ["values": [["mapValue": ["fields": ["id": ["stringValue": UUID().uuidString], "clase": ["stringValue": "proyecto"], "texto": ["stringValue": "hola"]]]]]]]])
         #expect(raro.map(dice) == ["texto:hola"])
+    }
+
+    @Test func contenidoVaYVuelve() throws {
+        var t = Tabla([["Apartado", "Páginas"], ["Uno", "2"]])!
+        t.alinear(t.columnas[1].id, .derecha); t.medir([420, 220])
+        let a = Nota(titulo: "Con todo", bloques: [Bloque(.tabla, tabla: t), Bloque(.imagen, "Pie", adjunto: Adjunto(archivo: "Tejados.jpg", bytes: 900, ancho: 4000, alto: 3000, tamano: .ancha)), Bloque(.archivo, adjunto: Adjunto(archivo: "Acta.pdf", bytes: 12)), Bloque(.punto, pista: "Quién viene")],
+                     creada: Date(timeIntervalSince1970: 1_700_000_000), plantilla: true)
+        func leer(_ c: [String: Any]) throws -> Nota? { try Nota.leer(JSONSerialization.data(withJSONObject: ["documents": [["name": "x/\(a.id.uuidString)", "fields": c]]])).lista.first }
+        #expect(try leer(a.campos) == a && JSONDecoder().decode(Nota.self, from: JSONEncoder().encode(a)) == a)
+        #expect(a.contiene("apartado") && a.contiene("acta") && a.contiene("pie") && !a.contiene("quien") && a.plantilla)
+        // Lo guardado con la 1.1 no sabe nada de esto.
+        let vieja = #"{"id":"6E2C6B2E-3B0B-4B43-9E37-000000000001","titulo":"A","bloques":[{"id":"6E2C6B2E-3B0B-4B43-9E37-000000000002","clase":"texto","texto":"x","hecha":false,"nivel":0}],"vinculos":[],"creada":0,"cambiada":0,"plegada":false}"#
+        let v = try JSONDecoder().decode(Nota.self, from: Data(vieja.utf8))
+        #expect(v.bloques.first?.tabla == nil && !v.plantilla)
+        // Una tabla sin nada dentro no rompe la página.
+        #expect(try leer(["titulo": ["stringValue": "B"], "bloques": ["arrayValue": ["values": [["mapValue": ["fields": ["id": ["stringValue": UUID().uuidString], "clase": ["stringValue": "tabla"]]]]]]]])?.bloques.first?.clase == .texto)
+    }
+
+    @Test func tablas() {
+        var t = Tabla(columnas: 2, filas: 2)
+        func dice() -> [String] { t.filas.map { $0.celdas.joined(separator: "|") } }
+        let a = t.sitio(0, 0)!, b = t.sitio(0, 1)!, c = t.sitio(1, 0)!
+        t[a] = "a"; t[b] = "b"; t[c] = "c"
+        #expect(dice() == ["a|b", "c|"] && t.siguiente(a, 1) == b && t.siguiente(b, 1) == c && t.siguiente(a, -1) == nil && t.siguiente(t.sitio(1, 1)!, 1) == nil)
+        #expect(t.vecina(a, 1) == c && t.vecina(c, 1) == nil && t.vecina(a, -1) == nil)
+        t.anadirColumna(en: 1); t.anadirFila(en: 1)
+        #expect(dice() == ["a||b", "||", "c||"])
+        t.duplicar(columna: t.columnas[2].id); t.duplicar(fila: t.filas[0].id)
+        #expect(dice() == ["a||b|b", "a||b|b", "|||", "c|||"] && Set(t.filas.map(\.id)).count == 4 && Set(t.columnas.map(\.id)).count == 4)
+        t.mover(columna: 0, a: 2); t.mover(fila: 3, a: 0)
+        #expect(dice() == ["||c|", "|b|a|b", "|b|a|b", "|||"])
+        t.quitar(columna: t.columnas[0].id); t.quitar(fila: t.filas[3].id)
+        #expect(dice() == ["|c|", "b|a|b", "b|a|b"] && t.anchos(600) == [200, 200, 200])
+        while t.columnas.count > 1 { t.quitar(columna: t.columnas[0].id) }
+        t.quitar(columna: t.columnas[0].id)
+        #expect(t.columnas.count == 1)
+        for _ in 0..<20 { t.anadirColumna() }
+        #expect(t.columnas.count == Tabla.columnasMaximas)
+    }
+
+    @Test func hojasDeCalculo() {
+        #expect(Tabla.leer("uno\ndos") == nil && Tabla.leer("a\tb\r\nc\td\r\n")! == [["a", "b"], ["c", "d"]])
+        var t = Tabla(columnas: 2, filas: 2)
+        let u = t.pegar([["1", "2"], ["3", "4"]], en: t.sitio(1, 1)!)
+        #expect(t.filas.map(\.celdas) == [["", "", ""], ["", "1", "2"], ["", "3", "4"]] && u == t.sitio(2, 2))
+        let p = Bloque.partir("Antes\nA\tB\n1\t2\nDespués\n\tsangrada\n\totra\nuna\tsola")
+        #expect(p.map(\.clase) == [.texto, .tabla, .texto, .texto, .texto, .texto] && p[1].tabla?.filas.map(\.celdas) == [["A", "B"], ["1", "2"]] && p[1].suelto() == "A\tB\n1\t2")
+    }
+
+    @Test func loQueCuestaRehacerNoSeBorraDeUnToque() {
+        var a = n([Bloque(.tabla, tabla: Tabla()), Bloque(.texto, "x")])
+        #expect(a.juntar(a.bloques[1].id)?.id == a.bloques[0].id && dice(a) == ["tabla:", "texto:x"])
+        a.bloques[1].texto = ""
+        #expect(a.juntar(a.bloques[1].id)?.id == a.bloques[0].id && dice(a) == ["tabla:"])
+        var b = n([Bloque(.texto, "a"), Bloque()])
+        let f = Bloque(.archivo, adjunto: Adjunto(archivo: "x"))
+        b.meter([f], antesDe: nil)
+        #expect(dice(b) == ["texto:a", "archivo:", "texto:"])
+        b.meter([Bloque(.separador)], antesDe: b.bloques[0].id)
+        #expect(dice(b) == ["separador:", "texto:a", "archivo:", "texto:"])
+    }
+
+    @Test func adjuntos() {
+        let hay: Set = ["Acta.pdf", "Acta 2.pdf", "sin"]
+        #expect(Adjunto.libre("Acta.pdf", hay.contains) == "Acta 3.pdf" && Adjunto.libre("sin", hay.contains) == "sin 2" && Adjunto.libre("a/b:c.txt", hay.contains) == "a-b-c.txt" && Adjunto.libre(" . ", hay.contains) == "Archivo")
+        #expect(Adjunto(archivo: "x.xlsx").siglas == "XLS" && Adjunto(archivo: "x").siglas == "" && Adjunto(archivo: "x.keynote").siglas == "KEYN")
+        #expect(Adjunto.Tamano.cerca(de: 500) == .pequena && Adjunto.Tamano.cerca(de: 530) == .columna && Adjunto.Tamano.cerca(de: 900) == .ancha)
+        let m = Adjunto(archivo: "x", ancho: 4000, alto: 2000).medida(860, tope: 748), v = Adjunto(archivo: "x", ancho: 1000, alto: 4000).medida(640, tope: 748), p = Adjunto(archivo: "x", ancho: 200, alto: 100).medida(640, tope: 748)
+        #expect(m.ancho == 748 && m.alto == 374 && v.alto == 720 && v.ancho == 180 && p.ancho == 200)
+    }
+
+    @Test func plantillas() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Europe/Madrid")!
+        let d = cal.date(from: DateComponents(year: 2027, month: 1, day: 7, hour: 10))!, p = Plantilla.hechas
+        #expect(p.map { $0.titulo(d, cal) } == ["Reunión, jueves 7 de enero", "Sesión clínica, jueves 7 de enero", "Clase, jueves 7 de enero", "Viaje", "Jueves 7 de enero"])
+        #expect(Set(p[0].copia.map(\.id)).isDisjoint(with: p[0].bloques.map(\.id)) && p[0].copia[1].pista == "Quién viene")
+        // La última línea, aunque esté vacía, es de la plantilla.
+        let x = Nota(titulo: "R", bloques: p[1].copia)
+        #expect(x.limpia.bloques.count == 6 && Nota(bloques: p[1].copia + [Bloque()]).limpia.bloques.count == 6)
+        let mia = Plantilla(Nota(titulo: "Guardia", bloques: [Bloque(.encabezado, "Ingresos"), Bloque(.vinculo), Bloque(.encabezado, "Pendiente"), Bloque(.tarea, "Pase", hecha: true)]))
+        #expect(mia.detalle == "Ingresos, Pendiente" && mia.titulo(d, cal) == "Guardia, jueves 7 de enero" && mia.copia.count == 3 && mia.copia.last?.hecha == false)
+    }
+
+    @Test func repartoAlArrastrar() {
+        let m = [40.0, 60, 40, 40]
+        #expect(Reparto(0, 25, m).hasta == 0 && Reparto(0, 31, m).hasta == 1 && Reparto(0, 500, m).hasta == 3 && Reparto(3, -21, m).hasta == 2 && Reparto(1, 0, m).hasta == 1)
+        let r = Reparto(0, 85, m)
+        #expect(r.hasta == 2 && (0..<4).map { r.aparta($0, m) } == [0, -40, -40, 0] && r.hueco(m) == 100)
+        let s = Reparto(3, -75, m)
+        #expect(s.hasta == 1 && (0..<4).map { s.aparta($0, m) } == [0, 40, 40, 0] && s.hueco(m) == -100)
     }
 
     @Test func introParte() {

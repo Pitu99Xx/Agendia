@@ -79,10 +79,12 @@ extension Valor {
 /// Un trozo de una página.
 public struct Bloque: Codable, Hashable, Identifiable, Sendable {
     public enum Clase: String, Codable, CaseIterable, Sendable {
-        case texto, encabezado, apartado, punto, numero, tarea, cita, aviso, codigo, separador, vinculo, pagina
+        case texto, encabezado, apartado, punto, numero, tarea, cita, aviso, codigo, separador, vinculo, pagina, tabla, imagen, archivo
         /// Al pulsar Intro, el siguiente es igual.
         public var sigue: Bool { [.punto, .numero, .tarea].contains(self) }
-        public var escribe: Bool { ![.separador, .vinculo, .pagina].contains(self) }
+        public var escribe: Bool { ![.separador, .vinculo, .pagina].contains(self) && !conCuerpo }
+        /// Tiene dentro algo que cuesta rehacer: antes de borrarlo, se elige.
+        public var conCuerpo: Bool { [.tabla, .imagen, .archivo].contains(self) }
         /// Se puede meter dentro del anterior con el tabulador.
         public var anida: Bool { sigue }
     }
@@ -93,13 +95,19 @@ public struct Bloque: Codable, Hashable, Identifiable, Sendable {
     public var nivel: Int
     public var vinculo: Vinculo?
     public var pagina: UUID?
+    public var tabla: Tabla?
+    /// De una imagen, `texto` es el pie.
+    public var adjunto: Adjunto?
+    /// Lo que se lee mientras está vacío. Lo ponen las plantillas.
+    public var pista: String?
 
-    public init(id: UUID = UUID(), _ clase: Clase = .texto, _ texto: String = "", hecha: Bool = false, nivel: Int = 0, vinculo: Vinculo? = nil, pagina: UUID? = nil) {
+    public init(id: UUID = UUID(), _ clase: Clase = .texto, _ texto: String = "", hecha: Bool = false, nivel: Int = 0, vinculo: Vinculo? = nil, pagina: UUID? = nil, tabla: Tabla? = nil, adjunto: Adjunto? = nil, pista: String? = nil) {
         self.id = id; self.clase = clase; self.texto = texto; self.hecha = hecha; self.nivel = nivel; self.vinculo = vinculo; self.pagina = pagina
+        self.tabla = tabla; self.adjunto = adjunto; self.pista = pista
     }
 
     public static let nivelMaximo = 4
-    public var vacio: Bool { clase.escribe && clase == .texto && texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    public var vacio: Bool { clase == .texto && pista == nil && texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     /// «# », «- », «1. », «[] »… al principio de una línea dicen qué es. Devuelve la clase y lo que queda.
     public static func atajo(_ t: String) -> (clase: Clase, resto: String, hecha: Bool)? {
@@ -113,15 +121,27 @@ public struct Bloque: Codable, Hashable, Identifiable, Sendable {
         return nil
     }
 
-    /// Un texto pegado, con un bloque por línea.
+    /// Todo lo que lleva escrito, también dentro de la tabla o en el nombre del archivo.
+    public var textos: [String] { [texto] + (tabla?.textos ?? []) + (adjunto.map { [$0.archivo] } ?? []) }
+
+    /// Un texto pegado, con un bloque por línea. Varias líneas seguidas con tabuladores son una tabla.
     public static func partir(_ t: String) -> [Bloque] {
         var salida: [Bloque] = [], codigo: [String]?
-        for linea in t.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n") {
+        let lineas = Tabla.lineas(t)
+        var salta = 0
+        for (i, linea) in lineas.enumerated() where i >= salta {
             if linea.trimmingCharacters(in: .whitespaces).hasPrefix("```") {
                 if let c = codigo { salida.append(Bloque(.codigo, c.joined(separator: "\n"))); codigo = nil } else { codigo = [] }
                 continue
             }
             if codigo != nil { codigo!.append(linea); continue }
+            let seguidas = lineas[i...].prefix { $0.contains("\t") && !$0.allSatisfy(\.isWhitespace) }
+            // Si todas empiezan por un tabulador, es una sangría.
+            let cuantos = Set(seguidas.map { $0.filter { $0 == "\t" }.count })
+            if seguidas.count > 1, cuantos.count == 1, !seguidas.allSatisfy({ $0.hasPrefix("\t") }), cuantos != [1] || !linea.hasPrefix("\t"), let x = Tabla(seguidas.map { $0.components(separatedBy: "\t") }) {
+                salida.append(Bloque(.tabla, tabla: x)); salta = i + seguidas.count
+                continue
+            }
             let sin = linea.drop { $0 == " " || $0 == "\t" }
             guard !sin.isEmpty else { continue }
             let nivel = linea.prefix(linea.count - sin.count).reduce(0) { $0 + ($1 == "\t" ? 2 : 1) } / 2
@@ -153,6 +173,9 @@ public struct Bloque: Codable, Hashable, Identifiable, Sendable {
         case .separador: "---"
         case .vinculo: vinculo?.titulo ?? ""
         case .pagina: pagina.flatMap(paginas) ?? ""
+        case .tabla: tabla?.suelta ?? ""
+        case .imagen: texto.isEmpty ? adjunto?.archivo ?? "" : texto
+        case .archivo: adjunto?.archivo ?? ""
         }
     }
 
@@ -163,13 +186,19 @@ public struct Bloque: Codable, Hashable, Identifiable, Sendable {
         if nivel > 0 { c["nivel"] = ["integerValue": String(nivel)] }
         if let vinculo { c["vinculo"] = ["mapValue": ["fields": vinculo.campos]] }
         if let pagina { c["pagina"] = ["stringValue": pagina.uuidString] }
+        if let tabla { c["tabla"] = ["mapValue": ["fields": tabla.campos]] }
+        if let adjunto { c["adjunto"] = ["mapValue": ["fields": adjunto.campos]] }
+        if let pista { c["pista"] = ["stringValue": pista] }
         return c
     }
     init?(_ c: [String: Valor]) {
         guard let id = c["id"]?.uuid else { return nil }
-        // Una clase de una versión posterior se enseña como texto: no se pierde lo escrito.
-        self.init(id: id, c["clase"]?.stringValue.flatMap(Clase.init) ?? .texto, c["texto"]?.stringValue ?? "", hecha: c["hecha"]?.booleanValue ?? false,
-                  nivel: c["nivel"]?.integerValue.flatMap(Int.init) ?? 0, vinculo: c["vinculo"]?.mapValue?.fields.flatMap(Vinculo.init), pagina: c["pagina"]?.uuid)
+        let tabla = c["tabla"]?.mapValue?.fields.flatMap(Tabla.init), adjunto = c["adjunto"]?.mapValue?.fields.flatMap(Adjunto.init)
+        var clase = c["clase"]?.stringValue.flatMap(Clase.init) ?? .texto
+        // Una clase de una versión posterior, o a la que le falta lo suyo, se enseña como texto: no se pierde lo escrito.
+        if clase == .tabla && tabla == nil || [.imagen, .archivo].contains(clase) && adjunto == nil { clase = .texto }
+        self.init(id: id, clase, c["texto"]?.stringValue ?? "", hecha: c["hecha"]?.booleanValue ?? false,
+                  nivel: c["nivel"]?.integerValue.flatMap(Int.init) ?? 0, vinculo: c["vinculo"]?.mapValue?.fields.flatMap(Vinculo.init), pagina: c["pagina"]?.uuid, tabla: tabla, adjunto: adjunto, pista: c["pista"]?.stringValue)
     }
 }
 
@@ -186,12 +215,17 @@ public struct Nota: Propio {
     public var cambiada: Date
     /// En la barra lateral, sus subpáginas están recogidas.
     public var plegada: Bool
+    // Las páginas guardadas antes de que hubiera plantillas no lo traen.
+    private var modelo: Bool?
+    /// No es una página más: sirve para empezar otras.
+    public var plantilla: Bool { get { modelo == true } set { modelo = newValue ? true : nil } }
 
-    public init(id: UUID = UUID(), titulo: String = "", madre: UUID? = nil, bloques: [Bloque] = [], vinculos: [Vinculo] = [], creada: Date = .now, cambiada: Date? = nil, plegada: Bool = false) {
+    public init(id: UUID = UUID(), titulo: String = "", madre: UUID? = nil, bloques: [Bloque] = [], vinculos: [Vinculo] = [], creada: Date = .now, cambiada: Date? = nil, plegada: Bool = false, plantilla: Bool = false) {
         self.id = id; self.titulo = titulo; self.madre = madre; self.bloques = bloques; self.vinculos = vinculos
         // Al segundo, que es como se guarda: así lo leído es igual que lo escrito.
         self.creada = Date(timeIntervalSince1970: creada.timeIntervalSince1970.rounded())
         self.cambiada = Date(timeIntervalSince1970: (cambiada ?? creada).timeIntervalSince1970.rounded()); self.plegada = plegada
+        self.plantilla = plantilla
     }
 
     public var nombre: String { titulo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Sin título" : titulo }
@@ -202,7 +236,7 @@ public struct Nota: Propio {
     /// Las primeras líneas, para la tarjeta.
     public var extracto: String {
         var s = ""
-        for b in bloques where ![.encabezado, .apartado, .separador, .vinculo, .pagina].contains(b.clase) && !(b.clase == .tarea && b.hecha) {
+        for b in bloques where ![.encabezado, .apartado, .separador, .vinculo, .pagina, .imagen].contains(b.clase) && !(b.clase == .tarea && b.hecha) {
             let t = b.texto.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             if !t.isEmpty { s += (s.isEmpty ? "" : "\n") + t }
             if s.count > 220 { break }
@@ -210,7 +244,7 @@ public struct Nota: Propio {
         return s
     }
 
-    public func contiene(_ t: String) -> Bool { titulo.sencillo.contains(t) || bloques.contains { $0.texto.sencillo.contains(t) } }
+    public func contiene(_ t: String) -> Bool { titulo.sencillo.contains(t) || bloques.contains { $0.textos.contains { $0.sencillo.contains(t) } } }
 
     /// Qué número le toca a cada elemento de una lista numerada.
     public static func numeros(_ b: [Bloque]) -> [UUID: Int] {
@@ -239,6 +273,7 @@ public struct Nota: Propio {
         if !vinculos.isEmpty { c["vinculos"] = lista(vinculos.map(\.campos)) }
         if let madre { c["madre"] = ["stringValue": madre.uuidString] }
         if plegada { c["plegada"] = ["booleanValue": true] }
+        if plantilla { c["plantilla"] = ["booleanValue": true] }
         return c
     }
     public init?(id: UUID, campos c: [String: Valor]) {
@@ -246,7 +281,7 @@ public struct Nota: Propio {
         func lista<X>(_ k: String, _ f: ([String: Valor]) -> X?) -> [X] { (c[k]?.arrayValue?.values ?? []).compactMap { $0.mapValue?.fields.flatMap(f) } }
         let a = c["creada"]?.fecha ?? .distantPast
         self.init(id: id, titulo: t, madre: c["madre"]?.uuid, bloques: lista("bloques", Bloque.init), vinculos: lista("vinculos", Vinculo.init),
-                  creada: a, cambiada: c["cambiada"]?.fecha ?? a, plegada: c["plegada"]?.booleanValue ?? false)
+                  creada: a, cambiada: c["cambiada"]?.fecha ?? a, plegada: c["plegada"]?.booleanValue ?? false, plantilla: c["plantilla"]?.booleanValue ?? false)
     }
 }
 
@@ -285,6 +320,7 @@ extension Nota {
         guard i > 0 else { return nil }
         let a = bloques[i - 1]
         guard a.clase.escribe else {
+            if a.clase.conCuerpo { if b.texto.isEmpty { bloques.remove(at: i) }; return (a.id, 0) }
             // Una línea vacía se va; si tiene algo, lo que se borra es la raya o el enlace de encima.
             if b.texto.isEmpty, a.clase != .separador { bloques.remove(at: i); return (a.id, 0) }
             bloques.remove(at: i - 1)
@@ -335,6 +371,15 @@ extension Nota {
         let sigue = Bloque()
         bloques.insert(sigue, at: k + 1)
         return sigue.id
+    }
+
+    /// Lo que llega entero, como los archivos: delante de ese bloque o, si no se dice, al final. Detrás siempre queda dónde escribir.
+    public mutating func meter(_ nuevos: [Bloque], antesDe id: UUID?) {
+        var k = id.flatMap(sitio) ?? bloques.count
+        // Al final, la línea vacía que ya hay sigue siendo la última.
+        if k == bloques.count, bloques.last?.vacio == true { k -= 1 }
+        bloques.insert(contentsOf: nuevos, at: k)
+        if bloques.last?.clase.escribe != true { bloques.append(Bloque()) }
     }
 
     public mutating func mover(_ ids: Set<UUID>, _ n: Int) {

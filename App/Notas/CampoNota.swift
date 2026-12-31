@@ -12,12 +12,13 @@ struct Letra: Equatable {
     var codigo = false
     var suave = false
     var tachada = false
+    var lado = NSTextAlignment.natural
 
     var fuente: NSFont { codigo ? .monospacedSystemFont(ofSize: tamano, weight: peso) : .systemFont(ofSize: tamano, weight: peso) }
     var aire: Double { max(0, linea - NSLayoutManager().defaultLineHeight(for: fuente)) }
     var estilo: [NSAttributedString.Key: Any] {
         let f = fuente, p = NSMutableParagraphStyle()
-        p.lineSpacing = aire
+        p.lineSpacing = aire; p.alignment = lado
         var a: [NSAttributedString.Key: Any] = [.font: f, .paragraphStyle: p, .kern: apretada, .foregroundColor: suave || tachada ? NSColor.secondaryLabelColor : .labelColor]
         if tachada { a[.strikethroughStyle] = NSUnderlineStyle.single.rawValue; a[.strikethroughColor] = NSColor.secondaryLabelColor }
         return a
@@ -61,7 +62,7 @@ struct CampoNota: NSViewRepresentable {
         let j = context.coordinator, antes = j.campo
         j.campo = self
         v.pista = pista; v.pistaFija = pistaFija
-        v.setAccessibilityLabel(campo == .titulo ? "Título" : "Texto")
+        v.setAccessibilityLabel(campo == .titulo ? "Título" : { if case .celda = campo { "Celda" } else { "Texto" } }())
         // Con un acento a medio poner no se toca nada.
         if !v.hasMarkedText() {
             if v.string != texto {
@@ -184,6 +185,7 @@ struct CampoNota: NSViewRepresentable {
                 default: break
                 }
             }
+            if case .celda(let id, let q) = c, let si = enCelda(s, id, q, t, r, n) { return si }
             switch s {
             case #selector(NSResponder.insertNewline):
                 // Con mayúsculas, un salto dentro del mismo bloque.
@@ -208,6 +210,30 @@ struct CampoNota: NSViewRepresentable {
                 if let u = k.pagina?.bloques.last(where: \.clase.escribe) { k.pedir(.bloque(u.id)) }
                 return true
             default: return false
+            }
+        }
+
+        /// En una tabla se va de celda en celda.
+        private func enCelda(_ s: Selector, _ id: UUID, _ q: Tabla.Sitio, _ t: TextoNota, _ r: NSRange, _ n: Int) -> Bool? {
+            let k = cuaderno
+            switch s {
+            case #selector(NSResponder.insertNewline):
+                if NSApp.currentEvent?.modifierFlags.contains(.shift) == true { return false }
+                k.introCelda(id, q)
+                return true
+            case #selector(NSResponder.insertTab): return k.pasarCelda(id, q, 1, creando: true)
+            case #selector(NSResponder.insertBacktab): return k.pasarCelda(id, q, -1)
+            case #selector(NSResponder.moveUp): return t.enPrimera(r.location) && k.subirCelda(id, q, -1, x: t.xEnVentana(r.location))
+            case #selector(NSResponder.moveDown): return t.enUltima(NSMaxRange(r)) && k.subirCelda(id, q, 1, x: t.xEnVentana(NSMaxRange(r)))
+            case #selector(NSResponder.moveLeft): return r.location == 0 && r.length == 0 && k.pasarCelda(id, q, -1)
+            case #selector(NSResponder.moveRight): return r.location == n && r.length == 0 && k.pasarCelda(id, q, 1)
+            case #selector(NSResponder.deleteBackward), #selector(NSResponder.deleteWordBackward), #selector(NSResponder.deleteToBeginningOfLine):
+                // En una tabla sin nada escrito, borrar la elige entera; otra vez, la quita.
+                guard r.location == 0, r.length == 0 else { return false }
+                if k.tabla(id)?.vacia == true { k.elegir([id]) }
+                return true
+            case #selector(NSResponder.deleteForward), #selector(NSResponder.deleteWordForward): return r.location == n && r.length == 0
+            default: return nil
             }
         }
     }
@@ -270,10 +296,35 @@ final class TextoNota: NSTextView {
         j.campo.cuaderno.elegirTodo()
     }
 
+    // MARK: Pegar y soltar archivos
+
     override func paste(_ s: Any?) {
+        if let j = jefe, j.campo.cuaderno.pegar(.general, en: j.campo.campo, selectedRange()) { return }
         if let t = NSPasteboard.general.string(forType: .string), let j = jefe, j.campo.cuaderno.pegar(t, en: j.campo.campo, selectedRange()) { return }
         pasteAsPlainText(s)
     }
+
+    /// Aunque solo haya una imagen copiada, se puede pegar.
+    override func validateUserInterfaceItem(_ i: any NSValidatedUserInterfaceItem) -> Bool {
+        i.action == #selector(paste(_:)) && Portapapeles.trae(.general) || super.validateUserInterfaceItem(i)
+    }
+    override func validateMenuItem(_ i: NSMenuItem) -> Bool { i.action == #selector(paste(_:)) && Portapapeles.trae(.general) || super.validateMenuItem(i) }
+
+    override func updateDragTypeRegistration() {
+        super.updateDragTypeRegistration()
+        registerForDraggedTypes(registeredDraggedTypes + Portapapeles.admite)
+    }
+    /// Un archivo no se suelta dentro del texto, sino entre dos bloques: lo decide la página.
+    private func pasa(_ i: any NSDraggingInfo) -> Cuaderno? {
+        guard let k = jefe?.campo.cuaderno, k.pagina != nil, Portapapeles.trae(i.draggingPasteboard) else { return nil }
+        k.apuntar((window?.contentView?.bounds.height ?? 0) - i.draggingLocation.y)
+        return k
+    }
+    override func draggingEntered(_ i: any NSDraggingInfo) -> NSDragOperation { pasa(i) != nil ? .copy : super.draggingEntered(i) }
+    override func draggingUpdated(_ i: any NSDraggingInfo) -> NSDragOperation { pasa(i) != nil ? .copy : super.draggingUpdated(i) }
+    override func draggingExited(_ i: (any NSDraggingInfo)?) { jefe?.campo.cuaderno.dejarDeApuntar(); super.draggingExited(i) }
+    override func prepareForDragOperation(_ i: any NSDraggingInfo) -> Bool { pasa(i) != nil || super.prepareForDragOperation(i) }
+    override func performDragOperation(_ i: any NSDraggingInfo) -> Bool { pasa(i)?.soltar(i.draggingPasteboard) ?? super.performDragOperation(i) }
 
     override func draw(_ r: NSRect) {
         super.draw(r)

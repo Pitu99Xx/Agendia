@@ -11,8 +11,10 @@ struct BloqueVista: View {
     /// La última línea invita a escribir aunque no se esté en ella.
     var ultimo = false
     let vez: Int
-    var hallados: [NSRange] = []
-    var actual: NSRange?
+    var hallados: [Cuaderno.Hallazgo] = []
+    var actual: Cuaderno.Hallazgo?
+    /// Lo más ancha que puede ser una imagen.
+    var tope = PaginaVista.ancho
     var arrastrar: (DragGesture.Value) -> Void = { _ in }
     var soltar: () -> Void = {}
     @State private var encima = false
@@ -23,11 +25,11 @@ struct BloqueVista: View {
             .padding(.leading, Double(b.nivel) * 26)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, arriba).padding(.bottom, abajo)
-            .background { RoundedRectangle(cornerRadius: 8).fill(Color.ficha).padding(.horizontal, -8).opacity(elegido ? 1 : 0) }
+            .background { RoundedRectangle(cornerRadius: 8).fill(Color.ficha).padding(.horizontal, -8).opacity(elegido && b.adjunto == nil ? 1 : 0) }
             .overlay(alignment: .topLeading) { asa.offset(x: -30, y: arriba + centro - 13) }
             // El margen del asa cuenta como parte de la línea: al ir hacia ella no se apaga.
             .padding(.leading, 34).contentShape(.rect).onHover { encima = $0 }.padding(.leading, -34)
-            .zIndex(k.insercion?.bloque == b.id ? 5 : 0)
+            .zIndex(k.insercion?.bloque == b.id || k.menuTabla?.bloque == b.id ? 5 : 0)
     }
 
     // MARK: Asa
@@ -50,6 +52,13 @@ struct BloqueVista: View {
                 ForEach(Cuaderno.opciones.filter(\.clase.escribe)) { o in Button(o.nombre, systemImage: o.icono) { k.convertir(b.id, en: o.clase) }.disabled(o.clase == b.clase) }
             }
         }
+        if let a = b.adjunto {
+            Button("Abrir") { k.abrirArchivo(b) }
+            Button("Vista rápida") { k.verRapido(b) }
+            Button("Mostrar en el Finder") { k.ensenarEnFinder(a) }
+            Button("Cambiar por otro…") { k.buscarArchivo(b) }
+            Divider()
+        }
         Button("Subir") { k.mover([b.id], -1) }
         Button("Bajar") { k.mover([b.id], 1) }
         Button("Duplicar") { k.duplicar(bloque: b.id) }
@@ -60,14 +69,14 @@ struct BloqueVista: View {
     // MARK: Medidas
 
     private var arriba: Double {
-        switch b.clase { case .encabezado: 22; case .apartado: 14; case .aviso, .codigo, .vinculo: 6; case .cita: 4; default: 2 }
+        switch b.clase { case .encabezado: 22; case .apartado: 14; case .aviso, .codigo, .vinculo: 6; case .cita, .archivo: 4; case .imagen: 10; case .tabla: 0; default: 2 }
     }
     private var abajo: Double {
-        switch b.clase { case .encabezado: 6; case .apartado: 4; case .aviso, .codigo, .vinculo: 6; case .cita: 4; default: 2 }
+        switch b.clase { case .encabezado: 6; case .apartado: 4; case .aviso, .codigo, .vinculo: 6; case .cita, .archivo: 4; case .imagen: 8; case .tabla: 0; default: 2 }
     }
     /// La mitad de la primera línea: a esa altura va el asa.
     private var centro: Double {
-        switch b.clase { case .encabezado: 14; case .apartado: 12; case .aviso: 24; case .codigo: 24; case .vinculo: 22; case .tarea: 16; case .separador: 13; case .pagina: 17; default: 11 }
+        switch b.clase { case .encabezado: 14; case .apartado: 12; case .aviso: 24; case .codigo: 24; case .vinculo: 22; case .tarea: 16; case .separador: 13; case .pagina: 17; case .archivo: 28; case .imagen: 16; case .tabla: 15; default: 11 }
     }
 
     // MARK: Cada clase
@@ -105,11 +114,15 @@ struct BloqueVista: View {
             Rectangle().fill(.quaternary).frame(height: 1).frame(height: 24).contentShape(.rect).onTapGesture { k.elegir([b.id]) }.accessibilityLabel("Separador")
         case .vinculo: if let v = b.vinculo { FilaVinculo(modelo: modelo, v: v) }
         case .pagina: FilaPagina(cuaderno: k, id: b.pagina)
+        case .tabla: if let t = b.tabla { TablaVista(k: k, nota: nota, id: b.id, t: t, vez: vez, hallados: hallados, actual: actual) }
+        case .imagen:
+            if let a = b.adjunto { ImagenNota(k: k, b: b, a: a, elegido: elegido, encima: encima, tope: tope) { campo(Letra(tamano: 13, linea: 18, suave: true), encima || elegido ? "Añade un pie" : "", fija: true) } }
+        case .archivo: if let a = b.adjunto { FilaArchivo(k: k, b: b, a: a, elegido: elegido) }
         }
     }
 
     private func campo(_ l: Letra, _ pista: String, fija: Bool) -> some View {
-        CampoNota(cuaderno: k, nota: nota, campo: .bloque(b.id), texto: b.texto, letra: l, pista: pista, pistaFija: fija, hallados: hallados, actual: actual, vez: vez)
+        CampoNota(cuaderno: k, nota: nota, campo: .bloque(b.id), texto: b.texto, letra: l, pista: b.pista ?? pista, pistaFija: fija || b.pista != nil, hallados: hallados.map(\.sitio), actual: actual?.sitio, vez: vez)
             .overlay(alignment: .topLeading) { if let i = k.insercion, i.bloque == b.id, k.pagina?.id == nota { insercion(i, l.linea) } }
     }
 

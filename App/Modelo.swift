@@ -265,7 +265,7 @@ final class Modelo {
     func sincronizar() {
         periodos.sincronizar()
         recordatorios.anexos.sincronizar(); recordatorios.apartados.sincronizar(); recordatorios.filtros.sincronizar()
-        cuaderno.paginas.sincronizar()
+        cuaderno.paginas.sincronizar(); cuaderno.carpeta.mirar()
     }
 
     // MARK: Crear y buscar
