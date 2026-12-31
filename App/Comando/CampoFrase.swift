@@ -50,7 +50,7 @@ struct FichaEntendida: View {
             Image(systemName: icono).font(.system(size: 12, weight: .semibold)).contentTransition(.symbolEffect(.replace))
             Rueda(texto)
         }
-        .font(.system(size: 14, weight: .semibold)).foregroundStyle(.tint).lineLimit(1)
+        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.fichaTexto).lineLimit(1)
         .padding(.leading, 10).padding(.trailing, 13).frame(height: 32)
         .background(Color.ficha, in: .capsule).contentShape(.capsule)
         .transition(.ficha)

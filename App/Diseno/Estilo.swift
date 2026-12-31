@@ -66,4 +66,8 @@ extension Color {
         let a = NSColor.controlAccentColor
         return $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? a.withAlphaComponent(0.42) : a.withAlphaComponent(0.12)
     })
+    /// Y su texto: en oscuro, el azul sobre azul no se lee.
+    static let fichaTexto = Color(nsColor: NSColor(name: nil) {
+        $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .white : .controlAccentColor
+    })
 }

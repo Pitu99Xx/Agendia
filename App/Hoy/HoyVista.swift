@@ -151,6 +151,7 @@ struct SinHoraVista: View {
                             }
                         }
                         .modifier(FichaSuelta(planificador: planificador, e: e))
+                        .contextMenu { if !si { MenuElemento(modelo: modelo, e: e) } }
                         .nace(e.id)
                         .transition(.opacity)
                     }
