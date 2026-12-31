@@ -28,8 +28,17 @@ struct BloqueVista: View {
             .background { RoundedRectangle(cornerRadius: 8).fill(Color.ficha).padding(.horizontal, -8).opacity(elegido && b.adjunto == nil ? 1 : 0) }
             .overlay(alignment: .topLeading) { asa.offset(x: -30, y: arriba + centro - 13) }
             // El margen del asa cuenta como parte de la línea: al ir hacia ella no se apaga.
-            .padding(.leading, 34).contentShape(.rect).onHover { encima = $0 }.padding(.leading, -34)
+            .padding(margen).contentShape(.rect).onHover { encima = $0 }.padding(margen.negado)
             .zIndex(k.insercion?.bloque == b.id || k.menuTabla?.bloque == b.id ? 5 : 0)
+    }
+
+    /// Lo que sobresale por los lados también se puede pulsar: el asa, las barras de una tabla o una imagen ancha.
+    private var margen: EdgeInsets {
+        switch b.clase {
+        case .tabla: EdgeInsets(top: 0, leading: 36, bottom: 0, trailing: 48)
+        case .imagen: EdgeInsets(top: 0, leading: max(34, (tope - PaginaVista.ancho) / 2), bottom: 0, trailing: max(0, (tope - PaginaVista.ancho) / 2))
+        default: EdgeInsets(top: 0, leading: 34, bottom: 0, trailing: 0)
+        }
     }
 
     // MARK: Asa
@@ -142,6 +151,8 @@ struct BloqueVista: View {
                                 removal: .scale(scale: 0.94, anchor: i.arriba ? .bottomLeading : .topLeading).combined(with: .opacity)))
     }
 }
+
+private extension EdgeInsets { var negado: EdgeInsets { EdgeInsets(top: -top, leading: -leading, bottom: -bottom, trailing: -trailing) } }
 
 /// Los seis puntos de lo que se puede coger.
 struct Puntos: View {
