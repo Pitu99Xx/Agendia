@@ -35,7 +35,7 @@ struct BloqueVista: View {
     // MARK: Asa
 
     private var asa: some View {
-        Image(systemName: "circle.grid.2x3.fill").font(.system(size: 11)).foregroundStyle(.tertiary)
+        Puntos().foregroundStyle(.tertiary)
             .frame(width: 22, height: 26).background(Color.marca.opacity(0.6), in: .rect(cornerRadius: 7))
             .opacity(encima || elegido ? 1 : 0).animation(.easeOut(duration: 0.14), value: encima)
             .contentShape(.rect)
@@ -140,6 +140,13 @@ struct BloqueVista: View {
         .offset(x: i.sitio.x - 10, y: i.sitio.y + (i.arriba ? -8 : linea + 6))
         .transition(.asymmetric(insertion: .scale(scale: 0.86, anchor: i.arriba ? .bottomLeading : .topLeading).combined(with: .opacity),
                                 removal: .scale(scale: 0.94, anchor: i.arriba ? .bottomLeading : .topLeading).combined(with: .opacity)))
+    }
+}
+
+/// Los seis puntos de lo que se puede coger.
+struct Puntos: View {
+    var body: some View {
+        Grid(horizontalSpacing: 3, verticalSpacing: 3) { ForEach(0..<3, id: \.self) { _ in GridRow { Circle(); Circle() } } }.frame(width: 9, height: 15).accessibilityHidden(true)
     }
 }
 

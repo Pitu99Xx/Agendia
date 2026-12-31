@@ -205,7 +205,7 @@ struct TablaVista: View {
         let abierta: Bool
         @State private var encima = false
         var body: some View {
-            Image(systemName: "circle.grid.2x3.fill").font(.system(size: 11)).rotationEffect(.degrees(columna ? 90 : 0))
+            Puntos().rotationEffect(.degrees(columna ? 90 : 0))
                 .foregroundStyle(abierta ? AnyShapeStyle(Color.ahoraTexto) : AnyShapeStyle(.secondary))
                 .frame(width: columna ? 32 : 24, height: columna ? 24 : 32)
                 .background { RoundedRectangle(cornerRadius: 9).fill(Color.fondo); RoundedRectangle(cornerRadius: 9).fill(abierta ? Color.ahora : Color.marca.opacity(encima ? 1 : 0.65)) }

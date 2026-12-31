@@ -355,6 +355,7 @@ final class Cuaderno {
         guard let b = pagina?.bloques.first(where: { $0.id == id }) else { return false }
         if b.clase == .imagen {
             // Del pie se sale debajo.
+            if let t = pagina?.bloques, let i = t.firstIndex(where: { $0.id == id }), t.indices.contains(i + 1), t[i + 1].vacio { pedir(.bloque(t[i + 1].id)); return true }
             let nuevo = Bloque()
             cambiar { n in n.bloques.insert(nuevo, at: n.bloques.firstIndex { $0.id == id }! + 1) }
             pedir(.bloque(nuevo.id))
