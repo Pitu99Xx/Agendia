@@ -191,3 +191,27 @@ extension Repeticion {
         hasta = r.recurrenceEnd?.endDate
     }
 }
+
+// MARK: Lo vinculado a una nota
+
+extension FuenteMac {
+    func encontrar(_ v: Vinculo) -> Elemento? {
+        let deFuera = { [almacen] in v.externo.map { almacen.calendarItems(withExternalIdentifier: $0) } ?? [] }
+        if v.tipo == .recordatorio {
+            return (almacen.calendarItem(withIdentifier: v.local) as? EKReminder ?? deFuera().lazy.compactMap { $0 as? EKReminder }.first).map(Elemento.init)
+        }
+        guard Permisos.actuales.calendario == .fullAccess else { return nil }
+        let ev = almacen.calendarItem(withIdentifier: v.local) as? EKEvent ?? deFuera().lazy.compactMap { $0 as? EKEvent }.first
+        if let ev, v.serie || !v.repetido { return Elemento(ev) }
+        guard let d = v.inicio else { return ev.map(Elemento.init) }
+        let base = ev?.calendarItemIdentifier ?? v.local
+        func cerca(_ dias: Double) -> [Elemento] { eventos(desde: d.addingTimeInterval(-dias * 86400), hasta: d.addingTimeInterval(dias * 86400)) }
+        let dia = cerca(1)
+        // Un día suelto de una serie que se ha movido conserva la fecha que le tocaba.
+        return dia.first { $0.base == base && Calendar.current.isDate($0.inicio ?? .distantPast, inSameDayAs: d) }
+            ?? (ev == nil ? nil : cerca(45).first { $0.id == "\(base)|\(d.timeIntervalSince1970)" })
+            ?? v.parecido(en: dia)
+    }
+
+    func externo(de e: Elemento) -> String? { e.externo ?? almacen.calendarItem(withIdentifier: e.base)?.calendarItemExternalIdentifier }
+}

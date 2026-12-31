@@ -117,4 +117,17 @@ public protocol FuenteAgenda: AnyObject {
     /// La cuenta en la que se puede crear un calendario, si hay alguna. Google y Exchange no dejan.
     var cuentaPropia: String? { get }
     func crearCalendario(nombre: String, tinte: Tinte) throws -> Coleccion
+    /// Vuelve a encontrar lo que está vinculado a una nota, aunque haya cambiado de identificador.
+    func encontrar(_ v: Vinculo) -> Elemento?
+    /// El identificador que le da el servidor.
+    func externo(de e: Elemento) -> String?
+}
+
+extension FuenteAgenda {
+    public func encontrar(_ v: Vinculo) -> Elemento? {
+        guard v.tipo == .evento, let d = v.inicio else { return nil }
+        let cerca = eventos(desde: d.addingTimeInterval(-86400), hasta: d.addingTimeInterval(86400))
+        return cerca.first { v.es($0) } ?? v.parecido(en: cerca)
+    }
+    public func externo(de e: Elemento) -> String? { e.externo }
 }

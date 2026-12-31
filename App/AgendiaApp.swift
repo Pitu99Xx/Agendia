@@ -24,5 +24,5 @@ final class Delegado: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ n: Notification) { modelo.vivir(); barra.empezar() }
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { false }
     /// Lo que espera a que se vaya un aviso se borra ahora.
-    func applicationWillTerminate(_ n: Notification) { modelo.recordatorios.terminar() }
+    func applicationWillTerminate(_ n: Notification) { modelo.cuaderno.guardarYa(); modelo.recordatorios.terminar() }
 }

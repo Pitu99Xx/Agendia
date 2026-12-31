@@ -11,6 +11,9 @@ struct CrearVista: View {
     @State private var lugar: Lugar?
     @State private var enLugar = false
     @State private var notas = ""
+    /// La página de Notas con la que quedará vinculado.
+    @State private var nota: NotaElegida?
+    @State private var enNota = false
     /// Sin tocarlo, el que toca según lo escrito.
     @State private var aviso: Int??
     @State private var alarma = false
@@ -39,7 +42,7 @@ struct CrearVista: View {
             campo(f).modifier(Temblor(veces: temblor)).aparece(1, espera: 0.08, escalon: 0.032, desde: Self.abajo)
             fichas(f, p).frame(minHeight: 32, alignment: .topLeading).padding(.top, 10).padding(.bottom, 8).aparece(2, espera: 0.08, escalon: 0.032, desde: Self.abajo)
             if let ajusta, !texto.isEmpty { ajuste(ajusta, f, p).padding(.bottom, 8).transition(.fila) }
-            VStack(spacing: 7) { filas(f, p); NotasCaja(texto: $notas) }.aparece(3, espera: 0.08, escalon: 0.032, desde: Self.abajo)
+            VStack(spacing: 7) { filas(f, p); filaNota; NotasCaja(texto: $notas) }.aparece(3, espera: 0.08, escalon: 0.032, desde: Self.abajo)
             if let fallo { Text(fallo).font(.system(size: 13)).foregroundStyle(.red).padding(.top, 10).padding(.horizontal, 6).transition(.fila) }
             HStack(spacing: 8) {
                 Spacer()
@@ -252,6 +255,23 @@ struct CrearVista: View {
         }
     }
 
+    private var filaNota: some View {
+        Fila("doc.text", "Nota", abierta: enNota, pulsar: { withAnimation(.suave) { enNota.toggle() } }) {
+            HStack(spacing: 8) {
+                switch nota {
+                case .pagina(let id): Text(modelo.cuaderno.nota(id)?.nombre ?? "").lineLimit(1)
+                case .nueva(let t): Text(t.isEmpty ? "Página nueva" : "Nueva: \(t)").lineLimit(1)
+                case nil: Text("Vincular").apagado(true)
+                }
+                if nota != nil { BotonQuitar("Sin nota") { withAnimation(.suave) { nota = nil } } }
+            }
+        } debajo: {
+            EligeNota(cuaderno: modelo.cuaderno, nueva: { elegir(.nueva($0)) }) { elegir(.pagina($0)) }
+        }
+    }
+
+    private func elegir(_ n: NotaElegida) { withAnimation(.suave) { nota = n; enNota = false }; dentro = true }
+
     private func filaAviso(_ p: Propuesta) -> some View {
         let entero = p.e?.sinHora ?? true, actual = p.e?.avisos.first
         // Un recordatorio sin hora no tiene cuándo avisar.
@@ -286,7 +306,7 @@ struct CrearVista: View {
         let suena = alarma && !e.avisos.isEmpty && tipo == .recordatorio
         if suena { modelo.alarmas.pedirPermiso() }
         Task {
-            fallo = await modelo.crear(e, etiquetas: t, alarma: suena)
+            fallo = await modelo.crear(e, etiquetas: t, alarma: suena, nota: nota)
             creando = false
         }
     }

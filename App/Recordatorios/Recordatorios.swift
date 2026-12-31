@@ -196,6 +196,12 @@ final class Recordatorios {
     /// Los que tienen hora y aún no ha llegado.
     var proximos: [Elemento] { todos.filter { !oculto($0) && !$0.hecho && !$0.sinHora && ($0.inicio ?? .distantPast) > .now } }
 
+    /// El que está vinculado a una nota.
+    func encontrar(_ v: Vinculo) -> Elemento? {
+        let vivos = todos.filter { !oculto($0) }
+        return vivos.first { v.es($0) } ?? antiguos.first { v.es($0) } ?? v.parecido(en: vivos)
+    }
+
     // MARK: Moverse
 
     func ver(lista id: String?) { ver(id.map(Vista.lista) ?? .todo) }

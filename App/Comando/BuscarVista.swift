@@ -1,7 +1,7 @@
 import Nucleo
 import SwiftUI
 
-/// Busca en eventos y recordatorios. Vacío, enseña lo siguiente que viene.
+/// Busca en eventos, recordatorios y notas. Vacío, enseña lo siguiente que viene.
 struct BuscarVista: View {
     let modelo: Modelo
     @State private var texto = ""
@@ -10,7 +10,7 @@ struct BuscarVista: View {
     @FocusState private var dentro: Bool
     private static let fila = 44.0, titulo = 32.0
 
-    private struct Resultado: Identifiable { var id: String; var icono: String; var texto: String; var detalle: String; var tinte: Tinte?; var elemento: Elemento? }
+    private struct Resultado: Identifiable { var id: String; var icono: String; var texto: String; var detalle: String; var tinte: Tinte?; var elemento: Elemento?; var nota: UUID? }
     private struct Grupo: Identifiable { var id: String; var filas: [Resultado] }
 
     var body: some View {
@@ -18,7 +18,7 @@ struct BuscarVista: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 13) {
                 Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .medium)).foregroundStyle(.secondary)
-                TextField("Buscar", text: $texto, prompt: Text("Busca eventos y recordatorios").foregroundStyle(.tertiary)).textFieldStyle(.plain).font(.system(size: 20, weight: .medium))
+                TextField("Buscar", text: $texto, prompt: Text("Busca eventos, recordatorios y notas").foregroundStyle(.tertiary)).textFieldStyle(.plain).font(.system(size: 20, weight: .medium))
                     .focused($dentro).onSubmit { abrir(todos, i) }
             }
             .padding(.horizontal, 8).frame(height: 40).aparece(0, espera: 0.08, escalon: 0.032, desde: CGSize(width: 0, height: 12))
@@ -62,7 +62,12 @@ struct BuscarVista: View {
         }
         let ev = eventos.filter { $0.titulo.sencillo.contains(t) || $0.lugar?.sencillo.contains(t) == true || $0.notas?.sencillo.contains(t) == true }.prefix(3)
         let re = modelo.recordatorios.buscar(t).prefix(3)
-        return [Grupo(id: "Eventos", filas: ev.map(fila)), Grupo(id: "Recordatorios", filas: re.map(fila)),
+        // Las que lo llevan en el título, antes que las que solo lo dicen dentro.
+        let k = modelo.cuaderno, conTexto = k.lista.filter { $0.contiene(t) }, enTitulo = conTexto.filter { $0.titulo.sencillo.contains(t) }
+        let no = (enTitulo + conTexto.filter { !enTitulo.contains($0) }).prefix(3).map { n in
+            Resultado(id: n.id.uuidString, icono: "doc.text", texto: n.nombre, detalle: k.nota(n.madre)?.nombre ?? "", nota: n.id)
+        }
+        return [Grupo(id: "Eventos", filas: ev.map(fila)), Grupo(id: "Recordatorios", filas: re.map(fila)), Grupo(id: "Notas", filas: Array(no)),
                 Grupo(id: "Crear", filas: [Resultado(id: "nuevo", icono: "plus", texto: "Nuevo: «\(texto.trimmingCharacters(in: .whitespaces))»", detalle: "")])].filter { !$0.filas.isEmpty }
     }
 
@@ -92,6 +97,7 @@ struct BuscarVista: View {
 
     private func abrir(_ todos: [Resultado], _ i: Int) {
         guard todos.indices.contains(i) else { return }
+        if let n = todos[i].nota { modelo.cerrarComando(); return modelo.abrirNota(n) }
         guard let e = todos[i].elemento else { return modelo.abrir(.crear(texto.trimmingCharacters(in: .whitespaces))) }
         modelo.cerrarComando()
         modelo.ensenar(e)

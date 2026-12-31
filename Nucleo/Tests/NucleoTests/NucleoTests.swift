@@ -659,3 +659,113 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         #expect(e.lugar == nil && e.punto == nil)
     }
 }
+
+@Suite struct NotaTests {
+    let r = RecordatorioTests()
+    func n(_ b: [Bloque]) -> Nota { Nota(titulo: "A", bloques: b) }
+    func dice(_ n: Nota) -> [String] { n.bloques.map { "\($0.clase.rawValue):\($0.nivel > 0 ? "\($0.nivel):" : "")\($0.texto)" } }
+
+    @Test func vaYVuelveDeFirestore() throws {
+        let v = Vinculo(tipo: .evento, local: "L", externo: "E", titulo: "Tutorías", inicio: Date(timeIntervalSince1970: 1_800_000_000), serie: true, repetido: true)
+        let a = Nota(titulo: "Memoria", madre: UUID(), bloques: [Bloque(.encabezado, "Qué falta"), Bloque(.tarea, "Pedir", hecha: true, nivel: 2), Bloque(.vinculo, vinculo: v), Bloque(.pagina, pagina: UUID())], vinculos: [v],
+                     creada: Date(timeIntervalSince1970: 1_700_000_000.4), cambiada: .now, plegada: true)
+        func leer(_ c: [String: Any]) throws -> Nota? { try Nota.leer(JSONSerialization.data(withJSONObject: ["documents": [["name": "x/\(a.id.uuidString)", "fields": c]]])).lista.first }
+        #expect(try leer(a.campos) == a)
+        #expect(try JSONDecoder().decode(Nota.self, from: JSONEncoder().encode(a)) == a)
+        // Una lista vacía llega de Firestore sin «values».
+        #expect(try leer(["titulo": ["stringValue": "B"], "bloques": ["arrayValue": [String: Any]()]])?.bloques == [])
+        let raro = try leer(["titulo": ["stringValue": "B"], "bloques": ["arrayValue": ["values": [["mapValue": ["fields": ["id": ["stringValue": UUID().uuidString], "clase": ["stringValue": "tabla"], "texto": ["stringValue": "hola"]]]]]]]])
+        #expect(raro.map(dice) == ["texto:hola"])
+    }
+
+    @Test func introParte() {
+        var a = n([Bloque(.texto, "Hola 🎉 mundo"), Bloque(.tarea, "Uno")])
+        let s = a.partir(a.bloques[0].id, en: 8)
+        #expect(dice(a) == ["texto:Hola 🎉 ", "texto:mundo", "tarea:Uno"] && s == a.bloques[1].id)
+        let t = a.partir(a.bloques[2].id, en: 3)!
+        #expect(dice(a).suffix(2) == ["tarea:Uno", "tarea:"])
+        #expect(a.partir(t, en: 0) == t && dice(a).last == "texto:")
+        var e = n([Bloque(.encabezado, "Título")])
+        let id = e.bloques[0].id
+        #expect(e.partir(id, en: 0) == id && dice(e) == ["texto:", "encabezado:Título"])
+        _ = e.partir(id, en: 6)
+        #expect(dice(e) == ["texto:", "encabezado:Título", "texto:"])
+    }
+
+    @Test func retrocesoJunta() {
+        var a = n([Bloque(.texto, "Hola "), Bloque(.punto, "mundo", nivel: 1)])
+        let id = a.bloques[1].id
+        #expect(a.juntar(id)! == (id, 0) && dice(a)[1] == "punto:mundo")
+        #expect(a.juntar(id)! == (id, 0) && dice(a)[1] == "texto:mundo")
+        #expect(a.juntar(id)! == (a.bloques[0].id, 5) && dice(a) == ["texto:Hola mundo"])
+        #expect(a.juntar(a.bloques[0].id) == nil)
+        var b = n([Bloque(.separador), Bloque(.texto, "x")])
+        _ = b.juntar(b.bloques[1].id)
+        #expect(dice(b) == ["texto:x"])
+    }
+
+    @Test func pegarVariasLineas() {
+        let t = "# Título\n\n- uno\n  - dos\n- [x] hecho\n1. primero\n```\nlet a = 1\n  b\n```\nfin"
+        let p = Bloque.partir(t)
+        #expect(dice(n(p)) == ["encabezado:Título", "punto:uno", "punto:1:dos", "tarea:hecho", "numero:primero", "codigo:let a = 1\n  b", "texto:fin"] && p[3].hecha)
+        var a = n([Bloque(.texto, "Hola mundo")])
+        let f = a.pegar(Bloque.partir("uno\n- dos"), en: a.bloques[0].id, 5, quitando: 0)!
+        #expect(dice(a) == ["texto:Hola uno", "punto:dosmundo"] && f == (a.bloques[1].id, 3))
+        var b = n([Bloque()])
+        _ = b.pegar(p, en: b.bloques[0].id, 0, quitando: 0)
+        #expect(b.bloques.count == 7 && dice(b)[0] == "encabezado:Título")
+        var c = n([Bloque(.texto, "ab")])
+        let g = c.pegar([Bloque(.separador)], en: c.bloques[0].id, 1, quitando: 0)!
+        #expect(dice(c) == ["texto:a", "separador:", "texto:b"] && g == (c.bloques[2].id, 0))
+    }
+
+    @Test func menuDeInsertar() {
+        var a = n([Bloque(.texto, "Algo"), Bloque()])
+        let x = a.bloques[0].id, y = a.bloques[1].id
+        #expect(a.insertar(Bloque(.encabezado), en: x) == x && dice(a) == ["encabezado:Algo", "texto:"])
+        #expect(a.insertar(Bloque(.separador), en: y) == a.bloques[2].id && dice(a) == ["encabezado:Algo", "separador:", "texto:"])
+        #expect(a.insertar(Bloque(.vinculo), en: x) == a.bloques[2].id || a.bloques[1].clase == .vinculo)
+    }
+
+    @Test func moverBloques() {
+        var a = n(["a", "b", "c", "d"].map { Bloque(.texto, $0) })
+        a.mover([a.bloques[1].id, a.bloques[2].id], 1)
+        #expect(a.bloques.map(\.texto) == ["a", "d", "b", "c"])
+        a.mover([a.bloques[2].id, a.bloques[3].id], 1)
+        a.mover([a.bloques[2].id, a.bloques[3].id], -1)
+        #expect(a.bloques.map(\.texto) == ["a", "b", "c", "d"])
+    }
+
+    @Test func numeracionYExtracto() {
+        let b = [Bloque(.numero, "a"), Bloque(.numero, "b"), Bloque(.numero, "x", nivel: 1), Bloque(.numero, "c"), Bloque(.numero, "y", nivel: 1), Bloque(.texto, "."), Bloque(.numero, "d")]
+        #expect(b.map { Nota.numeros(b)[$0.id] } == [1, 2, 1, 3, 1, nil, 1])
+        let a = n([Bloque(.encabezado, "Temas"), Bloque(.texto, " Uno  dos "), Bloque(.tarea, "ya", hecha: true), Bloque(.punto, "tres"), Bloque()])
+        #expect(a.extracto == "Uno dos\ntres" && a.limpia.bloques.count == 4 && !a.vacia && Nota(bloques: [Bloque()]).vacia && a.contiene("tres"))
+        #expect(Bloque.atajo("- uno")?.clase == .punto && Bloque.atajo("12. uno")?.resto == "uno" && Bloque.atajo("2026. uno") == nil && Bloque.atajo("-uno") == nil && Bloque.atajo("---")?.clase == .separador)
+    }
+
+    @Test func elArbolNoSePierdeNada() {
+        let d = Nota(titulo: "Docencia"), v = Nota(titulo: "Viajes", plegada: true)
+        let m = Nota(titulo: "Memoria", madre: d.id), l = Nota(titulo: "Lisboa", madre: v.id), h = Nota(titulo: "Huérfana", madre: UUID()), x = Nota(titulo: "Anexo", madre: m.id)
+        #expect(Rama.visibles([m, l, d, v, h, x]).map { "\($0.nivel)\($0.nombre)" } == ["0Docencia", "1Memoria", "2Anexo", "0Huérfana", "0Viajes"])
+        #expect(Rama.descendencia(d.id, en: [m, l, d, v, h, x]) == [d.id, m.id, x.id])
+        var a = Nota(titulo: "A"), b = Nota(titulo: "B", madre: a.id); a.madre = b.id
+        #expect(Set(Rama.visibles([a, b]).map(\.nota)) == [a.id, b.id])
+        b.madre = nil
+        #expect(Rama.visibles([a, b]).map(\.nombre) == ["B", "A"])
+    }
+
+    @Test func elVinculoReconoceLoSuyo() {
+        let c = r.l("Casa"), dia = r.ahora
+        var e = Elemento(id: "base|123", tipo: .evento, titulo: "Tutorías", coleccion: c, inicio: dia); e.repetido = true
+        var otro = e; otro.id = "base|456"; otro.inicio = dia.addingTimeInterval(7 * 86400)
+        let uno = Vinculo(e, externo: "S"), serie = Vinculo(e, externo: "S", serie: true)
+        #expect(uno.es(e) && !uno.es(otro) && serie.es(e) && serie.es(otro) && uno.local == "base")
+        var r2 = r.r("rec", "Casa"); r2.externo = "X"
+        var v = Vinculo(r2)
+        r2.id = "nuevo"
+        #expect(v.es(r2) && !v.es(e))
+        r2.titulo = "Otro"
+        #expect(v.alDia(r2) && v.local == "nuevo" && v.titulo == "Otro" && !v.alDia(r2))
+    }
+}

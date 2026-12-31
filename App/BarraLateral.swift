@@ -14,6 +14,8 @@ struct BarraLateral: View {
                 VStack(spacing: Self.hueco) { ForEach(Seccion.allCases) { boton($0) } }
                 if enCalendario {
                     CalendariosLista(agenda: modelo.agenda).transition(.identity)
+                } else if modelo.seccion == .notas {
+                    NotasBarra(modelo: modelo).transition(.identity)
                 } else {
                     ListasBarra(modelo: modelo, edicion: $edicion).transition(.identity)
                     EtiquetasBarra(modelo: modelo)
@@ -41,6 +43,9 @@ struct BarraLateral: View {
     private var marca: (quien: String, y: Double, alto: Double) {
         let r = modelo.recordatorios, n = Double(Seccion.allCases.count)
         let paso = ListasBarra.alto + ListasBarra.hueco, cima = n * (Self.alto + Self.hueco) - Self.hueco + Self.separacion + ListasBarra.cabecera + ListasBarra.hueco
+        if modelo.seccion == .notas, let p = modelo.cuaderno.pagina, let i = modelo.cuaderno.ramas.firstIndex(where: { $0.nota == p.id }) {
+            return (p.id.uuidString, cima + Double(i) * paso, ListasBarra.alto)
+        }
         if modelo.seccion == .recordatorios, case .filtro(let id) = r.vista, let i = r.filtros.lista.firstIndex(where: { $0.id == id }) {
             return (id.uuidString, cima + Double(i) * paso, ListasBarra.alto)
         }
@@ -52,9 +57,10 @@ struct BarraLateral: View {
     }
 
     private func boton(_ s: Seccion) -> some View {
-        let es = s == modelo.seccion && (s != .recordatorios || modelo.recordatorios.vista == .todo)
+        let es = s == modelo.seccion && (s != .recordatorios || modelo.recordatorios.vista == .todo) && (s != .notas || modelo.cuaderno.pagina == nil)
         return Button {
             if s == .recordatorios { modelo.recordatorios.ver(.todo) }
+            if s == .notas, modelo.seccion == .notas { modelo.cuaderno.cerrar() }
             modelo.ir(a: s)
         } label: {
             HStack(spacing: 11) {

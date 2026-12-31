@@ -60,6 +60,7 @@ struct DetalleCampos: View {
             .disabled(!e.modificable)
             // Fuera del grupo: aunque la lista no deje escribir, sus enlaces se abren.
             NotasCaja(texto: Binding(get: { e.notas ?? "" }, set: { t in r.editar { $0.notas = t.isEmpty ? nil : t } }), enlaces: e.enlaces, editable: e.modificable).id(e.id).llega(8, e.id, enFicha)
+            NotasDeFicha(e: e).llega(8, e.id, enFicha)
             HStack {
                 Button("Eliminar") { enFicha == nil ? r.eliminar(e) : modelo.eliminarDetalle(e) }.buttonStyle(.peligro).disabled(!e.modificable)
                 Spacer()

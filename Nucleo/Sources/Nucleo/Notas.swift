@@ -34,6 +34,18 @@ public enum Notas {
         return salida
     }
 
+    /// Dónde está cada enlace dentro del texto.
+    public static func trozos(_ texto: String) -> [(sitio: NSRange, enlace: URL)] {
+        let t = texto as NSString
+        var desde = 0
+        return hallar(texto).compactMap { s, u in
+            let r = t.range(of: s, range: NSRange(location: desde, length: t.length - desde))
+            guard r.location != NSNotFound else { return nil }
+            desde = NSMaxRange(r)
+            return (r, u)
+        }
+    }
+
     private static let patron = try! NSRegularExpression(pattern: #"(?<![\w@/.])(?:https?://|www\.)[^\s<>"'«»]+"#, options: .caseInsensitive)
 
     private static func hallar(_ texto: String) -> [(String, URL)] {

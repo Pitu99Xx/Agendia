@@ -4,12 +4,15 @@ import Observation
 import SwiftUI
 
 enum Seccion: String, CaseIterable, Identifiable {
-    case hoy = "Hoy", calendario = "Calendario", recordatorios = "Recordatorios", pruebas = "Pruebas"
+    case hoy = "Hoy", calendario = "Calendario", recordatorios = "Recordatorios", notas = "Notas", pruebas = "Pruebas"
     var id: Self { self }
     var icono: String {
-        switch self { case .hoy: "sun.max"; case .calendario: "calendar"; case .recordatorios: "list.bullet"; case .pruebas: "checklist" }
+        switch self { case .hoy: "sun.max"; case .calendario: "calendar"; case .recordatorios: "list.bullet"; case .notas: "note.text"; case .pruebas: "checklist" }
     }
 }
+
+/// La página a la que se vincula lo que se va a crear.
+enum NotaElegida: Equatable { case pagina(UUID), nueva(String) }
 
 @MainActor @Observable
 final class Modelo {
@@ -17,6 +20,7 @@ final class Modelo {
     let cuenta = Cuenta()
     let agenda: Agenda
     let recordatorios: Recordatorios
+    let cuaderno = Cuaderno()
     let periodos = Periodos()
     let alarmas = Alarmas()
     let nacimiento = Nacimiento()
@@ -67,6 +71,12 @@ final class Modelo {
         }
         agenda.alCambiar = { [weak self] in Task { await self?.cargarDia() } }
         planificador.modelo = self
+        cuaderno.avisar = { [weak self] in self?.mostrar($0) }
+        cuaderno.externo = { [fuente] in fuente.externo(de: $0) }
+        cuaderno.encontrar = { [recordatorios, fuente] v in
+            if v.tipo == .recordatorio, let r = recordatorios.encontrar(v) { return r }
+            return fuente.encontrar(v).flatMap { recordatorios.oculto($0) ? nil : $0 }
+        }
         alarmas.completar = { [weak self] e in if !e.hecho { self?.completar(e) } }
     }
 
@@ -97,6 +107,7 @@ final class Modelo {
         agenda.refrescar()
         await recordatorios.recargar()
         await cargarDia()
+        cuaderno.resolver()
         // Después de los otros permisos: que macOS no pregunte dos cosas a la vez.
         if permisos.completos, fuente === mac { meteo.refrescar() }
     }
@@ -111,6 +122,7 @@ final class Modelo {
         leido = elementos
         leidoHoy = deHoy
         armar(.suave, pedida)
+        cuaderno.resolver()
     }
 
     private func leer(_ d: Date) async -> [Elemento] { await fuente.elementos(del: d).filter { !recordatorios.oculto($0) }.sinRepetidos }
@@ -121,6 +133,7 @@ final class Modelo {
         if nuevo != dia { withAnimation(curva) { dia = nuevo; planificador.actualizar(nuevo) } }
         let h = Calendar.current.isDateInToday(nuevo.fecha) ? nuevo : leidoHoy.map { vestir($0, .now) } ?? hoy
         if h != hoy { hoy = h }
+        cuaderno.hoy = hoy.conHora + hoy.todoElDia + hoy.sinHora
         quedan = hoy.pendientes(ahora: .now)
     }
 
@@ -142,6 +155,7 @@ final class Modelo {
         leido = leido.map { $0.id == nuevo.id ? nuevo : $0 }
         leidoHoy = leidoHoy?.map { $0.id == nuevo.id ? nuevo : $0 }
         armar(.vivo)
+        cuaderno.resolver()
     }
 
     /// Bajar en la barra lateral trae el contenido desde abajo; subir, desde arriba.
@@ -152,9 +166,16 @@ final class Modelo {
         if seccion == .hoy { cerrarDetalle() }
         if nueva == .recordatorios { recordatorios.asentar() }
         if seccion == .recordatorios { recordatorios.guardarYa() }
+        if seccion == .notas { cuaderno.dejar() }
         sentidoSeccion = orden.firstIndex(of: nueva)! > orden.firstIndex(of: seccion)! ? 1 : -1
         llegadas[nueva] = (abs(llegadas[nueva] ?? 0) + 1) * sentidoSeccion
         seccion = nueva
+    }
+
+    /// Desde un evento, un recordatorio o la búsqueda.
+    func abrirNota(_ id: UUID) {
+        ir(a: .notas)
+        cuaderno.abrir(id)
     }
 
     /// Una lista de la barra lateral. Pulsarla otra vez vuelve a enseñarlas todas.
@@ -239,10 +260,12 @@ final class Modelo {
         recordatorios.anexos.usar(usuario: u, nube: u.map { Nube(cuenta: cuenta, usuario: $0) })
         recordatorios.apartados.usar(usuario: u, nube: u.map { Nube(cuenta: cuenta, usuario: $0) })
         recordatorios.filtros.usar(usuario: u, nube: u.map { Nube(cuenta: cuenta, usuario: $0) })
+        cuaderno.usar(usuario: u, nube: u.map { Nube(cuenta: cuenta, usuario: $0) })
     }
     func sincronizar() {
         periodos.sincronizar()
         recordatorios.anexos.sincronizar(); recordatorios.apartados.sincronizar(); recordatorios.filtros.sincronizar()
+        cuaderno.paginas.sincronizar()
     }
 
     // MARK: Crear y buscar
@@ -253,18 +276,30 @@ final class Modelo {
         agenda.cerrarFicha()
         recordatorios.guardarYa()
         nacimiento.olvidar()
+        cuaderno.dejar()
         comando = c
+    }
+    /// ⌘N y el «+»: en Notas, una página; en lo demás, un evento o un recordatorio.
+    func crearLoSuyo() {
+        guard seccion == .notas else { return abrir(.crear("")) }
+        guard comando == nil else { return }
+        cuaderno.crear(desde: cuaderno.pagina == nil ? BarraComando.marco(self, zona.size).offsetBy(dx: zona.minX, dy: zona.minY) : nil)
     }
     func cerrarComando() { comando = nil }
 
     /// Crea y cierra el panel, que vuela hasta lo que acaba de nacer. Si no está a la vista, lo dice y ofrece ir.
     /// Devuelve qué ha fallado, si algo falla.
-    func crear(_ e: Elemento, etiquetas: [String] = [], alarma: Bool = false) async -> String? {
+    func crear(_ e: Elemento, etiquetas: [String] = [], alarma: Bool = false, nota: NotaElegida? = nil) async -> String? {
         nacimiento.olvidar()
         let hecho: Elemento
         do {
             hecho = e.tipo == .recordatorio ? try recordatorios.crear(e, etiquetas: etiquetas, alarma: alarma) : try agenda.crear(e)
         } catch { return error.localizedDescription }
+        switch nota {
+        case .pagina(let id): cuaderno.vincular(id, con: cuaderno.vinculo(hecho, serie: hecho.repetido || e.repeticion.ritmo != .nunca))
+        case .nueva(let t): cuaderno.crear(titulo: t.isEmpty ? e.titulo : t, vinculo: cuaderno.vinculo(hecho, serie: hecho.repetido || e.repeticion.ritmo != .nunca), abriendo: false)
+        case nil: break
+        }
         nacimiento.id = hecho.id
         if e.tipo != .recordatorio { agenda.refrescar() }
         await cargarDia()
@@ -298,14 +333,17 @@ final class Modelo {
                 guard let c = agenda.calendarioPropuesto else { throw ErrorAgenda.sinCalendario }
                 let a = recordatorios.anexo(e)
                 let n = try agenda.crear(e.comoEvento(en: c, minutos: a?.minutos ?? 30, subtareas: a?.subtareas.map(\.texto) ?? [], ahora: .now))
-                recordatorios.eliminar(e, "Convertido en evento, en \(c.nombreVisible)") { [self] in _ = try? fuente.borrar(n, alcance: .este); agenda.refrescar() }
+                cuaderno.traspasar(de: e, a: n)
+                recordatorios.eliminar(e, "Convertido en evento, en \(c.nombreVisible)") { [self] in cuaderno.traspasar(de: n, a: e); _ = try? fuente.borrar(n, alcance: .este); agenda.refrescar() }
             } else {
                 guard let l = recordatorios.habitual else { throw ErrorAgenda.sinLista }
                 let n = try recordatorios.crear(e.comoRecordatorio(en: l))
                 agenda.cerrarFicha(descartar: true); agenda.soltar()
                 let volver: (@MainActor () throws -> Void)?
                 do { volver = try fuente.borrar(e, alcance: .este) } catch { try? recordatorios.quitar(n); throw error }
+                cuaderno.traspasar(de: e, a: n)
                 mostrar(Aviso(texto: "Convertido en recordatorio, en \(l.nombre)", deshacer: { [self] in
+                    cuaderno.traspasar(de: n, a: e)
                     try volver?(); try recordatorios.quitar(n); agenda.refrescar()
                     Task { await cargarDia() }
                 }))

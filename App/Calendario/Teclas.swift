@@ -31,6 +31,7 @@ struct Teclas: ViewModifier {
 
     private static func tecla(_ ev: NSEvent, _ modelo: Modelo) -> Bool {
         let agenda = modelo.agenda, enCalendario = modelo.seccion == .calendario
+        if modelo.seccion == .notas, modelo.comando == nil, ev.window?.isKeyWindow == true, ev.window?.attachedSheet == nil, let si = teclaDeNotas(ev, modelo) { return si }
         guard ev.modifierFlags.isDisjoint(with: [.command, .option, .control]), ev.window?.isKeyWindow == true, ev.window?.attachedSheet == nil, agenda.pregunta == nil else { return false }
         // Con el panel de crear o de buscar, solo son nuestras Esc y, al buscar, las flechas.
         if let c = modelo.comando {
@@ -46,7 +47,7 @@ struct Teclas: ViewModifier {
             return true
         }
         // Una «n» suelta crea, si no se está escribiendo.
-        if ev.charactersIgnoringModifiers == "n", !ev.isARepeat, agenda.edicion == nil, !(ev.window?.firstResponder is NSText), modelo.seccion != .pruebas { modelo.abrir(.crear("")); return true }
+        if ev.charactersIgnoringModifiers == "n", !ev.isARepeat, agenda.edicion == nil, !(ev.window?.firstResponder is NSText), modelo.seccion != .pruebas { modelo.crearLoSuyo(); return true }
         // En Hoy, la «p» abre y cierra la planificación.
         if modelo.seccion == .hoy, !(ev.window?.firstResponder is NSText) {
             if ev.charactersIgnoringModifiers == "p" { if !ev.isARepeat { modelo.planificador.alternar() }; return true }
@@ -78,6 +79,40 @@ struct Teclas: ViewModifier {
 }
 
 private extension Teclas {
+    /// Con bloques elegidos, y los atajos para moverlos. Sin respuesta, la tecla sigue su camino.
+    static func teclaDeNotas(_ ev: NSEvent, _ modelo: Modelo) -> Bool? {
+        let k = modelo.cuaderno, m = ev.modifierFlags.intersection([.command, .option, .control, .shift])
+        guard k.pagina != nil else { return nil }
+        if ev.keyCode == 53, m.isEmpty { k.escapar(); return true }
+        if m == [.command, .shift], ev.keyCode == 125 || ev.keyCode == 126 {
+            let ids: Set<UUID> = if case .bloque(let id) = k.activo { [id] } else { k.elegidos }
+            guard !ids.isEmpty else { return nil }
+            k.mover(ids, ev.keyCode == 125 ? 1 : -1)
+            return true
+        }
+        guard !(ev.window?.firstResponder is NSText) else { return nil }
+        // Que una letra suelta no cree nada mientras se está en una página.
+        guard !k.elegidos.isEmpty else { return m.isEmpty && ev.charactersIgnoringModifiers == "n" ? false : nil }
+        if m == .command {
+            switch ev.charactersIgnoringModifiers {
+            case "c": k.copiar()
+            case "x": k.copiar(); k.eliminarElegidos()
+            case "a": k.elegirTodo()
+            default: return nil
+            }
+            return true
+        }
+        guard m.isEmpty || m == .shift else { return nil }
+        switch ev.keyCode {
+        case 125: k.moverEleccion(1, alargando: m == .shift)
+        case 126: k.moverEleccion(-1, alargando: m == .shift)
+        case 51, 117: if !ev.isARepeat { k.eliminarElegidos() }
+        case 36, 76: k.escribirElegido()
+        default: return nil
+        }
+        return true
+    }
+
     static func teclaDeLista(_ ev: NSEvent, _ modelo: Modelo) -> Bool {
         let r = modelo.recordatorios
         if ev.keyCode == 53 { r.escapar(); return true }
@@ -99,17 +134,19 @@ struct Atajos: View {
     let modelo: Modelo
 
     var body: some View {
-        let agenda = modelo.agenda, planifica = modelo.seccion == .hoy && modelo.planificador.activo
+        let agenda = modelo.agenda, k = modelo.cuaderno, enNotas = modelo.seccion == .notas, planifica = modelo.seccion == .hoy && modelo.planificador.activo
         // En Hoy también se cambian eventos: se deshace lo último que se ha anunciado.
         let enCalendario = modelo.seccion == .calendario, deEvento = enCalendario || modelo.seccion == .hoy && agenda.aviso?.deshacer != nil
         Group {
             Button("Hoy") { enCalendario ? agenda.ir(a: Almanaque.hoy) : modelo.ir(aDia: .now) }.keyboardShortcut("t")
-            Button("Deshacer") { planifica ? modelo.planificador.deshacer() : deEvento ? agenda.deshacer() : modelo.recordatorios.deshacer() }.keyboardShortcut("z")
-                .disabled(planifica ? !modelo.planificador.puedeDeshacer : deEvento ? !agenda.puedeDeshacer || agenda.edicion != nil : !modelo.recordatorios.puedeDeshacer)
-            Button("Crear") { modelo.abrir(.crear("")) }.keyboardShortcut("n")
+            Button("Deshacer") { enNotas ? (k.pagina == nil ? modelo.pulsarAviso() : k.deshacer()) : planifica ? modelo.planificador.deshacer() : deEvento ? agenda.deshacer() : modelo.recordatorios.deshacer() }.keyboardShortcut("z")
+                .disabled(enNotas ? k.pagina == nil && modelo.aviso?.deshacer == nil : planifica ? !modelo.planificador.puedeDeshacer : deEvento ? !agenda.puedeDeshacer || agenda.edicion != nil : !modelo.recordatorios.puedeDeshacer)
+            Button("Rehacer") { k.rehacer() }.keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!enNotas || k.pagina == nil)
+            Button("Buscar en la página") { k.buscar(k.busca ?? "") }.keyboardShortcut("f").disabled(!enNotas || k.pagina == nil)
+            Button("Crear") { modelo.crearLoSuyo() }.keyboardShortcut("n")
             Button("Buscar") { modelo.abrir(.buscar) }.keyboardShortcut("k")
-            Button("Anterior") { enCalendario ? agenda.avanzar(-1) : modelo.pasarDia(-7) }.keyboardShortcut(.leftArrow)
-            Button("Siguiente") { enCalendario ? agenda.avanzar(1) : modelo.pasarDia(7) }.keyboardShortcut(.rightArrow)
+            Button("Anterior") { enCalendario ? agenda.avanzar(-1) : modelo.pasarDia(-7) }.keyboardShortcut(.leftArrow).disabled(enNotas)
+            Button("Siguiente") { enCalendario ? agenda.avanzar(1) : modelo.pasarDia(7) }.keyboardShortcut(.rightArrow).disabled(enNotas)
             ForEach(Array(Agenda.Modo.allCases.enumerated()), id: \.offset) { i, m in
                 Button(m.rawValue) { modelo.ir(a: .calendario); agenda.ver(m) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
             }

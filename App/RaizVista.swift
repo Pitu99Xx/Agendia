@@ -59,12 +59,14 @@ struct DentroVista: View {
             hechas.insert(.calendario)
             try? await Task.sleep(for: .milliseconds(300))
             hechas.insert(.recordatorios)
+            hechas.insert(.notas)
         }
         .onChange(of: modelo.cuenta.sesion?.usuario, initial: true) { modelo.usarCuenta() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             modelo.sincronizar()
             Task { await modelo.cargar() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in modelo.cuaderno.guardarYa() }
     }
 
     @ViewBuilder private func contenido(_ s: Seccion) -> some View {
@@ -76,6 +78,8 @@ struct DentroVista: View {
             CalendarioVista(agenda: modelo.agenda, periodos: modelo.periodos)
         } else if s == .recordatorios {
             RecordatoriosVista(modelo: modelo)
+        } else if s == .notas {
+            NotasVista(modelo: modelo)
         } else {
             HoyVista()
         }

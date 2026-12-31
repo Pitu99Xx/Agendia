@@ -15,6 +15,8 @@ public struct Valor: Decodable, Sendable {
 public protocol Propio: Codable, Hashable, Identifiable, Sendable where ID == UUID {
     /// Dónde se guarda, dentro de lo de cada persona.
     static var coleccion: String { get }
+    /// En el Mac se guarda en un archivo propio, y no con las preferencias de la app.
+    static var enArchivo: Bool { get }
     static func antes(_ a: Self, _ b: Self) -> Bool
     var campos: [String: Any] { get }
     init?(id: UUID, campos: [String: Valor])
@@ -27,6 +29,8 @@ private struct Pagina: Decodable {
 }
 
 extension Propio {
+    public static var enArchivo: Bool { false }
+
     /// Lo que no se entiende se salta: un documento estropeado no debe esconder los demás.
     public static func leer(_ cuerpo: Data) throws -> (lista: [Self], siguiente: String?) {
         let p = try JSONDecoder().decode(Pagina.self, from: cuerpo)
