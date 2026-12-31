@@ -97,7 +97,7 @@ Páginas al estilo de Notion que pueden ir sueltas o vinculadas a un evento o a 
 | Relaciones entre bases, fórmulas, importar desde Notion | Después, si las echas en falta |
 | Edición simultánea entre varias personas | Solo si algún día se distribuye |
 
-**Por decidir en la 5.2:** guardar imágenes y archivos en Firebase [exige su plan de pago por uso](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024), con tarjeta. El texto no lo necesita.
+**Imágenes y archivos: en una carpeta de iCloud Drive** que se elige una vez. Se guarda una copia de cada archivo; el texto sigue en Firebase. Se descartó Firebase para los archivos porque [exige su plan de pago por uso](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024), con tarjeta. Dibujado en la página «Fase 5» de los [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD).
 
 ## Propuestas tras ver Anchor y Finalist
 
@@ -233,7 +233,7 @@ Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar 
 - **Fase 2, terminada** (31 de diciembre de 2026). Tres entregas probadas con los calendarios reales. La última: mes y año con periodos (guardados también en Firebase), ficha y selector de calendarios nuevos, calendarios agrupados por cuenta, desplazamiento lateral con el trackpad, vibraciones sutiles al pasar de día y barra lateral sin parpadeo. Tres detalles corregidos después, por volver a mirar: el icono, el sentido del desplazamiento en Hoy y el calendario en la ficha.
 - **Fase 3, terminada.** Listas, etiquetas, secciones, listas inteligentes, subtareas, avisos por lugar y «Que suene», probados en el Mac.
 - **Fase 4, versión 1.0, terminada.** Planificar el día, barra de menús, añadir desde cualquier app, «Unirse», «Notas o URL» en eventos y recordatorios, posponer, convertir, copiar y ocultar repetidos. La 1.0.1 añade el tiempo, los detalles al pulsar en Hoy y los lugares de Apple Maps.
-- **Fase 5.1, versión 1.1, por revisar.** Notas: páginas y subpáginas, menú «/», mover líneas, deshacer, buscar y vínculos con eventos y recordatorios. También trae el lugar en el calendario, ajustar el día y la hora con un clic al crear, y las listas de recordatorios por cuenta y con color.
+- **Fase 5.1, versión 1.1, terminada.** Notas: páginas y subpáginas, menú «/», mover líneas, deshacer, buscar y vínculos con eventos y recordatorios. También trae el lugar en el calendario, ajustar el día y la hora con un clic al crear, y las listas de recordatorios por cuenta y con color.
 - Lo que hay que probar en el Mac se acumula en [por-revisar.md](por-revisar.md).
 - **Borrar recordatorios y listas:** desaparecen al momento, pero se borran de verdad seis segundos después, al irse el aviso. Así «Deshacer» los deja intactos, con lo que Apple no permite copiar.
 - **Pruebas en las cuentas reales, superadas** (30 de diciembre de 2026). En Google, la universidad e iCloud se puede crear, mover, leer y borrar un evento; la marca de bloque se conserva y ni el identificador del Mac ni el del servidor cambian tras unos 25 segundos de sincronización. Crear, completar y borrar recordatorios funciona en iCloud.
