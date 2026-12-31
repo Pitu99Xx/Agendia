@@ -19,6 +19,8 @@ struct LienzoVista: View, Equatable {
     /// Lo que se ha cogido al empezar a arrastrar. `nada` es un hueco: se pinta un evento.
     @State private var cogido: Cogido?
     @State private var enBorde = false
+    @State private var bajo = Bajo()
+    @Environment(Modelo.self) private var modelo
     @State private var vertical = ScrollPosition()
     @Environment(\.accessibilityReduceMotion) private var quieto
     /// Los de todo el día no pueden comerse el calendario: a partir de aquí, se desplazan.
@@ -55,7 +57,9 @@ struct LienzoVista: View, Equatable {
                         .onContinuousHover(coordinateSpace: .named("horas")) { f in
                             let si = if !m.enMes, case .active(let p) = f, case .alargar = coger(p) { true } else { false }
                             if si != enBorde { enBorde = si }
+                            if case .active(let p) = f { bajo.e = p.x > m.margen ? tocado(p)?.0 : nil }
                         }
+                        .contextMenu { MenuBajo(modelo: modelo, bajo: bajo) }
                         .pointerStyle(enBorde ? .frameResize(position: .bottom) : nil)
                     lienzo.modifier(Hoja(agenda: agenda, m: m)).clipShape(Recorte(izquierda: m.margen))
                 }
@@ -292,12 +296,16 @@ struct LienzoVista: View, Equatable {
         return .nada
     }
 
+    private func tocado(_ p: CGPoint) -> (Elemento, String)? {
+        let q = punto(p)
+        return agenda.rejilla.piezas.last { aLaVista($0.dia) && marco($0).contains(q) && cabe($0) }.map { ($0.elemento, $0.id) }
+            ?? (m.enMes ? agenda.rejilla.barras.last { m.marco(dias: $0.desde...$0.hasta, linea: $0.hueco).contains(q) && cabe($0) }.map { ($0.elemento, $0.id) } : nil)
+    }
+
     private func tocar(_ p: CGPoint) {
         guard p.x > m.margen else { return agenda.soltar() }
-        let doble = NSEvent.esDobleClic, q = punto(p)
-        let tocado = agenda.rejilla.piezas.last { aLaVista($0.dia) && marco($0).contains(q) && cabe($0) }.map { ($0.elemento, $0.id) }
-            ?? (m.enMes ? agenda.rejilla.barras.last { m.marco(dias: $0.desde...$0.hasta, linea: $0.hueco).contains(q) && cabe($0) }.map { ($0.elemento, $0.id) } : nil)
-        if let (e, id) = tocado { return doble ? agenda.abrirFicha(e, en: id) : agenda.seleccionar(e, en: id) }
+        let doble = NSEvent.esDobleClic
+        if let (e, id) = tocado(p) { return doble ? agenda.abrirFicha(e, en: id) : agenda.seleccionar(e, en: id) }
         agenda.soltar()
         guard doble else { return }
         let dia = dia(p)

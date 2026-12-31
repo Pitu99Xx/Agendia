@@ -2,7 +2,7 @@ import EventKit
 import Nucleo
 
 enum ErrorAgenda: LocalizedError {
-    case noEsta, soloLectura, recordatorioPerdido, listaPerdida, listaCerrada, sinCuenta
+    case noEsta, soloLectura, recordatorioPerdido, listaPerdida, listaCerrada, sinCuenta, sinCalendario, sinLista
     var errorDescription: String? {
         switch self {
         case .noEsta: "Ese evento ya no está donde estaba. Puede que haya cambiado en otro dispositivo."
@@ -10,6 +10,8 @@ enum ErrorAgenda: LocalizedError {
         case .recordatorioPerdido: "Ese recordatorio ya no está. Puede que se haya borrado en otro dispositivo."
         case .listaPerdida: "Esa lista ya no está. Puede que se haya borrado en otro dispositivo."
         case .listaCerrada: "Esa lista no se puede cambiar."
+        case .sinCalendario: "No hay ningún calendario en el que se pueda escribir."
+        case .sinLista: "Primero crea una lista, con el «+» de la barra lateral."
         case .sinCuenta: "No hay ninguna cuenta en la que se pueda crear un calendario."
         }
     }

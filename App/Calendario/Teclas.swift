@@ -13,8 +13,8 @@ struct Teclas: ViewModifier {
             .onAppear {
                 guard escuchas.isEmpty else { return }
                 escuchas = [
-                    NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [modelo] ev in MainActor.assumeIsolated { Self.tecla(ev, modelo) } ? nil : ev },
-                    NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [modelo] ev in MainActor.assumeIsolated { Self.rueda(ev, modelo) } ? nil : ev },
+                    NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [modelo] ev in ev.window is NSPanel ? ev : MainActor.assumeIsolated { Self.tecla(ev, modelo) } ? nil : ev },
+                    NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [modelo] ev in ev.window is NSPanel ? ev : MainActor.assumeIsolated { Self.rueda(ev, modelo) } ? nil : ev },
                 ].compactMap { $0 }
             }
             .onDisappear { escuchas.forEach(NSEvent.removeMonitor); escuchas = [] }

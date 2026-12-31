@@ -57,125 +57,43 @@ struct CrearVista: View {
 
     // MARK: Lo que saldría
 
-    private struct Propuesta { var e: Elemento?; var coleccion: Coleccion?; var supuesto: String?; var cambia = false }
-
     private var colecciones: [Coleccion] { tipo == .evento ? modelo.agenda.editables : modelo.recordatorios.listas.filter(\.editable) }
 
-    /// Rellena lo que no se ha dicho: un evento necesita día y hora; un recordatorio, no.
     private func propuesta(_ f: Frase) -> Propuesta {
-        let cal = Calendar.current, ahora = Date.now, hoy = cal.startOfDay(for: ahora)
         let c = elegida[tipo] ?? f.coleccion ?? (tipo == .evento ? modelo.agenda.calendarioPropuesto : modelo.recordatorios.destino)
-        guard let c else { return Propuesta() }
-        var e = Elemento(id: "", tipo: tipo, titulo: f.titulo, coleccion: c)
-        e.prioridad = f.prioridad
-        var p = Propuesta(coleccion: c)
-        // Una hora que ya ha pasado es la de mañana.
-        let paso = f.inicio(cal, siNoHayDia: hoy).map { $0 < ahora } ?? false
-        let dia = f.dia ?? (f.empieza != nil && paso ? cal.date(byAdding: .day, value: 1, to: hoy)! : hoy)
-        func poner(_ m: Int) -> Date { cal.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: dia) ?? dia }
-        if tipo == .evento {
-            p.cambia = f.empieza == nil
-            if f.empieza == nil, otra {
-                e.sinHora = true; e.inicio = dia; e.fin = dia
-            } else {
-                let sola = cal.isDateInToday(dia) ? min(max(660, (cal.component(.hour, from: ahora) + 1) * 60), 1380) : 660, a = f.empieza ?? sola
-                e.inicio = poner(a); e.fin = poner(f.termina ?? min(a + 60, 1439)); e.zona = TimeZone.current.identifier
-            }
-            let texto = [f.dia == nil ? nombre(dia) : nil, f.empieza != nil ? nil : otra ? "Todo el día" : "\(e.inicio!.hora) – \(e.fin!.hora)"].compactMap { $0 }
-            p.supuesto = texto.isEmpty ? nil : texto.joined(separator: ", ")
-            e.lugar = lugar.trimmingCharacters(in: .whitespaces).isEmpty ? nil : lugar.trimmingCharacters(in: .whitespaces)
-        } else {
-            // En Hoy, lo que se apunta es para hoy si no se dice otra cosa.
-            let sinDia = f.dia == nil && f.empieza == nil && f.ritmo == .nunca, paraHoy = (modelo.seccion == .hoy) != otra
-            e.sinHora = f.empieza == nil
-            e.inicio = sinDia && !paraHoy ? nil : f.empieza.map(poner) ?? dia
-            p.cambia = sinDia
-            p.supuesto = f.dia != nil ? nil : sinDia ? (paraHoy ? "Hoy" : "Sin fecha") : nombre(dia)
-        }
-        // En un recordatorio todo va a las notas: Recordatorios no enseña el campo URL de otras apps.
-        if tipo == .evento { (e.notas, e.enlace) = Notas.separar(notas, antes: nil) } else { e.notas = notas.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : notas }
-        e.repeticion = Repeticion(f.ritmo)
-        e.avisos = [avisoDe(e)].compactMap { $0 }
-        p.e = e
-        return p
-    }
-
-    private func avisoDe(_ e: Elemento) -> Int? {
-        if let aviso { return aviso }
-        guard e.inicio != nil else { return nil }
-        if tipo == .evento { return e.sinHora ? nil : 10 }
-        return e.sinHora ? nil : 0
+        // En Hoy, lo que se apunta es para hoy si no se dice otra cosa.
+        return Propuesta(f, tipo: tipo, en: c, otra: otra, paraHoy: modelo.seccion == .hoy, lugar: lugar, notas: notas, aviso: aviso)
     }
 
     private func nombre(_ d: Date) -> String { Cuando.texto(d, conHora: false, ahora: .now) }
 
     // MARK: Piezas
 
-    /// El texto se escribe en un campo normal; las marcas van dibujadas detrás, con las mismas letras invisibles.
     private func campo(_ f: Frase) -> some View {
-        let letra = Font.system(size: 22, weight: .bold)
-        return TextField("Qué y cuándo", text: $texto, prompt: Text("Escribe qué y cuándo").foregroundStyle(.tertiary), axis: .vertical)
-            .textFieldStyle(.plain).font(letra).lineLimit(1...4).focused($dentro)
-            .onSubmit(crear)
-            .background(alignment: .topLeading) {
-                marcado(f).font(letra).textRenderer(Senalador()).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
-            }
-            .padding(.horizontal, 6)
-    }
-
-    private func marcado(_ f: Frase) -> Text {
-        let t = texto as NSString
-        var salida = Text(verbatim: ""), p = 0
-        for m in f.marcas where m.upperBound <= t.length {
-            salida = Text("\(salida)\(Text(verbatim: t.substring(with: NSRange(location: p, length: m.lowerBound - p))))\(Text(verbatim: t.substring(with: NSRange(m))).customAttribute(Senal()))")
-            p = m.upperBound
-        }
-        return Text("\(salida)\(Text(verbatim: t.substring(from: p)))")
+        CampoFrase(texto: $texto, frase: f, pista: "Escribe qué y cuándo", letra: 22, dentro: $dentro, alEnviar: crear).padding(.horizontal, 6)
     }
 
     private func fichas(_ f: Frase, _ p: Propuesta) -> some View {
         Flujo(hueco: 8) {
             if texto.isEmpty {
                 ForEach(["Revisar informes mañana a las 17", "Comprar pan el viernes"], id: \.self) { t in
-                    Button { texto = t; dentro = true } label: { gris(t) }.buttonStyle(.plain).transition(.ficha)
+                    Button { texto = t; dentro = true } label: { FichaGris(texto: t) }.buttonStyle(.plain).transition(.ficha)
                 }
             } else {
-                if let d = f.dia { ficha("calendar", nombre(d)) }
-                if let a = f.empieza { ficha("clock", tipo == .evento ? "\(reloj(a)) – \(reloj(f.termina ?? min(a + 60, 1439)))" : reloj(a)) }
-                if f.ritmo != .nunca { ficha("repeat", f.ritmo.nombre) }
-                if elegida[tipo] == nil, let c = f.coleccion { ficha("list.bullet", c.nombreVisible) }
+                if let d = f.dia { FichaEntendida(icono: "calendar", texto: nombre(d)) }
+                if f.empieza != nil { FichaEntendida(icono: "clock", texto: f.horas(tipo)) }
+                if f.ritmo != .nunca { FichaEntendida(icono: "repeat", texto: f.ritmo.nombre) }
+                if elegida[tipo] == nil, let c = f.coleccion { FichaEntendida(icono: "list.bullet", texto: c.nombreVisible) }
                 if tipo == .recordatorio {
-                    if f.prioridad != .ninguna { ficha("flag", f.prioridad.nombre) }
-                    ForEach(f.etiquetas, id: \.self) { ficha("tag", $0) }
+                    if f.prioridad != .ninguna { FichaEntendida(icono: "flag", texto: f.prioridad.nombre) }
+                    ForEach(f.etiquetas, id: \.self) { FichaEntendida(icono: "tag", texto: $0) }
                 }
                 if let s = p.supuesto {
-                    Button { otra.toggle() } label: { gris(s, cambia: p.cambia) }.buttonStyle(.plain).disabled(!p.cambia).transition(.ficha)
+                    Button { otra.toggle() } label: { FichaGris(texto: s, cambia: p.cambia) }.buttonStyle(.plain).disabled(!p.cambia).transition(.ficha)
                         .help(p.cambia ? "Pulsa para cambiarlo, o escríbelo" : "Es lo que se entiende si no dices otra cosa")
                 }
             }
         }
-    }
-
-    private func reloj(_ m: Int) -> String { String(format: "%d:%02d", m / 60, m % 60) }
-
-    private func ficha(_ icono: String, _ t: String) -> some View {
-        HStack(spacing: 7) {
-            Image(systemName: icono).font(.system(size: 12, weight: .semibold))
-            Rueda(t)
-        }
-        .font(.system(size: 14, weight: .semibold)).foregroundStyle(.tint).lineLimit(1)
-        .padding(.leading, 10).padding(.trailing, 13).frame(height: 32)
-        .background(Color.ficha, in: .capsule)
-        .transition(.ficha)
-    }
-
-    private func gris(_ t: String, cambia: Bool = false) -> some View {
-        HStack(spacing: 6) {
-            Rueda(t)
-            if cambia { Image(systemName: "arrow.left.arrow.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary) }
-        }
-        .font(.system(size: 14, weight: .medium)).lineLimit(1)
-        .padding(.horizontal, 13).frame(height: 32).background(Color.marca, in: .capsule).contentShape(.capsule)
     }
 
     @ViewBuilder private func filas(_ f: Frase, _ p: Propuesta) -> some View {
@@ -257,25 +175,4 @@ struct CrearVista: View {
 
 extension AnyTransition {
     static var ficha: AnyTransition { .scale(scale: 0.8).combined(with: .opacity) }
-}
-
-/// Marca un trozo de texto como entendido.
-private struct Senal: TextAttribute {}
-
-/// No pinta las letras, solo el fondo de lo señalado.
-private struct Senalador: TextRenderer {
-    var displayPadding: EdgeInsets { EdgeInsets(top: 4, leading: 5, bottom: 4, trailing: 5) }
-    func draw(layout: Text.Layout, in c: inout GraphicsContext) {
-        for linea in layout {
-            var trozo: CGRect?
-            func pintar() {
-                if let r = trozo { c.fill(Path(roundedRect: r.insetBy(dx: -3, dy: 0), cornerRadius: 7), with: .color(.accentColor.opacity(0.17))) }
-                trozo = nil
-            }
-            for run in linea {
-                if run[Senal.self] == nil { pintar() } else { trozo = trozo.map { $0.union(run.typographicBounds.rect) } ?? run.typographicBounds.rect }
-            }
-            pintar()
-        }
-    }
 }

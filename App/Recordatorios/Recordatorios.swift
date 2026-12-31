@@ -87,7 +87,9 @@ final class Recordatorios {
     var filtro: Filtro? { if let borrador { borrador } else if case .filtro(let id) = vista { filtros.lista.first { $0.id == id } } else { nil } }
     var listaActual: Coleccion? { listas.first { $0.id == lista } }
     /// Dónde irá lo que se cree.
-    var destino: Coleccion? { listaActual ?? listas.first { $0.id == fuente.listaHabitual?.id } ?? listas.first(where: \.editable) }
+    var destino: Coleccion? { listaActual ?? habitual }
+    /// La que el Mac usa si no se dice otra.
+    var habitual: Coleccion? { listas.first { $0.id == fuente.listaHabitual?.id } ?? listas.first(where: \.editable) }
     var puedeDeshacer: Bool { aviso?.deshacer != nil }
     /// Las secciones de la lista que se está viendo, si se está ordenando por ellas.
     var secciones: [Apartado] { orden == .lista && borrador == nil ? listaActual.map(apartados(de:)) ?? [] : [] }
@@ -363,7 +365,27 @@ final class Recordatorios {
         return n
     }
 
-    func eliminar(_ e: Elemento) {
+    /// Cambia la hora o el día sin elegirlo, y dice hasta cuándo.
+    func posponer(_ e: Elemento, _ cambio: (Elemento) -> Elemento) {
+        guard e.modificable else { return avisar("Esa lista es de solo lectura.") }
+        guardarYa(); zanjar()
+        guard let antes = vivo(e.id) else { return }
+        do {
+            let n = try withAnimation(.suave) { let n = try sustituir(antes, por: cambio(antes)); componer(); return n }
+            alCambiar()
+            mostrar(Aviso(texto: "Pospuesto: \(Cuando.texto(n.inicio ?? .now, conHora: !n.sinHora, ahora: .now).lowercased())") { [self] in try sustituir(n, por: antes); componer() })
+        } catch { fallar(error) }
+    }
+
+    /// Lo borra ya, sin preguntar ni avisar.
+    func quitar(_ e: Elemento) throws {
+        try fuente.borrarRecordatorio(e)
+        cambios += 1
+        withAnimation(.suave) { todos.removeAll { $0.id == e.id }; if seleccion == e.id { tomar(nil) }; componer() }
+        alCambiar()
+    }
+
+    func eliminar(_ e: Elemento, _ texto: String = "Recordatorio eliminado", alVolver: @escaping @MainActor () -> Void = {}) {
         guard e.modificable else { return avisar("Esa lista es de solo lectura.") }
         guardarYa()
         let visibles = lineas.compactMap { $0.elemento?.id }, i = visibles.firstIndex(of: e.id) ?? 0
@@ -371,7 +393,7 @@ final class Recordatorios {
         aplazar(Borrado(ids: [e.id]) { [self] in
             try fuente.borrarRecordatorio(e)
             anexos.lista.filter { $0.es(de: e) }.forEach { anexos.borrar($0) }
-        }, "Recordatorio eliminado", vecino: e.id == seleccion ? vecino : seleccion) { [self] in tomar(e.id) }
+        }, texto, vecino: e.id == seleccion ? vecino : seleccion) { [self] in alVolver(); tomar(e.id) }
     }
 
     func eliminarSeleccion() { if let e = edicion { eliminar(e) } }

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct RaizVista: View {
     @Environment(Modelo.self) private var modelo
+    @Environment(\.openWindow) private var abrir
 
     var body: some View {
         ZStack {
@@ -15,7 +16,7 @@ struct RaizVista: View {
         }
         .animation(.amplio, value: modelo.cuenta.sesion?.usuario)
         .animation(.amplio, value: modelo.cuenta.estado == .abriendo)
-        .task { await modelo.cuenta.abrir() }
+        .onAppear { modelo.traerVentana = { NSApp.activate(); abrir(id: "principal") }; modelo.vivir() }
     }
 }
 
@@ -58,13 +59,11 @@ struct DentroVista: View {
             try? await Task.sleep(for: .milliseconds(300))
             hechas.insert(.recordatorios)
         }
-        .task { await modelo.vigilarCambios() }
         .onChange(of: modelo.cuenta.sesion?.usuario, initial: true) { modelo.usarCuenta() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             modelo.sincronizar()
             Task { await modelo.cargar() }
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in modelo.recordatorios.terminar() }
     }
 
     @ViewBuilder private func contenido(_ s: Seccion) -> some View {

@@ -180,6 +180,7 @@ private struct ListaVista: View {
             Button(nombre) { cambiar(e, r) { $0.pasar(al: cal.date(byAdding: .day, value: n, to: hoy)!) } }
         }
         if e.inicio != nil { Button("Quitar la fecha") { cambiar(e, r) { $0.pasar(al: nil) } } }
+        if !e.hecho { MenuPosponer(recordatorios: r, e: e, conDias: false) }
         Divider()
         Menu("Lista") { ForEach(r.listas.filter(\.editable)) { l in Button(l.nombre) { cambiar(e, r) { $0.coleccion = l } }.disabled(l.id == e.coleccion.id) } }
         if case let s = r.apartados(de: e.coleccion), !s.isEmpty {
@@ -193,6 +194,7 @@ private struct ListaVista: View {
         }
         Menu("Prioridad") { ForEach(Prioridad.allCases, id: \.self) { p in Button(p.nombre) { cambiar(e, r) { $0.prioridad = p } }.disabled(p == e.prioridad) } }
         Divider()
+        if e.convertible { Button("Convertir en evento") { modelo.convertir(e) } }
         Button("Eliminar", role: .destructive) { r.eliminar(e) }
     }
 

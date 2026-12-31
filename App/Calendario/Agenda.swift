@@ -86,7 +86,7 @@ final class Agenda {
 
     func recargar() {
         calendarios = fuente.colecciones().filter { $0.tipo == .calendario }
-        elementos = fuente.eventos(desde: Almanaque.actual.fecha(rango.lowerBound), hasta: Almanaque.actual.fecha(rango.upperBound + 1)).filter { !ocultos.contains($0.coleccion.id) }
+        elementos = fuente.eventos(desde: Almanaque.actual.fecha(rango.lowerBound), hasta: Almanaque.actual.fecha(rango.upperBound + 1)).filter { !ocultos.contains($0.coleccion.id) }.sinRepetidos
         if let s = seleccion {
             let vivo = elementos.first { $0.id == s.elemento.id }
             seleccion = vivo.map { ($0, s.pieza) }
@@ -361,7 +361,7 @@ final class Agenda {
     func paraBuscar() -> [Elemento] {
         let cal = Calendar.current, ahora = Date.now
         let todos = fuente.eventos(desde: cal.date(byAdding: .year, value: -1, to: ahora)!, hasta: cal.date(byAdding: .year, value: 1, to: ahora)!)
-            .filter { !ocultos.contains($0.coleccion.id) && $0.inicio != nil }
+            .filter { !ocultos.contains($0.coleccion.id) && $0.inicio != nil }.sinRepetidos
         let vienen = todos.filter { ($0.fin ?? $0.inicio!) >= ahora }.sorted { $0.inicio! < $1.inicio! }
         var series = Set<Substring>()
         return (vienen + todos.filter { ($0.fin ?? $0.inicio!) < ahora }.sorted { $0.inicio! > $1.inicio! }).filter { !$0.repetido || series.insert($0.id.prefix { $0 != "|" }).inserted }

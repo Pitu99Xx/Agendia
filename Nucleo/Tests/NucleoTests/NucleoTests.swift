@@ -550,3 +550,41 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         #expect(v == a && !a.vacio)
     }
 }
+
+@Suite struct ResumenTests {
+    let cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Madrid")!; return c }()
+    func f(_ h: Int, _ m: Int = 0, dia: Int = 30) -> Date { cal.date(from: DateComponents(year: 2026, month: 12, day: dia, hour: h, minute: m))! }
+    func c(_ id: String, _ cuenta: String, _ t: Coleccion.Tipo = .calendario, editable: Bool = true) -> Coleccion { Coleccion(id: id, nombre: id, cuenta: cuenta, tipo: t, tinte: Tinte(rojo: 0, verde: 0, azul: 0), editable: editable) }
+    func ev(_ t: String, _ a: Date, _ b: Date, _ k: Coleccion) -> Elemento { Elemento(id: t + k.id, tipo: .evento, titulo: t, coleccion: k, inicio: a, fin: b) }
+
+    @Test func barraDeMenus() {
+        let k = c("A", "1"), d = Dia(fecha: f(0), elementos: [ev("Reunión de departamento", f(10), f(11, 30), k), ev("Pádel", f(18), f(19), k)], calendario: cal)
+        #expect(d.rotulo(f(11, 5)) == "Reunión · 25 min")
+        #expect(d.rotulo(f(12)) == nil && d.rotulo(f(17, 48)) == "Pádel · en 12 min" && d.rotulo(f(17, 0)) == "Pádel · en 1 h")
+        #expect(d.proximos(f(11, 5)).map(\.titulo) == ["Pádel"] && d.proximos(f(20)).isEmpty)
+        #expect("Electroencefalografía".corto() == "Electroencefalogr…" && "Comida con Marta".corto() == "Comida con Marta" && "Ir a por el pan de Lucía y Juan".corto() == "Ir a por el pan")
+    }
+
+    @Test func repetidosEnVariasCuentas() {
+        let a = c("A", "1", editable: false), b = c("B", "2"), a2 = c("A2", "1")
+        let x = ev("Sesión clínica", f(9), f(10), a), y = ev("sesion clinica ", f(9), f(10), b), z = ev("Sesión clínica", f(9), f(11), b)
+        #expect([x, y, z].sinRepetidos.map(\.id) == [y.id, z.id])
+        let dos = [ev("Visita", f(9), f(10), a), ev("Visita", f(9), f(10), a2)]
+        #expect(dos.sinRepetidos == dos)
+    }
+
+    @Test func posponerYConvertir() {
+        let l = c("L", "i", .lista), k = c("K", "i")
+        var r = Elemento(id: "r", tipo: .recordatorio, titulo: "Llamar", coleccion: l, inicio: f(9)); r.avisos = [0]; r.notas = "Con calma"
+        #expect(r.pospuesto(15, ahora: f(8), cal).inicio == f(9, 15) && r.pospuesto(15, ahora: f(12, 3), cal).inicio == f(12, 18))
+        let s = Elemento(id: "s", tipo: .recordatorio, titulo: "Pan", coleccion: l, inicio: f(0), sinHora: true), p = s.pospuesto(240, ahora: f(12), cal)
+        #expect(p.inicio == f(16) && !p.sinHora && p.avisos == [0])
+        let e = r.comoEvento(en: k, minutos: 45, subtareas: ["Buscar el número"], ahora: f(8), cal)
+        #expect(e.tipo == .evento && e.fin == f(9, 45) && e.notas == "Con calma\n– Buscar el número" && e.id.isEmpty)
+        #expect(s.comoEvento(en: k, minutos: 30, subtareas: [], ahora: f(8), cal).sinHora)
+        var o = ev("Comida", f(14), f(15), k); o.lugar = "Casa Pepe"; o.enlace = URL(string: "https://ejemplo.es"); o.avisos = [10, 60]; o.repetido = true
+        let v = o.comoRecordatorio(en: l)
+        #expect(v.notas == "Casa Pepe\nhttps://ejemplo.es" && v.avisos == [10] && v.inicio == f(14) && v.fin == nil)
+        #expect(!o.copia(en: k).repetido && o.copia(en: k).lugar == "Casa Pepe")
+    }
+}

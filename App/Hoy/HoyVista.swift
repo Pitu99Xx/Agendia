@@ -429,7 +429,7 @@ struct FilaVista: View {
                     .onChanged { planificador.arrastrar(e, $0, desde: marco, enRejilla: true) }
                     .onEnded { _ in planificador.soltar() }, isEnabled: lapiz)
                 .onTapGesture { if en { planificador.escribir(p.id) } else { abrir() } }
-                .contextMenu { if en { menu(planificador) } }
+                .contextMenu { if en { menu(planificador) } else { MenuElemento(modelo: modelo, e: e) } }
                 .offset(x: m.minX)
             // El punto de color de la línea se estira y pasa a ser la barra de la ficha.
             punto(color, en, m.minX).opacity(lapiz ? 0 : 1)
@@ -467,12 +467,16 @@ struct FilaVista: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
-                    nombre(e, planificador).font(.system(size: en ? 14 : 15.5, weight: .semibold))
+                    HStack(spacing: 7) {
+                        nombre(e, planificador).font(.system(size: en ? (alto < 26 ? 12.5 : 14) : 15.5, weight: .semibold)).layoutPriority(1)
+                        // En una hora no cabe otra línea: lo que lleva dentro va al lado.
+                        if baja, !p.tareas.isEmpty { Text(debajo(e, en)).font(.system(size: 12)).opacity(0.65).lineLimit(1).transition(.opacity) }
+                    }
                     Text(debajo(e, en)).font(.system(size: en ? 12 : 13)).opacity(baja ? 0 : 0.65).lineLimit(1)
                 }
-                .padding(.top, en ? (baja ? max(0, (alto - 18) / 2) : 5) : 9)
+                .padding(.top, en ? (baja ? max(0, (alto - (alto < 26 ? 16 : 18)) / 2) : 5) : 9)
                 Spacer(minLength: 0)
-                cola(e, color, en).frame(height: en ? min(alto, 28) : 56).fixedSize(horizontal: true, vertical: false)
+                cola(e, color, en).frame(height: en ? (baja ? alto : 28) : 56).fixedSize(horizontal: true, vertical: false)
             }
             .padding(.leading, 18).padding(.trailing, 14)
             if abierta { lista.padding(.horizontal, 18).transition(.opacity) }

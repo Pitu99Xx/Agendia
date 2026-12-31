@@ -43,8 +43,14 @@ final class Modelo {
     @ObservationIgnored private var leido: [Elemento] = []
     private(set) var sentidoDia = 1
     private(set) var dia = Dia(fecha: .now, elementos: [])
+    /// El día de hoy, se esté viendo el que se esté viendo. Es lo que enseña la barra de menús.
+    private(set) var hoy = Dia(fecha: .now, elementos: [])
+    /// Trae la ventana delante, también si se había cerrado.
+    @ObservationIgnored var traerVentana: () -> Void = {}
     /// Lo que falta por hacer hoy, para la barra lateral.
     private(set) var quedan = 0
+    @ObservationIgnored private var leidoHoy: [Elemento]?
+    @ObservationIgnored private var vive = false
     private(set) var permisos = Permisos.actuales
 
     init(fuente otra: (any FuenteAgenda & FuenteRecordatorios)? = nil) {
@@ -62,6 +68,24 @@ final class Modelo {
         alarmas.completar = { [weak self] e in if !e.hecho { self?.completar(e) } }
     }
 
+    /// Lo que sigue en marcha aunque se cierre la ventana.
+    func vivir() {
+        guard !vive else { return }
+        vive = true
+        Task { await cuenta.abrir() }
+        Task { await vigilarCambios() }
+    }
+
+    /// A medianoche, quien estaba viendo hoy sigue viendo hoy.
+    func pasarMedianoche() {
+        let ayer = hoy.fecha
+        guard !Calendar.current.isDateInToday(ayer) else { return }
+        hoy = Dia(fecha: .now, elementos: [])
+        leidoHoy = nil
+        if fecha == ayer { ir(aDia: .now) }
+        Task { await cargar() }
+    }
+
     /// Se llama al abrir y cada vez que el Mac avisa de un cambio.
     func cargar() async {
         // Lo que se acaba de completar se queda un momento donde estaba.
@@ -76,15 +100,27 @@ final class Modelo {
     /// Al cambiar de día en Hoy basta con esto: el calendario no se toca.
     func cargarDia() async {
         let pedida = fecha
-        let elementos = await fuente.elementos(del: pedida).filter { !recordatorios.oculto($0) }
+        let esHoy = Calendar.current.isDateInToday(pedida)
+        let elementos = await leer(pedida), deHoy = esHoy ? nil : await leer(.now)
         // Si mientras tanto se ha cambiado de día, esta respuesta ya no sirve.
         guard pedida == fecha else { return }
         leido = elementos
+        leidoHoy = deHoy
         armar(.suave, pedida)
     }
 
+    private func leer(_ d: Date) async -> [Elemento] { await fuente.elementos(del: d).filter { !recordatorios.oculto($0) }.sinRepetidos }
+
     /// Reparte lo leído. Recordatorios no sabe cuánto dura nada ni conoce los bloques: eso lo pone Agendia.
     private func armar(_ curva: Animation, _ f: Date? = nil) {
+        let nuevo = vestir(leido, f ?? dia.fecha)
+        if nuevo != dia { withAnimation(curva) { dia = nuevo; planificador.actualizar(nuevo) } }
+        let h = Calendar.current.isDateInToday(nuevo.fecha) ? nuevo : leidoHoy.map { vestir($0, .now) } ?? hoy
+        if h != hoy { hoy = h }
+        quedan = hoy.pendientes(ahora: .now)
+    }
+
+    private func vestir(_ leido: [Elemento], _ f: Date) -> Dia {
         var bloques: [String: UUID] = [:]
         let vestidos = leido.map { e in
             guard e.tipo == .recordatorio, let a = recordatorios.anexo(e) else { return e }
@@ -93,17 +129,14 @@ final class Modelo {
             if !e.sinHora, let n = a.minutos { e.fin = e.inicio?.addingTimeInterval(Double(n) * 60) }
             return e
         }
-        let nuevo = Dia(fecha: f ?? dia.fecha, elementos: vestidos, bloques: bloques)
-        if nuevo != dia { withAnimation(curva) { dia = nuevo; planificador.actualizar(nuevo) } }
-        contar()
+        return Dia(fecha: f, elementos: vestidos, bloques: bloques)
     }
-
-    private func contar() { if Calendar.current.isDateInToday(dia.fecha) { quedan = dia.pendientes(ahora: .now) } }
 
     /// Se completa igual desde Hoy que desde Recordatorios.
     func completar(_ e: Elemento) {
         let nuevo = recordatorios.completar(e)
         leido = leido.map { $0.id == nuevo.id ? nuevo : $0 }
+        leidoHoy = leidoHoy?.map { $0.id == nuevo.id ? nuevo : $0 }
         armar(.vivo)
     }
 
@@ -185,6 +218,53 @@ final class Modelo {
             agenda.avisarDe(creado: hecho)
         }
         return nil
+    }
+
+    /// Lo escrito desde otra app. Devuelve cuándo ha quedado; si falla, lanza el motivo.
+    func apuntar(_ e: Elemento, etiquetas: [String]) async throws -> String {
+        let hecho = e.tipo == .recordatorio ? try recordatorios.crear(e, etiquetas: etiquetas) : try agenda.crear(e)
+        if e.tipo != .recordatorio { agenda.refrescar() }
+        await cargarDia()
+        return hecho.inicio.map { Cuando.texto($0, conHora: !hecho.sinHora, ahora: .now).lowercased() } ?? "sin fecha"
+    }
+
+    // MARK: Convertir y copiar
+
+    /// Un recordatorio pasa a ser un evento, y al revés. El original se borra; deshacer lo deja como estaba.
+    func convertir(_ e: Elemento) {
+        do {
+            if e.tipo == .recordatorio {
+                guard let c = agenda.calendarioPropuesto else { throw ErrorAgenda.sinCalendario }
+                let a = recordatorios.anexo(e)
+                let n = try agenda.crear(e.comoEvento(en: c, minutos: a?.minutos ?? 30, subtareas: a?.subtareas.map(\.titulo) ?? [], ahora: .now))
+                recordatorios.eliminar(e, "Convertido en evento, en \(c.nombreVisible)") { [self] in _ = try? fuente.borrar(n, alcance: .este); agenda.refrescar() }
+            } else {
+                guard let l = recordatorios.habitual else { throw ErrorAgenda.sinLista }
+                let n = try recordatorios.crear(e.comoRecordatorio(en: l))
+                agenda.cerrarFicha(descartar: true); agenda.soltar()
+                let volver: (@MainActor () throws -> Void)?
+                do { volver = try fuente.borrar(e, alcance: .este) } catch { try? recordatorios.quitar(n); throw error }
+                mostrar(Aviso(texto: "Convertido en recordatorio, en \(l.nombre)", deshacer: { [self] in
+                    try volver?(); try recordatorios.quitar(n); agenda.refrescar()
+                    Task { await cargarDia() }
+                }))
+            }
+            agenda.refrescar()
+            Task { await cargarDia() }
+        } catch { mostrar(Aviso(texto: error.localizedDescription)) }
+    }
+
+    /// Solo este día, aunque se repita.
+    func copiar(_ e: Elemento, a c: Coleccion) {
+        do {
+            let n = try fuente.crear(e.copia(en: c))
+            agenda.refrescar()
+            Task { await cargarDia() }
+            mostrar(Aviso(texto: "Copiado en \(c.nombreVisible)", deshacer: { [self] in
+                _ = try fuente.borrar(n, alcance: .este); agenda.refrescar()
+                Task { await cargarDia() }
+            }))
+        } catch { mostrar(Aviso(texto: error.localizedDescription)) }
     }
 
     /// Lleva a la sección de lo que sea y lo señala.
