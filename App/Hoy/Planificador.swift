@@ -35,6 +35,8 @@ final class Planificador {
     /// Dónde están las cosas, en el espacio de Hoy.
     @ObservationIgnored var rejilla = CGRect.zero
     @ObservationIgnored var filas: [String: CGRect] = [:]
+    /// Por dónde va cada ficha, para cogerla. No puede vivir en la vista: cambia en cada fotograma y la volvería a pintar.
+    @ObservationIgnored var marcos: [String: CGRect] = [:]
 
     var activo: Bool { plan != nil }
     var puedeDeshacer: Bool { activo && !pasos.isEmpty && !aceptando }

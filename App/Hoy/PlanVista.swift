@@ -24,7 +24,6 @@ struct BotonPlanificar: View {
 struct FichaSuelta: ViewModifier {
     let planificador: Planificador
     let e: Elemento
-    @State private var marco = CGRect.zero
     @State private var encima = false
 
     func body(content: Content) -> some View {
@@ -42,9 +41,9 @@ struct FichaSuelta: ViewModifier {
             .contentShape(.rect)
             .pointerStyle(si && !e.hecho ? .grabIdle : nil)
             .onHover { encima = $0 }.animation(.easeOut(duration: 0.18), value: encima)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: Planificador.espacio) } action: { marco = $0; planificador.filas[e.id] = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: Planificador.espacio) } action: { planificador.marcos[e.id] = $0; planificador.filas[e.id] = $0 }
             .gesture(DragGesture(minimumDistance: 4, coordinateSpace: Planificador.espacio)
-                .onChanged { planificador.arrastrar(e, $0, desde: marco, enRejilla: false) }
+                .onChanged { planificador.arrastrar(e, $0, desde: planificador.marcos[e.id] ?? .zero, enRejilla: false) }
                 .onEnded { _ in planificador.soltar() }, isEnabled: si && !e.hecho)
             .onTapGesture { if si { planificador.colocar(e) } }
             .accessibilityAction(named: "Poner en el primer hueco") { if si { planificador.colocar(e) } }

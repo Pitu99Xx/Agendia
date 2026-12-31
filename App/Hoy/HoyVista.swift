@@ -404,7 +404,6 @@ struct FilaVista: View {
     let enCurso: Bool
     let abierta: Bool
     let abrir: () -> Void
-    @State private var marco = CGRect.zero
     @State private var titulo = ""
     @FocusState private var dentro: Bool
 
@@ -425,9 +424,9 @@ struct FilaVista: View {
                 .scaleEffect(encima ? 1.012 : 1)
                 .gota(planificador.latidos[p.id] ?? 0, x: 1.02, y: 1.02)
                 .pointerStyle(lapiz ? .grabIdle : nil)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: Planificador.espacio) } action: { marco = $0 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: Planificador.espacio) } action: { planificador.marcos[p.id] = $0 }
                 .gesture(DragGesture(minimumDistance: 4, coordinateSpace: Planificador.espacio)
-                    .onChanged { planificador.arrastrar(e, $0, desde: marco, enRejilla: true) }
+                    .onChanged { planificador.arrastrar(e, $0, desde: planificador.marcos[p.id] ?? .zero, enRejilla: true) }
                     .onEnded { _ in planificador.soltar() }, isEnabled: lapiz)
                 .onTapGesture { if en { planificador.escribir(p.id) } else { abrir() } }
                 .contextMenu { if en { menu(planificador) } else { MenuElemento(modelo: modelo, e: e) } }
