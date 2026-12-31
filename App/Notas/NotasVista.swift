@@ -157,7 +157,7 @@ private struct PaginaCapa: View {
             if let visto {
                 let origen = desde?.offsetBy(dx: -o.x, dy: -o.y), r = abierta ? todo : origen ?? todo, radio = abierta || origen == nil ? 0.0 : 20
                 ZStack(alignment: .topLeading) {
-                    RoundedRectangle(cornerRadius: radio).fill(Color.fondo).shadow(color: .black.opacity(0.2), radius: 25, y: 16)
+                    RoundedRectangle(cornerRadius: radio).fill(Color.fondo).shadow(color: .black.opacity(abierta ? 0 : 0.24), radius: 25, y: 16)
                         .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY).opacity(origen == nil ? 0 : 1)
                     ZStack {
                         PaginaVista(modelo: modelo, id: visto, dentro: dentro, tituloQuieto: llegado) { marcoTitulo = $0 }
@@ -195,7 +195,7 @@ private struct PaginaCapa: View {
         turno += 1
         // De una página a otra: la nueva entra en el sitio de la anterior.
         if visto != nil, abierta {
-            apagada = false; llegado = true; desde = nil
+            apagada = false; dentro = true; llegado = true; desde = nil
             withAnimation(quieto ? .easeOut(duration: 0.14) : .suave) { visto = id }
             return
         }

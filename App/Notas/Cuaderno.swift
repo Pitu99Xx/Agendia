@@ -417,6 +417,7 @@ final class Cuaderno {
 
     func elegir(_ ids: Set<UUID>) {
         NSApp.keyWindow?.makeFirstResponder(nil)
+        activo = nil
         extremo = ids.first
         withAnimation(.easeOut(duration: 0.12)) { elegidos = ids }
     }

@@ -14,9 +14,10 @@ struct Letra: Equatable {
     var tachada = false
 
     var fuente: NSFont { codigo ? .monospacedSystemFont(ofSize: tamano, weight: peso) : .systemFont(ofSize: tamano, weight: peso) }
+    var aire: Double { max(0, linea - NSLayoutManager().defaultLineHeight(for: fuente)) }
     var estilo: [NSAttributedString.Key: Any] {
         let f = fuente, p = NSMutableParagraphStyle()
-        p.lineSpacing = max(0, linea - NSLayoutManager().defaultLineHeight(for: f))
+        p.lineSpacing = aire
         var a: [NSAttributedString.Key: Any] = [.font: f, .paragraphStyle: p, .kern: apretada, .foregroundColor: suave || tachada ? NSColor.secondaryLabelColor : .labelColor]
         if tachada { a[.strikethroughStyle] = NSUnderlineStyle.single.rawValue; a[.strikethroughColor] = NSColor.secondaryLabelColor }
         return a
@@ -78,7 +79,7 @@ struct CampoNota: NSViewRepresentable {
 
     func sizeThatFits(_ p: ProposedViewSize, nsView v: TextoNota, context: Context) -> CGSize? {
         let w = p.width.map { $0.isFinite ? $0 : 640 } ?? 640
-        return CGSize(width: w, height: v.alto(w, letra.linea))
+        return CGSize(width: w, height: v.alto(w, letra))
     }
 
     // MARK: Lo que se teclea
@@ -142,8 +143,10 @@ struct CampoNota: NSViewRepresentable {
         func entra() { if viva { cuaderno.entrar(campo.campo) } }
         func sale() {
             let c = campo.campo, k = cuaderno
+            let w = vista?.window
             trasPintar {
-                k.salir(c)
+                // Al cambiar de clase, el mismo bloque se escribe en otro campo.
+                if (w?.firstResponder as? TextoNota)?.jefe?.campo.campo != c { k.salir(c) }
                 // Pulsar en otra parte recoge el menú.
                 if k.insercion?.paso == .menu, case .bloque(let id) = c, k.insercion?.bloque == id, k.activo != c { k.cerrarBarra() }
             }
@@ -219,11 +222,12 @@ final class TextoNota: NSTextView {
     override init(frame: NSRect, textContainer: NSTextContainer?) { super.init(frame: frame, textContainer: textContainer) }
     required init?(coder: NSCoder) { fatalError() }
 
-    func alto(_ ancho: Double, _ linea: Double) -> Double {
-        guard let l = layoutManager, let c = textContainer else { return linea }
+    func alto(_ ancho: Double, _ letra: Letra) -> Double {
+        guard let l = layoutManager, let c = textContainer else { return letra.linea }
         if c.size.width != ancho { c.size = NSSize(width: ancho, height: CGFloat.greatestFiniteMagnitude) }
         l.ensureLayout(for: c)
-        return max(linea, max(l.usedRect(for: c).maxY, l.extraLineFragmentRect.maxY)).rounded(.up)
+        // La última línea no trae el espacio que va debajo de las demás.
+        return max(letra.linea, max(l.usedRect(for: c).maxY, l.extraLineFragmentRect.maxY) + letra.aire).rounded(.up)
     }
 
     /// Dónde queda el cursor delante de esa letra.
