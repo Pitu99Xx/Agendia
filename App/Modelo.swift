@@ -236,7 +236,7 @@ final class Modelo {
             if e.tipo == .recordatorio {
                 guard let c = agenda.calendarioPropuesto else { throw ErrorAgenda.sinCalendario }
                 let a = recordatorios.anexo(e)
-                let n = try agenda.crear(e.comoEvento(en: c, minutos: a?.minutos ?? 30, subtareas: a?.subtareas.map(\.titulo) ?? [], ahora: .now))
+                let n = try agenda.crear(e.comoEvento(en: c, minutos: a?.minutos ?? 30, subtareas: a?.subtareas.map(\.nombre) ?? [], ahora: .now))
                 recordatorios.eliminar(e, "Convertido en evento, en \(c.nombreVisible)") { [self] in _ = try? fuente.borrar(n, alcance: .este); agenda.refrescar() }
             } else {
                 guard let l = recordatorios.habitual else { throw ErrorAgenda.sinLista }
