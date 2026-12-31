@@ -27,6 +27,8 @@ public struct Plan: Hashable, Sendable {
         public var tareas: [Elemento] = []
         public var columna = 0
         public var columnas = 1
+
+        public init(elemento: Elemento, rato: Rato, lapiz: Bool, tareas: [Elemento] = []) { self.elemento = elemento; self.rato = rato; self.lapiz = lapiz; self.tareas = tareas }
     }
 
     public static let paso = 15, duraciones = [15, 30, 45, 60, 90, 120]

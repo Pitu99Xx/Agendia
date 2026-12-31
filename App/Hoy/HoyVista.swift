@@ -270,14 +270,11 @@ struct LineaVista: View {
 
     var body: some View {
         let filas = plan.map(enRejilla) ?? enLinea(), planificador = modelo.planificador
-        let puntos = filas.compactMap { r in if case .ficha = r.cosa { r.y + 28 } else { nil } }
         let horas = plan?.horas(ahora: momento), base = plan.map(Planificador.base) ?? 0
-        let alto = horas.map { base + Double($0.count - 1) * Planificador.Medida.hora + 80 } ?? (filas.last.map { $0.y + $0.alto } ?? 0) + 14
+        let alto = altura(filas, horas, base)
         ScrollView {
             ZStack(alignment: .topLeading) {
-                if plan == nil, let a = puntos.first, let b = puntos.last, b > a {
-                    Capsule().fill(.quaternary).frame(width: 2, height: b - a).offset(x: 79, y: a).accessibilityHidden(true).transition(.opacity)
-                }
+                if plan == nil { hilo(filas) }
                 if let horas { HorasVista(horas: horas, minuto: plan?.minuto(momento)).offset(y: base).transition(.opacity) }
                 if dia.conHora.isEmpty, plan == nil {
                     Text("Nada con hora. Un día entero para ti.").foregroundStyle(.secondary).padding(.vertical, 20).offset(y: Double(dia.todoElDia.count) * Self.altoEntero).transition(.opacity)
@@ -295,8 +292,23 @@ struct LineaVista: View {
         .scrollPosition($posicion)
         .onChange(of: plan == nil) {
             // Con un día muy largo, la rejilla empieza cerca de la hora que es.
-            let y = plan.flatMap { p in p.minuto(momento).map { base + (Double($0) / 60 - Double(p.horas(ahora: momento).lowerBound) - 2) * Planificador.Medida.hora } } ?? 0
-            withAnimation(.amplio) { posicion.scrollTo(y: horas.map { $0.count > 16 } == true ? max(0, y) : 0) }
+            var y = 0.0
+            if let horas, horas.count > 16, let m = plan?.minuto(momento) { y = max(0, base + (Double(m) / 60 - Double(horas.lowerBound) - 2) * Planificador.Medida.hora) }
+            withAnimation(.amplio) { posicion.scrollTo(y: y) }
+        }
+    }
+
+    private func altura(_ filas: [Renglon], _ horas: ClosedRange<Int>?, _ base: Double) -> Double {
+        if let horas { return base + Double(horas.count - 1) * Planificador.Medida.hora + 80 }
+        guard let u = filas.last else { return 60 }
+        return u.y + u.alto + 14
+    }
+
+    /// Une los puntos de color.
+    @ViewBuilder private func hilo(_ filas: [Renglon]) -> some View {
+        let fichas = filas.filter { if case .ficha = $0.cosa { true } else { false } }
+        if fichas.count > 1, let a = fichas.first?.y, let b = fichas.last?.y {
+            Capsule().fill(.quaternary).frame(width: 2, height: b - a).offset(x: 79, y: a + 28).accessibilityHidden(true).transition(.opacity)
         }
     }
 
@@ -401,11 +413,7 @@ struct FilaVista: View {
         let m = plan.map { Planificador.marco(p, $0, ancho: ancho) } ?? CGRect(x: 104, y: 0, width: max(0, ancho - 104), height: alto)
         let baja = en && alto < 44, encima = planificador.destino == .sobre(p.id)
         ZStack(alignment: .topLeading) {
-            VStack(alignment: .trailing, spacing: 0) {
-                Text(e.inicio?.hora ?? "").font(.system(size: 14, weight: .semibold))
-                if let fin = e.fin { Text(fin.hora).font(.system(size: 12)).foregroundStyle(.secondary) }
-            }
-            .monospacedDigit().frame(width: 64, height: 56, alignment: .trailing).opacity(en ? 0 : 1).accessibilityHidden(en)
+            reloj(e).opacity(en ? 0 : 1).accessibilityHidden(en)
             ficha(e, color, en, baja, planificador).frame(width: m.width, height: alto, alignment: .topLeading)
                 .foregroundStyle(enCurso ? Color.ahoraTexto : .primary)
                 .background { fondo(en, lapiz, encima) }
@@ -424,14 +432,26 @@ struct FilaVista: View {
                 .contextMenu { if en { menu(planificador) } }
                 .offset(x: m.minX)
             // El punto de color de la línea se estira y pasa a ser la barra de la ficha.
-            RoundedRectangle(cornerRadius: 6).fill(en ? color : Color.fondo).strokeBorder(color, lineWidth: en ? 2 : 3)
-                .frame(width: en ? 4 : 12, height: en ? max(4, alto - 10) : 12)
-                .offset(x: en ? m.minX + 6 : 74, y: en ? 5 : 22)
-                .opacity(lapiz ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
+            punto(color, en, m.minX).opacity(lapiz ? 0 : 1)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: alto, alignment: .topLeading)
         .opacity(planificador.ocultos.contains(p.id) ? 0 : planificador.arrastre?.id == p.id ? 0.25 : 1)
         .accessibilityElement(children: e.tipo == .evento && e.videollamada == nil ? .combine : .contain)
+    }
+
+    private func reloj(_ e: Elemento) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text(e.inicio?.hora ?? "").font(.system(size: 14, weight: .semibold))
+            if let fin = e.fin { Text(fin.hora).font(.system(size: 12)).foregroundStyle(.secondary) }
+        }
+        .monospacedDigit().frame(width: 64, height: 56, alignment: .trailing)
+    }
+
+    private func punto(_ color: Color, _ en: Bool, _ x: Double) -> some View {
+        RoundedRectangle(cornerRadius: 6).fill(en ? color : Color.fondo).strokeBorder(color, lineWidth: en ? 2 : 3)
+            .frame(width: en ? 4 : 12, height: en ? max(4, alto - 10) : 12)
+            .offset(x: en ? x + 6 : 74, y: en ? 5 : 22)
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
 
     private func fondo(_ en: Bool, _ lapiz: Bool, _ encima: Bool) -> some View {
@@ -447,50 +467,58 @@ struct FilaVista: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 7) {
-                        if e.tipo == .bloque { Image(systemName: "square.stack").font(.system(size: 12, weight: .semibold)).foregroundStyle(enCurso ? AnyShapeStyle(.foreground) : AnyShapeStyle(.secondary)).accessibilityLabel("Bloque") }
-                        if planificador.escribiendo == p.id {
-                            TextField("Nombre del bloque", text: $titulo).textFieldStyle(.plain).focused($dentro)
-                                .onSubmit { planificador.renombrar(p.id, titulo) }
-                                .onChange(of: dentro) { if !dentro { planificador.renombrar(p.id, titulo) } }
-                                .onAppear { titulo = e.titulo; trasPintar { dentro = true } }
-                        } else {
-                            Text(e.titulo).lineLimit(1).tachado(e.hecho)
-                        }
-                    }
-                    .font(.system(size: en ? 14 : 15.5, weight: .semibold))
+                    nombre(e, planificador).font(.system(size: en ? 14 : 15.5, weight: .semibold))
                     Text(debajo(e, en)).font(.system(size: en ? 12 : 13)).opacity(baja ? 0 : 0.65).lineLimit(1)
                 }
                 .padding(.top, en ? (baja ? max(0, (alto - 18) / 2) : 5) : 9)
                 Spacer(minLength: 0)
-                HStack(spacing: 10) {
-                    if !en, let u = e.videollamada { BotonUnirse(u: u, color: enCurso ? .ahoraTexto : .primary).transition(.opacity) }
-                    if !en, e.tipo == .recordatorio {
-                        Casilla(e, color: color) { modelo.completar(e) }.padding(.trailing, -5).transition(.opacity)
-                    } else if let n = minutos(e) {
-                        Rueda(Texto.duracion(n)).font(.system(size: 12, weight: .semibold))
-                            .padding(.horizontal, en ? 0 : 10).frame(height: 24)
-                            .background((enCurso ? Color.ahoraTexto.opacity(0.17) : color.opacity(0.15)).opacity(en ? 0 : 1), in: .capsule)
-                    }
-                    if !en, !p.tareas.isEmpty {
-                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).opacity(0.5).rotationEffect(.degrees(abierta ? 180 : 0)).transition(.opacity)
-                    }
-                }
-                .frame(height: en ? min(alto, 28) : 56).fixedSize(horizontal: true, vertical: false)
+                cola(e, color, en).frame(height: en ? min(alto, 28) : 56).fixedSize(horizontal: true, vertical: false)
             }
             .padding(.leading, 18).padding(.trailing, 14)
-            if abierta {
-                VStack(spacing: 0) {
-                    ForEach(p.tareas) { t in
-                        HStack(spacing: 5) {
-                            Casilla(t, color: enCurso ? .ahoraTexto : Color(t.coleccion.tinte)) { modelo.completar(t) }.padding(.leading, -5)
-                            Text(t.titulo).font(.system(size: 14, weight: .medium)).lineLimit(1).tachado(t.hecho)
-                            Spacer(minLength: 0)
-                        }
-                        .frame(height: 34)
-                    }
+            if abierta { lista.padding(.horizontal, 18).transition(.opacity) }
+        }
+    }
+
+    private func nombre(_ e: Elemento, _ planificador: Planificador) -> some View {
+        HStack(spacing: 7) {
+            if e.tipo == .bloque { Image(systemName: "square.stack").font(.system(size: 12, weight: .semibold)).opacity(0.6).accessibilityLabel("Bloque") }
+            if planificador.escribiendo == p.id {
+                TextField("Nombre del bloque", text: $titulo).textFieldStyle(.plain).focused($dentro)
+                    .onSubmit { planificador.renombrar(p.id, titulo) }
+                    .onChange(of: dentro) { if !dentro { planificador.renombrar(p.id, titulo) } }
+                    .onAppear { titulo = e.titulo; trasPintar { dentro = true } }
+            } else {
+                Text(e.titulo).lineLimit(1).tachado(e.hecho)
+            }
+        }
+    }
+
+    /// Lo de la derecha: unirse, la casilla o lo que dura.
+    private func cola(_ e: Elemento, _ color: Color, _ en: Bool) -> some View {
+        HStack(spacing: 10) {
+            if !en, let u = e.videollamada { BotonUnirse(u: u, color: enCurso ? .ahoraTexto : .primary).transition(.opacity) }
+            if !en, e.tipo == .recordatorio {
+                Casilla(e, color: color) { modelo.completar(e) }.padding(.trailing, -5).transition(.opacity)
+            } else if let n = minutos(e) {
+                let tono = enCurso ? Color.ahoraTexto.opacity(0.17) : color.opacity(0.15)
+                Rueda(Texto.duracion(n)).font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, en ? 0 : 10).frame(height: 24).background(tono.opacity(en ? 0 : 1), in: .capsule)
+            }
+            if !en, !p.tareas.isEmpty {
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).opacity(0.5).rotationEffect(.degrees(abierta ? 180 : 0)).transition(.opacity)
+            }
+        }
+    }
+
+    private var lista: some View {
+        VStack(spacing: 0) {
+            ForEach(p.tareas) { t in
+                HStack(spacing: 5) {
+                    Casilla(t, color: enCurso ? .ahoraTexto : Color(t.coleccion.tinte)) { modelo.completar(t) }.padding(.leading, -5)
+                    Text(t.titulo).font(.system(size: 14, weight: .medium)).lineLimit(1).tachado(t.hecho)
+                    Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 18).transition(.opacity)
+                .frame(height: 34)
             }
         }
     }
