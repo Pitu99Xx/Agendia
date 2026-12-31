@@ -256,7 +256,7 @@ private struct MenuTablaVista: View {
         .alPulsarFuera(fuera)
     }
 
-    private func hacer(_ f: @escaping (inout Tabla) -> Void) { k.cerrarMenuTabla(); k.cambiar(tabla: m.bloque, f) }
+    private func hacer(_ f: @escaping (inout Tabla) -> Void) { k.cerrarMenuTabla(); k.cambiar(tabla: m.bloque) { f(&$0) } }
 
     private struct Opcion: View {
         let icono: String
