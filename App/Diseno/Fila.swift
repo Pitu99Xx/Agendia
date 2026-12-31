@@ -83,7 +83,7 @@ struct Fila<Valor: View, Debajo: View, Opciones: View>: View {
             valor.fontWeight(.semibold)
         }
         .font(.system(size: 13.5))
-        .padding(.horizontal, 13).frame(minHeight: coleccion == nil ? 42 : 52).contentShape(.rect)
+        .padding(.horizontal, 13).frame(minHeight: coleccion == nil ? 42 : 52).fixedSize(horizontal: false, vertical: true).contentShape(.rect)
     }
 }
 

@@ -37,10 +37,13 @@ struct LugarFila: View {
             }
         }
         .con(visto.map { ($0.nombre, $0.direccion) })
-        .onChange(of: abierta, initial: true) { if abierta { empezar() } }
     }
 
-    private func alternar() { withAnimation(.suave) { abierta.toggle() } }
+    private func alternar() {
+        // Antes de abrirla: si se hace después, la fila se queda un instante vacía y sin su altura.
+        if !abierta { empezar() }
+        withAnimation(.suave) { abierta.toggle() }
+    }
 
     private func empezar() {
         antes = lugar; texto = ""; marcado = nil

@@ -38,3 +38,11 @@ Lo que se va acumulando para probarlo todo de una vez. Lo que esté bien se borr
 
 1. La primera vez, macOS pide permiso de ubicación. Con «No permitir», Hoy se queda sin el tiempo y lo demás funciona igual.
 2. En Hoy, a la derecha de «Mañana», «Tarde» y «Noche»: un icono y los grados. Al dejar el puntero encima, dice qué es.
+
+## Detalles en Hoy y lugares
+
+1. En Hoy, pulsa un evento, un recordatorio o la tarjeta «Ahora»: se abren sus detalles y se pueden cambiar. Se cierran con «Listo», con Esc o pulsando fuera.
+2. En un bloque, la flecha enseña las tareas en la lista; pulsar el resto abre sus detalles.
+3. En «Lugar», escribe un sitio y elígelo de Apple Maps, con el ratón o con las flechas e Intro. La flecha azul abre la ruta en Mapas.
+4. Un evento que ya tenía ubicación enseña el nombre y la dirección enteros.
+5. En el iPhone o en el coche, Mapas ofrece el sitio de un evento creado en Agendia.
