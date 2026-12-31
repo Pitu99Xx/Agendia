@@ -387,6 +387,26 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         #expect(dice("Gimnasio cada miércoles").contains("30/12/2026"))
     }
 
+    @Test func seCambiaSinReescribir() {
+        func hora(_ t: String, _ a: Int?, _ b: Int? = nil) -> String { f(t).texto(t, hora: a, hasta: b) }
+        func dia(_ t: String, _ n: Int?) -> String { f(t).texto(t, dia: n.map { cal.date(byAdding: .day, value: $0, to: ahora)! }, ahora: ahora, calendario: cal) }
+        #expect(hora("prueba hoy 12:00", 780, 870) == "prueba hoy de 13:00 a 14:30" && hora("Cena", 1260) == "Cena a las 21:00")
+        #expect(hora("Tutoría a las 5 durante 45 min con Ana", 300, 390) == "Tutoría de 05:00 a 06:30 con Ana" && hora("Reunión de 10 a 11:30 el lunes", nil) == "Reunión el lunes")
+        #expect(hora("Pádel esta noche", 1200, 1260) == "Pádel esta noche de 20:00 a 21:00" && hora("Pádel esta noche", nil) == "Pádel hoy")
+        #expect(dia("prueba hoy 12:00", 1) == "prueba mañana 12:00" && dia("Cena", 5) == "Cena el 4 de enero de 2027" && dia("Cena el viernes con Ana", nil) == "Cena con Ana")
+        #expect(dice(dia("Pádel esta noche", 1)) == "Pádel | 31/12/2026 | 21:00 -" && f("Correr cada lunes").diaFijo && !f("Correr el lunes").diaFijo)
+        for t in ["prueba hoy 12:00", "Clase a las 12:30 una hora y media", "Comida de 1 a 3 el sábado", "Pádel esta noche", "Correr mañana por la mañana", "Leer capítulo 4", "Comprar 2 horas de parking"] {
+            for (a, b) in [(0, 30), (75, 480), (425, 1439), (600, 660), (1380, 1439)] {
+                let x = f(hora(t, a, b)), y = f(hora(t, a))
+                #expect(x.empieza == a && x.termina == b && y.empieza == a && x.titulo == f(t).titulo && x.dia == f(t).dia, "\(t) \(a)")
+            }
+            for n in [0, 1, 3, 40, 400] {
+                let x = f(dia(t, n)), d = cal.startOfDay(for: cal.date(byAdding: .day, value: n, to: ahora)!)
+                #expect(x.dia == d && x.titulo == f(t).titulo && x.empieza == f(t).empieza, "\(t) \(n)")
+            }
+        }
+    }
+
     @Test func lasMarcasSenalanLoEntendido() {
         let t = "🎉 Cena mañana a las 21 con Ana", x = f(t)
         #expect(x.marcas.map { (t as NSString).substring(with: NSRange($0)) } == ["mañana", "a las 21"] && x.titulo == "🎉 Cena con Ana")

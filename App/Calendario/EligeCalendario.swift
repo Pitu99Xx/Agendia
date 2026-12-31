@@ -1,21 +1,27 @@
 import Nucleo
 import SwiftUI
 
-/// Todos los calendarios en los que se puede escribir, por cuenta, con su color. Los más usados, arriba.
+/// Todos los calendarios o las listas en los que se puede escribir, por cuenta, con su color. Los más usados, arriba.
 struct EligeCalendario: View {
-    let agenda: Agenda
+    let todos: [Coleccion]
+    let recientes: [Coleccion]
+    let pista: String
     let elegido: Coleccion
     let elegir: (Coleccion) -> Void
     @State private var texto = ""
     @FocusState private var buscando: Bool
 
+    init(todos: [Coleccion], recientes: [Coleccion], pista: String = "Buscar calendario o cuenta", elegido: Coleccion, elegir: @escaping (Coleccion) -> Void) {
+        self.todos = todos; self.recientes = recientes; self.pista = pista; self.elegido = elegido; self.elegir = elegir
+    }
+
     var body: some View {
-        let todos = agenda.editables, cuentas = Cuentas.agrupar(todos, buscando: texto), recientes = agenda.recientes
+        let cuentas = Cuentas.agrupar(todos, buscando: texto)
         VStack(spacing: 8) {
             if todos.count > 7 {
                 HStack(spacing: 7) {
                     Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(.secondary)
-                    TextField("Buscar calendario o cuenta", text: $texto).textFieldStyle(.plain).font(.system(size: 13)).focused($buscando)
+                    TextField(pista, text: $texto).textFieldStyle(.plain).font(.system(size: 13)).focused($buscando)
                         .onSubmit { if let c = cuentas.first?.colecciones.first { elegir(c) } }
                 }
                 .padding(.horizontal, 10).frame(height: 30).background(.quaternary.opacity(0.6), in: .capsule)
@@ -45,6 +51,16 @@ struct EligeCalendario: View {
 
     private func fila(_ c: Coleccion, conCuenta: Bool = false) -> some View {
         FilaCalendario(calendario: c, detalle: conCuenta ? c.cuenta : nil, marcado: c.id == elegido.id) { elegir(c) }
+    }
+}
+
+extension EligeCalendario {
+    init(agenda: Agenda, elegido: Coleccion, elegir: @escaping (Coleccion) -> Void) {
+        self.init(todos: agenda.editables, recientes: agenda.recientes, elegido: elegido, elegir: elegir)
+    }
+    /// Las listas de recordatorios se eligen igual que los calendarios.
+    init(recordatorios r: Recordatorios, elegido: Coleccion, elegir: @escaping (Coleccion) -> Void) {
+        self.init(todos: r.listas.filter(\.editable), recientes: r.recientes, pista: "Buscar lista o cuenta", elegido: elegido, elegir: elegir)
     }
 }
 

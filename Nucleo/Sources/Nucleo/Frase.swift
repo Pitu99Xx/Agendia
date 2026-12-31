@@ -14,19 +14,26 @@ public struct Frase: Equatable, Sendable {
     public var prioridad = Prioridad.ninguna
     public var etiquetas: [String] = []
     public var ritmo = Repeticion.Ritmo.nunca
+    /// Dónde se ha dicho el día, la hora y lo que dura, para poder cambiarlos sin volver a escribirlos.
+    private var sitioDia: NSRange?
+    private var sitioHora: NSRange?
+    private var sitioDura: NSRange?
+    /// Un día que sale de «cada lunes» no se puede cambiar suelto.
+    public var diaFijo: Bool { dia != nil && sitioDia == nil }
 
     public init(_ texto: String, colecciones: [Coleccion] = [], ahora: Date = .now, calendario cal: Calendar = .current) {
         let entero = texto as NSString, hoy = cal.startOfDay(for: ahora)
         var hechas: [NSRange] = []
 
         /// Lo primero que encaja sin pisar lo ya entendido. Si `vale` dice que no, se queda en el título.
-        func busca(_ patron: Patron, _ vale: ([String?]) -> Bool) {
+        @discardableResult func busca(_ patron: Patron, _ vale: ([String?]) -> Bool) -> NSRange? {
             for m in patron.regla.matches(in: texto, range: NSRange(location: 0, length: entero.length)) where !hechas.contains(where: { NSIntersectionRange($0, m.range).length > 0 }) {
                 let g = (0..<m.numberOfRanges).map { m.range(at: $0).location == NSNotFound ? nil : entero.substring(with: m.range(at: $0)) }
                 guard vale(g) else { continue }
                 hechas.append(m.range)
-                return
+                return m.range
             }
+            return nil
         }
         func hora(_ h: String?, _ m: String?, _ parte: String?) -> Int? {
             guard let h, var n = Int(h), let m = Int(m ?? "0"), n < 24, m < 60 else { return nil }
@@ -88,22 +95,22 @@ public struct Frase: Equatable, Sendable {
             return true
         }
 
-        busca(.tramo) { g in
+        sitioHora = busca(.tramo) { g in
             guard let a = hora(g[1], g[2], g[5]), let b = hora(g[3], g[4], g[5]) else { return false }
             // «De 11 a 1»: el final cae después aunque su número sea menor.
             empieza = a; termina = b > a ? b : b + 720 > a && b + 720 < 1440 ? b + 720 : min(a + 60, 1439)
             return true
         }
-        if empieza == nil { busca(.aLas) { g in empieza = hora(g[1], g[2], g[3]); return empieza != nil } }
-        if empieza == nil { busca(.reloj) { g in empieza = Texto.hora(g[0]!).map { $0.0 * 60 + $0.1 }; return empieza != nil } }
+        if empieza == nil { sitioHora = busca(.aLas) { g in empieza = hora(g[1], g[2], g[3]); return empieza != nil } }
+        if empieza == nil { sitioHora = busca(.reloj) { g in empieza = Texto.hora(g[0]!).map { $0.0 * 60 + $0.1 }; return empieza != nil } }
         if empieza == nil {
-            busca(.parte) { g in
+            sitioHora = busca(.parte) { g in
                 switch g[1]?.sencillo { case "manana": empieza = 540; case "tarde": empieza = 960; case "noche": empieza = 1260; default: empieza = 720 }
                 return true
             }
         }
         if let a = empieza, termina == nil {
-            busca(.dura) { g in
+            sitioDura = busca(.dura) { g in
                 let n: Int
                 if let m = g[1].flatMap(Int.init) { n = g[2]!.lowercased().hasPrefix("h") ? m * 60 + (g[3] == nil ? 0 : 30) : m } else { n = g[4]!.sencillo.hasPrefix("media") ? 30 : g[5] == nil ? 60 : 90 }
                 termina = min(a + max(n, 5), 1439)
@@ -112,29 +119,29 @@ public struct Frase: Equatable, Sendable {
         }
 
         if dia == nil {
-            busca(.escrita) { g in
+            sitioDia = busca(.escrita) { g in
                 let meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
                 dia = fecha(Int(g[1]!)!, meses.firstIndex(of: String(g[2]!.sencillo.prefix(3))).map { $0 + 1 }, g[3].flatMap(Int.init))
                 return dia != nil
             }
         }
-        if dia == nil { busca(.barras) { g in dia = fecha(Int(g[1]!)!, Int(g[2]!)!, g[3].flatMap(Int.init)); return dia != nil } }
+        if dia == nil { sitioDia = busca(.barras) { g in dia = fecha(Int(g[1]!)!, Int(g[2]!)!, g[3].flatMap(Int.init)); return dia != nil } }
         if dia == nil {
-            busca(.dentroDe) { g in
+            sitioDia = busca(.dentroDe) { g in
                 let n = Int(g[1]!) ?? 1, q = g[2]!.sencillo
                 dia = q.hasPrefix("d") ? dentro(n, .day) : q.hasPrefix("s") ? dentro(n * 7, .day) : dentro(n, .month)
                 return dia != nil
             }
         }
         if dia == nil {
-            busca(.suelto) { g in
+            sitioDia = busca(.suelto) { g in
                 let t = g[1]!.sencillo
                 dia = t == "hoy" || t == "esta noche" ? hoy : t == "manana" ? dentro(1, .day) : t.hasPrefix("pasado") ? dentro(2, .day) : semana(t)
                 if t == "esta noche", empieza == nil { empieza = 1260 }
                 return dia != nil
             }
         }
-        if dia == nil { busca(.numero) { g in dia = fecha(Int(g[1]!)!, nil, nil); return dia != nil } }
+        if dia == nil { sitioDia = busca(.numero) { g in dia = fecha(Int(g[1]!)!, nil, nil); return dia != nil } }
 
         hechas.sort { $0.location < $1.location }
         marcas = hechas.map { $0.location..<($0.location + $0.length) }
@@ -148,6 +155,48 @@ public struct Frase: Equatable, Sendable {
     /// Cuándo empieza, si se ha dicho la hora.
     public func inicio(_ cal: Calendar = .current, siNoHayDia: Date) -> Date? {
         empieza.flatMap { cal.date(bySettingHour: $0 / 60, minute: $0 % 60, second: 0, of: dia ?? siNoHayDia) }
+    }
+
+    // MARK: Cambiar lo dicho
+
+    /// El mismo texto con otra hora, o sin ella. La hora se cambia donde estaba; si no se había dicho, va al final.
+    public func texto(_ t: String, hora a: Int?, hasta b: Int? = nil) -> String {
+        func reloj(_ m: Int) -> String { String(format: m < 480 ? "%02d:%02d" : "%d:%02d", m / 60, m % 60) }
+        let nueva = a.map { a in b.map { "de \(reloj(a)) a \(reloj($0))" } ?? "a las \(reloj(a))" }
+        var cambios: [(NSRange, String)] = []
+        if let sitioDura { cambios.append((sitioDura, "")) }
+        // «Esta noche» dice las dos cosas: sin hora, se queda en «hoy».
+        if a == nil, sitioHora == nil, empieza != nil, let sitioDia { cambios.append((sitioDia, "hoy")) }
+        return Self.cambiar(t, cambios, sitioHora, nueva)
+    }
+
+    /// El mismo texto con otro día, o sin él.
+    public func texto(_ t: String, dia d: Date?, ahora: Date = .now, calendario cal: Calendar = .current) -> String {
+        var nuevo: String?
+        if let d {
+            let n = Cuando.dias(de: ahora, a: d, cal), c = cal.dateComponents([.year, .month, .day], from: d)
+            let meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+            nuevo = n == 0 ? "hoy" : n == 1 ? "mañana" : "el \(c.day!) de \(meses[c.month! - 1])" + (c.year == cal.component(.year, from: ahora) && n > 0 ? "" : " de \(c.year!)")
+        }
+        let sale = Self.cambiar(t, [], sitioDia, nuevo)
+        guard sitioHora == nil, sitioDia != nil, let empieza else { return sale }
+        // La hora estaba en «esta noche», que ya no está.
+        return Frase(sale, ahora: ahora, calendario: cal).texto(sale, hora: empieza, hasta: termina)
+    }
+
+    private static func cambiar(_ t: String, _ otros: [(NSRange, String)], _ sitio: NSRange?, _ nuevo: String?) -> String {
+        var c = otros, s = t
+        if let sitio { c.append((sitio, nuevo ?? "")) }
+        for (r, n) in c.sorted(by: { $0.0.location > $1.0.location }) {
+            var r = r
+            let x = s as NSString
+            // Al quitar una palabra se va también uno de sus espacios.
+            if n.isEmpty, NSMaxRange(r) < x.length, r.location == 0 || x.character(at: r.location - 1) == 32, x.character(at: NSMaxRange(r)) == 32 { r.length += 1 }
+            s = x.replacingCharacters(in: r, with: n)
+        }
+        s = s.trimmingCharacters(in: .whitespaces)
+        if sitio == nil, let nuevo { s += (s.isEmpty ? "" : " ") + nuevo }
+        return s
     }
 }
 

@@ -449,23 +449,22 @@ struct PiezaVista: View {
     var body: some View {
         let color = Color(pieza.elemento.coleccion.tinte), radio = enMes ? 6.0 : 9.0
         let fuerza = enMes ? (elevada ? 0.26 : elegida ? 0.3 : 0) : (elevada ? 0.26 : elegida ? 0.34 : 0.14) + (tema == .dark ? 0.12 : 0)
+        // En una hora justa caben tres líneas si se aprietan un poco.
+        let justa = alto < 60
         HStack(alignment: enMes ? .center : .top, spacing: 6) {
             // La barra de color se encoge hasta ser un punto.
             Capsule().fill(color).frame(width: enMes ? 7 : 3).frame(maxHeight: enMes ? 7 : .infinity)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: justa ? 0 : 1) {
                 Text(titulo).font(.system(size: enMes ? 12 : 13, weight: enMes ? .medium : .semibold)).lineLimit(!enMes && alto > 44 && (amplia || pieza.columnas == 1) ? 2 : 1)
-                if !enMes {
-                    if elevada || (alto > 38 && amplia) || (alto > 60 && pieza.columnas == 1) {
-                        Text(rango).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    if amplia, alto > 60, let lugar = pieza.elemento.sitio?.nombre {
-                        Text(lugar).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
-                    }
+                // Primero el título; las horas y el lugar, si queda sitio debajo.
+                if !enMes, elevada || alto > 38 && (amplia || pieza.columnas == 1) {
+                    SiCabe { Text(rango).monospacedDigit() }.font(.system(size: justa ? 11 : 12)).layoutPriority(-1)
+                    if let lugar = pieza.elemento.sitio?.nombre { SiCabe { Text(lugar) }.font(.system(size: justa ? 11 : 12)).layoutPriority(-2) }
                 }
             }
             Spacer(minLength: 0)
         }
-        .padding(.leading, 4).padding(.trailing, 3).padding(.vertical, enMes || alto < 24 ? 1 : 4)
+        .padding(.leading, 4).padding(.trailing, 3).padding(.vertical, enMes || alto < 24 ? 1 : justa ? 3 : 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: enMes ? .leading : .topLeading)
         .background {
             RoundedRectangle(cornerRadius: radio).fill(Color.fondo.mix(with: color, by: fuerza)).opacity(fuerza > 0 ? 1 : 0)
@@ -478,4 +477,16 @@ struct PiezaVista: View {
     }
 
     private var rango: String { "\(horas.inicio?.hora ?? "") – \(horas.fin?.hora ?? "")" }
+}
+
+/// Una línea que solo sale si queda altura para ella.
+private struct SiCabe<C: View>: View {
+    @ViewBuilder let contenido: C
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            contenido.foregroundStyle(.secondary).lineLimit(1)
+            Color.clear.frame(width: 0, height: 0)
+        }
+    }
 }

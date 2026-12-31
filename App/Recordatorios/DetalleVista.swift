@@ -23,21 +23,22 @@ struct DetalleCampos: View {
     /// En la ficha que se abre desde Hoy, si está abierta. Allí el aviso se elige dentro, y se cierra con «Listo».
     var enFicha: Bool?
     @State private var panel: Panel?
-    private enum Panel { case fecha, hasta }
+    private enum Panel { case lista, fecha, hasta }
 
     var body: some View {
         let r = modelo.recordatorios
         VStack(alignment: .leading, spacing: 7) {
             TituloCampo(recordatorios: r, titulo: campo(\.titulo)).padding(.horizontal, 6).padding(.bottom, 7).llega(0, e.id, enFicha)
             Group {
-                Fila("list.bullet", "Lista", menu: {
-                    Picker("Lista", selection: campo(\.coleccion)) { ForEach(r.listas.filter { $0.editable || $0.id == e.coleccion.id }) { Text($0.nombre).tag($0) } }.pickerStyle(.inline).labelsHidden()
-                }) {
-                    HStack(spacing: 7) {
-                        Circle().fill(Color(e.coleccion.tinte)).frame(width: 9, height: 9)
-                        Text(e.coleccion.nombre).lineLimit(1)
+                Fila("list.bullet", "Lista", abierta: panel == .lista, pulsar: e.modificable ? { withAnimation(.suave) { panel = panel == .lista ? nil : .lista } } : nil) {
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(.tertiary).rotationEffect(.degrees(panel == .lista ? 180 : 0)).opacity(e.modificable ? 1 : 0)
+                } debajo: {
+                    EligeCalendario(recordatorios: r, elegido: e.coleccion) { l in
+                        withAnimation(.suave) { panel = nil }
+                        r.editar { $0.coleccion = l }
                     }
                 }
+                .con(e.coleccion)
                 .llega(1, e.id, enFicha)
                 if case let s = r.apartados(de: e.coleccion), !s.isEmpty { SeccionCaja(recordatorios: r, e: e, secciones: s).transition(.fila).llega(2, e.id, enFicha) }
                 fecha(r).llega(2, e.id, enFicha)

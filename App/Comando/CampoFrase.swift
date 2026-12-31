@@ -44,11 +44,14 @@ extension Frase {
 struct FichaEntendida: View {
     let icono: String
     let texto: String
+    /// Si al pulsarla se abre algo debajo, y si está abierto.
+    var abierta: Bool?
 
     var body: some View {
         HStack(spacing: 7) {
             Image(systemName: icono).font(.system(size: 12, weight: .semibold)).contentTransition(.symbolEffect(.replace))
             Rueda(texto)
+            if let abierta { Pico(abierta: abierta) }
         }
         .font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.fichaTexto).lineLimit(1)
         .padding(.leading, 10).padding(.trailing, 13).frame(height: 32)
@@ -59,17 +62,26 @@ struct FichaEntendida: View {
 
 /// Algo que se supone.
 struct FichaGris: View {
+    var icono: String?
     let texto: String
     var cambia = false
+    var abierta: Bool?
 
     var body: some View {
         HStack(spacing: 6) {
+            if let icono { Image(systemName: icono).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary) }
             Rueda(texto)
+            if let abierta { Pico(abierta: abierta).foregroundStyle(.secondary) }
             if cambia { Image(systemName: "arrow.left.arrow.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary) }
         }
         .font(.system(size: 14, weight: .medium)).lineLimit(1)
         .padding(.horizontal, 13).frame(height: 32).background(Color.marca, in: .capsule).contentShape(.capsule)
     }
+}
+
+private struct Pico: View {
+    let abierta: Bool
+    var body: some View { Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).opacity(0.7).rotationEffect(.degrees(abierta ? 180 : 0)) }
 }
 
 /// Marca un trozo de texto como entendido.

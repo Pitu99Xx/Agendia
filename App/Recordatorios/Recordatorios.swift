@@ -92,6 +92,10 @@ final class Recordatorios {
     var destino: Coleccion? { listaActual ?? habitual }
     /// La que el Mac usa si no se dice otra.
     var habitual: Coleccion? { listas.first { $0.id == fuente.listaHabitual?.id } ?? listas.first(where: \.editable) }
+    /// Las que más se usan al crear, la última primero.
+    var recientes: [Coleccion] {
+        (UserDefaults.standard.stringArray(forKey: "listasUsadas") ?? []).compactMap { id in listas.first { $0.id == id && $0.editable } }
+    }
     var puedeDeshacer: Bool { aviso?.deshacer != nil }
     /// Las secciones de la lista que se está viendo, si se está ordenando por ellas.
     var secciones: [Apartado] { orden == .lista && borrador == nil ? listaActual.map(apartados(de:)) ?? [] : [] }
@@ -336,6 +340,8 @@ final class Recordatorios {
     @discardableResult func crear(_ e: Elemento, etiquetas t: [String] = [], alarma: Bool = false) throws -> Elemento {
         guardarYa()
         let e = try fuente.crearRecordatorio(e)
+        let usadas = (UserDefaults.standard.stringArray(forKey: "listasUsadas") ?? []).filter { $0 != e.coleccion.id }
+        UserDefaults.standard.set(Array(([e.coleccion.id] + usadas).prefix(3)), forKey: "listasUsadas")
         cambios += 1
         withAnimation(.suave) { todos.append(e); tomar(e.id); componer() }
         if !t.isEmpty || alarma { cambiarAnexo(e) { a in a.etiquetas = t.map(normal); a.alarma = alarma } }
