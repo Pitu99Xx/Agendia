@@ -33,13 +33,21 @@ struct DentroVista: View {
                     contenido(s)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .environment(\.llegada, modelo.llegadas[s] ?? 0)
+                        .environment(\.aLaVista, modelo.seccion == s)
                         .modifier(Escena(activa: modelo.seccion == s, sentido: modelo.sentidoSeccion))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { modelo.zona = $0 }
+            .overlay {
+                BarraComando(modelo: modelo)
+                AvisoVista(aviso: modelo.aviso, deshacer: modelo.pulsarAviso).padding(.bottom, 82).frame(maxHeight: .infinity, alignment: .bottom)
+            }
             .background(Color.fondo.ignoresSafeArea())
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         }
+        .overlay { ComandoCapa(modelo: modelo) }
+        .environment(modelo.nacimiento)
         .modifier(Teclas(modelo: modelo))
         .background { Atajos(modelo: modelo) }
         .onChange(of: modelo.seccion) { hechas.insert(modelo.seccion) }
@@ -53,8 +61,7 @@ struct DentroVista: View {
         .task { await modelo.vigilarCambios() }
         .onChange(of: modelo.cuenta.sesion?.usuario, initial: true) { modelo.usarCuenta() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            modelo.periodos.sincronizar()
-            modelo.recordatorios.anexos.sincronizar()
+            modelo.sincronizar()
             Task { await modelo.cargar() }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in modelo.recordatorios.terminar() }

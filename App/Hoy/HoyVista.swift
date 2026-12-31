@@ -23,6 +23,8 @@ struct HoyVista: View {
                         .escalon(2)
                     Rueda(dia.resumen(ahora: reloj.date), sentido: modelo.sentidoDia).foregroundStyle(.secondary)
                 }
+                // Debajo va la barra de buscar y crear.
+                .padding(.bottom, 60)
                 .frame(width: 336)
                 VStack(alignment: .leading, spacing: 18) {
                     SemanaVista().frame(maxWidth: .infinity, alignment: .trailing).escalon(1)
@@ -37,7 +39,7 @@ struct HoyVista: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.suave, value: modelo.dia.conHora)
         .animation(.suave, value: modelo.dia.sinHora)
-        .overlay(alignment: .bottom) { AvisoVista(aviso: modelo.recordatorios.aviso, deshacer: modelo.recordatorios.deshacer).padding(.bottom, 24) }
+        .overlay(alignment: .bottom) { AvisoVista(aviso: modelo.recordatorios.aviso, deshacer: modelo.recordatorios.deshacer).padding(.bottom, 82) }
         .task(id: modelo.fecha) { await modelo.cargarDia() }
     }
 
@@ -127,7 +129,7 @@ struct SinHoraVista: View {
                             Spacer(minLength: 8)
                             Text(detalle(e)).font(.system(size: 13)).foregroundStyle(.secondary)
                         }
-                        .frame(height: 44)
+                        .frame(height: 44).nace(e.id)
                     }
                 }
             }
@@ -304,6 +306,7 @@ struct FilaVista: View {
             .foregroundStyle(enCurso ? Color.ahoraTexto : .primary)
             .background(enCurso ? Color.ahora : Color.tarjeta, in: .rect(cornerRadius: 17))
             .shadow(color: .black.opacity(0.08), radius: 1.5, y: 1)
+            .nace(elemento.id, radio: 17)
             .padding(.leading, 8)
         }
         .accessibilityElement(children: elemento.tipo == .recordatorio ? .contain : .combine)

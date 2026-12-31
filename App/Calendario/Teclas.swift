@@ -22,6 +22,7 @@ struct Teclas: ViewModifier {
 
     private static func rueda(_ ev: NSEvent, _ modelo: Modelo) -> Bool {
         let agenda = modelo.agenda
+        guard modelo.comando == nil else { return false }
         if modelo.seccion == .hoy, ev.window?.attachedSheet == nil { return modelo.deslizDias.atender(ev) { modelo.pasarDia($0) } }
         guard modelo.seccion == .calendario, agenda.ficha == nil, agenda.pregunta == nil, ev.window?.attachedSheet == nil else { return false }
         return agenda.desliz.atender(ev)
@@ -30,6 +31,14 @@ struct Teclas: ViewModifier {
     private static func tecla(_ ev: NSEvent, _ modelo: Modelo) -> Bool {
         let agenda = modelo.agenda, enCalendario = modelo.seccion == .calendario
         guard ev.modifierFlags.isDisjoint(with: [.command, .option, .control]), ev.window?.isKeyWindow == true, ev.window?.attachedSheet == nil, agenda.pregunta == nil else { return false }
+        // Con el panel de crear o de buscar, solo Esc es nuestra.
+        if modelo.comando != nil {
+            guard ev.keyCode == 53 else { return false }
+            modelo.cerrarComando()
+            return true
+        }
+        // Una «n» suelta crea, si no se está escribiendo.
+        if ev.charactersIgnoringModifiers == "n", !ev.isARepeat, agenda.edicion == nil, !(ev.window?.firstResponder is NSText), modelo.seccion != .pruebas { modelo.abrir(.crear("")); return true }
         // Escribiendo o con la ficha abierta, las teclas son del texto; Esc la cierra.
         if enCalendario, ev.keyCode == 53, agenda.edicion != nil || ev.window?.firstResponder is NSText { agenda.escapar(); return true }
         if modelo.seccion == .recordatorios { return teclaDeLista(ev, modelo) }
@@ -82,7 +91,8 @@ struct Atajos: View {
             Button("Hoy") { enCalendario ? agenda.ir(a: Almanaque.hoy) : modelo.ir(aDia: .now) }.keyboardShortcut("t")
             Button("Deshacer") { enCalendario ? agenda.deshacer() : modelo.recordatorios.deshacer() }.keyboardShortcut("z")
                 .disabled(enCalendario ? !agenda.puedeDeshacer || agenda.edicion != nil : !modelo.recordatorios.puedeDeshacer)
-            Button("Recordatorio nuevo") { modelo.ir(a: .recordatorios); modelo.recordatorios.escribirNuevo() }.keyboardShortcut("n")
+            Button("Crear") { modelo.abrir(.crear("")) }.keyboardShortcut("n")
+            Button("Buscar") { modelo.abrir(.buscar) }.keyboardShortcut("k")
             Button("Anterior") { enCalendario ? agenda.avanzar(-1) : modelo.pasarDia(-7) }.keyboardShortcut(.leftArrow)
             Button("Siguiente") { enCalendario ? agenda.avanzar(1) : modelo.pasarDia(7) }.keyboardShortcut(.rightArrow)
             ForEach(Array(Agenda.Modo.allCases.enumerated()), id: \.offset) { i, m in

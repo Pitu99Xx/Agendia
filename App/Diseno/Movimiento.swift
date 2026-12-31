@@ -143,17 +143,35 @@ private struct Gota<V: Equatable>: ViewModifier {
     }
 }
 
+/// Un «no» con la cabeza.
+struct Temblor: ViewModifier {
+    let veces: Int
+    @Environment(\.accessibilityReduceMotion) private var quieto
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: 0.0, trigger: veces) { [quieto] v, x in v.offset(x: quieto ? 0 : x) } keyframes: { _ in
+            CubicKeyframe(-6, duration: 0.075)
+            CubicKeyframe(5, duration: 0.075)
+            CubicKeyframe(-3, duration: 0.075)
+            CubicKeyframe(0, duration: 0.075)
+        }
+    }
+}
+
 /// El control de vistas: la marca se desliza hasta la opción elegida.
 struct Segmentos<V: Hashable>: View {
     let opciones: [(valor: V, texto: String, ancho: Double)]
     @Binding var elegido: V
+    /// Dentro de un panel no lleva cristal propio.
+    var plano = false
+    var alto = 30.0
 
     var body: some View {
         let i = opciones.firstIndex { $0.valor == elegido } ?? 0
         HStack(spacing: 0) {
             ForEach(opciones, id: \.valor) { o in
                 Button { elegido = o.valor } label: {
-                    Text(o.texto).font(.system(size: 13, weight: .semibold)).frame(width: o.ancho, height: 30)
+                    Text(o.texto).font(.system(size: 13, weight: .semibold)).frame(width: o.ancho, height: alto)
                         .foregroundStyle(o.valor == elegido ? .primary : .secondary).contentShape(.capsule)
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(o.valor == elegido ? .isSelected : [])
@@ -162,11 +180,12 @@ struct Segmentos<V: Hashable>: View {
         .background(alignment: .leading) {
             Capsule().fill(Color.pulgar).shadow(color: .black.opacity(0.12), radius: 3, y: 1)
                 .gota(elegido, x: 1.06, y: 0.9)
-                .frame(width: opciones[i].ancho, height: 30)
+                .frame(width: opciones[i].ancho, height: alto)
                 .offset(x: opciones[..<i].reduce(0) { $0 + $1.ancho })
                 .animation(.vivo, value: elegido)
         }
         .padding(3)
-        .glassEffect(.regular, in: .capsule)
+        .background { if plano { Capsule().fill(Color.marca) } }
+        .glassEffect(plano ? .identity : .regular, in: .capsule)
     }
 }

@@ -4,6 +4,8 @@ import Observation
 
 typealias Periodos = Propios<Periodo>
 typealias Anexos = Propios<Anexo>
+typealias Apartados = Propios<Apartado>
+typealias Filtros = Propios<Filtro>
 
 /// Lo que es solo de Agendia. Se guarda en el Mac al momento y sube a Firebase cuando hay conexión.
 @MainActor @Observable
@@ -16,6 +18,7 @@ final class Propios<Cosa: Propio> {
     @ObservationIgnored private var nube: Nube<Cosa>?
     @ObservationIgnored private var enCurso = false
     @ObservationIgnored private var otraVez = false
+    @ObservationIgnored var alCambiar: () -> Void = {}
 
     /// Cada persona tiene los suyos: al salir, desaparecen de la pantalla.
     func usar(usuario: String?, nube: Nube<Cosa>?) {
@@ -23,6 +26,7 @@ final class Propios<Cosa: Propio> {
         self.nube = nube
         copia = clave.flatMap { UserDefaults.standard.data(forKey: $0) }.flatMap { try? JSONDecoder().decode(Copia.self, from: $0) } ?? Copia()
         lista = copia.lista
+        alCambiar()
         sincronizar()
     }
 
@@ -41,8 +45,8 @@ final class Propios<Cosa: Propio> {
 
     private func anotar() {
         copia.lista.sort(by: Cosa.antes)
-        if lista != copia.lista { lista = copia.lista }
         if let clave, let d = try? JSONEncoder().encode(copia) { UserDefaults.standard.set(d, forKey: clave) }
+        if lista != copia.lista { lista = copia.lista; alCambiar() }
     }
 
     /// Primero sube lo que falta y después lee. Lo que aún no ha subido manda sobre lo leído.

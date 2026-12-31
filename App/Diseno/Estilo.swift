@@ -55,3 +55,15 @@ extension Color {
         $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.18) : .white
     })
 }
+
+extension Color {
+    /// Oscurece lo que queda detrás de un panel.
+    static let velo = Color(nsColor: NSColor(name: nil) {
+        $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(red: 0.016, green: 0.027, blue: 0.04, alpha: 0.5) : NSColor(red: 0.157, green: 0.204, blue: 0.25, alpha: 0.26)
+    })
+    /// Relleno de lo que se ha entendido al escribir.
+    static let ficha = Color(nsColor: NSColor(name: nil) {
+        let a = NSColor.controlAccentColor
+        return $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? a.withAlphaComponent(0.42) : a.withAlphaComponent(0.12)
+    })
+}

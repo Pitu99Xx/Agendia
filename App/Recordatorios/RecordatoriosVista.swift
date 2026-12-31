@@ -5,44 +5,84 @@ import SwiftUI
 struct RecordatoriosVista: View {
     let modelo: Modelo
 
+    /// Está abierto el panel del aviso.
+    @State private var avisando = false
+
     var body: some View {
         let r = modelo.recordatorios
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 cabecera(r).padding(.horizontal, 28).escalon(0)
+                if r.etiquetasVistas != nil, r.borrador == nil { EtiquetasFiltro(recordatorios: r).padding(.horizontal, 28).padding(.top, 6).transition(.fila) }
                 ListaVista(modelo: modelo).escalon(1)
             }
-            .overlay(alignment: .bottom) {
-                VStack(spacing: 10) {
-                    AvisoVista(aviso: r.aviso, deshacer: r.deshacer)
-                    BarraCrear(recordatorios: r).frame(maxWidth: 430)
-                }
-                .padding(.horizontal, 28).padding(.bottom, 18).escalon(4)
+            .overlay(alignment: .bottom) { AvisoVista(aviso: r.aviso, deshacer: r.deshacer).padding(.horizontal, 28).padding(.bottom, 78) }
+            if let f = r.borrador {
+                panel { FiltroPanel(recordatorios: r, f: f).id(f.id) }
+            } else if let e = r.edicion {
+                panel { DetalleVista(modelo: modelo, e: e, avisando: $avisando) }
             }
-            if let e = r.edicion {
-                DetalleVista(modelo: modelo, e: e)
-                    .frame(width: 296)
-                    .background(Color.panel, in: .rect(cornerRadius: 24))
-                    .padding(.trailing, 12).padding(.bottom, 12)
-                    .transition(.offset(x: 40).combined(with: .opacity))
-                    .escalon(2)
+        }
+        .overlay(alignment: .topTrailing) {
+            if avisando, let e = r.edicion, r.borrador == nil {
+                ZStack(alignment: .topTrailing) {
+                    Color.clear.contentShape(.rect).onTapGesture { cerrarAviso() }.padding(.trailing, 308).accessibilityHidden(true)
+                    AvisoPanel(recordatorios: r, e: e).padding(.trailing, 320).padding(.top, 62)
+                        .transition(.scale(scale: 0.86, anchor: .topTrailing).combined(with: .offset(x: 26)).combined(with: .opacity))
+                }
             }
         }
         .padding(.top, 10)
+        .onChange(of: r.seleccion) { cerrarAviso() }
+        .onChange(of: r.cierra) { cerrarAviso() }
+        .onChange(of: modelo.seccion) { cerrarAviso() }
         // Los textos cambian de golpe: fundirlos letra a letra cuesta un redibujado por fotograma y ya se mueven sus filas.
         .contentTransition(.identity)
     }
 
+    private func cerrarAviso() { if avisando { withAnimation(.suave) { avisando = false } } }
+
+    private func panel<V: View>(@ViewBuilder _ v: () -> V) -> some View {
+        v().frame(width: 296)
+            .background(Color.panel, in: .rect(cornerRadius: 24))
+            .padding(.trailing, 12).padding(.bottom, 12)
+            .transition(.offset(x: 40).combined(with: .opacity))
+            .escalon(2)
+    }
+
     private func cabecera(_ r: Recordatorios) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 1) {
-                Rueda(r.listaActual?.nombre ?? "Recordatorios").font(.system(size: 28, weight: .bold)).tracking(-0.7)
-                Rueda(r.total == 1 ? "1 pendiente" : "\(r.total) pendientes").font(.system(size: 14)).foregroundStyle(.secondary)
+            if let f = r.filtro {
+                Image.inteligente.font(.system(size: 24, weight: .semibold)).foregroundStyle(Color(f.tinte)).transition(.ficha)
             }
+            VStack(alignment: .leading, spacing: 1) {
+                Rueda(titulo(r)).font(.system(size: 28, weight: .bold)).tracking(-0.7).lineLimit(1)
+                Rueda(cuenta(r)).font(.system(size: 14)).foregroundStyle(.secondary)
+            }
+            .contextMenu { if let f = r.filtro, r.borrador == nil { Button("Cambiar") { r.editar(filtro: f) }; Button("Eliminar", role: .destructive) { r.eliminar(f) } } }
             Spacer()
-            Segmentos(opciones: [(.lista, "Por lista", 86), (.fecha, "Por fecha", 90)], elegido: Binding(get: { r.orden }, set: { r.ver($0) }))
+            if let f = r.filtro, r.borrador == nil {
+                Button { r.editar(filtro: f) } label: {
+                    Text("Editar").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 14).frame(height: 36).contentShape(.capsule)
+                }
+                .buttonStyle(.plain).glassEffect(.regular, in: .capsule).transition(.ficha)
+            }
+            Segmentos(opciones: [(.lista, r.lista == nil ? "Por lista" : "Secciones", 86), (.fecha, "Por fecha", 90)], elegido: Binding(get: { r.orden }, set: { r.ver($0) }))
         }
         .frame(height: 52)
+    }
+
+    private func titulo(_ r: Recordatorios) -> String {
+        if let f = r.filtro { return f.nombre.isEmpty ? "Lista inteligente" : f.nombre }
+        return r.etiquetasVistas == nil ? r.listaActual?.nombre ?? "Recordatorios" : "Etiquetas"
+    }
+
+    private func cuenta(_ r: Recordatorios) -> String {
+        let n = r.total
+        if let f = r.filtro { return f.vacio ? "Activa al menos una condición" : n == 1 ? "1 recordatorio" : "\(n) recordatorios" }
+        if let t = r.etiquetasVistas { return (n == 1 ? "1 recordatorio" : "\(n) recordatorios") + (t.count > 1 ? " con todas estas etiquetas" : " con esta etiqueta") }
+        let s = r.secciones.count
+        return (n == 1 ? "1 pendiente" : "\(n) pendientes") + (s == 0 ? "" : s == 1 ? " en 1 sección" : " en \(s) secciones")
     }
 }
 
@@ -62,7 +102,7 @@ private struct ListaVista: View {
         let desde = Double(tramo.lowerBound - 1) * Self.paso, hasta = Double(tramo.upperBound + 2) * Self.paso
         ScrollView {
             ZStack(alignment: .top) {
-                if let l = r.lineas.first(where: { $0.id == r.seleccion }) {
+                if r.borrador == nil, let l = r.lineas.first(where: { $0.id == r.seleccion }) {
                     RoundedRectangle(cornerRadius: 14).fill(Color.marca.opacity(0.65)).frame(height: l.alto).padding(.horizontal, 16)
                         .offset(y: l.y).transition(.opacity)
                 }
@@ -73,7 +113,7 @@ private struct ListaVista: View {
             .frame(maxWidth: .infinity).frame(height: r.lineas.last.map { $0.y + $0.alto } ?? 0, alignment: .top)
         }
         .scrollIndicators(.never)
-        .safeAreaPadding(.bottom, 74)
+        .safeAreaPadding(.bottom, 78)
         .scrollPosition($posicion)
         .onScrollGeometryChange(for: ClosedRange<Int>.self) { [hueco] g in
             let a = g.contentOffset.y + g.contentInsets.top, b = max(a, g.contentOffset.y + g.containerSize.height - g.contentInsets.bottom)
@@ -101,20 +141,27 @@ private struct ListaVista: View {
             }
             .padding(.top, 10).padding(.horizontal, 28)
             .accessibilityAddTraits(.isHeader)
+        case .seccion(let s, let n):
+            SeccionFila(recordatorios: r, s: s, pendientes: n)
         case .elemento(let e):
-            let s = r.subtareas(e)
-            RecordatorioFila(e: e, detalle: detalle(e, s), elegido: r.seleccion == e.id, elegir: { r.elegir(e.id) }, completar: { modelo.completar(e) })
+            let a = r.anexo(e)
+            RecordatorioFila(e: e, detalle: detalle(e, a?.subtareas ?? []), etiquetas: a?.etiquetas ?? [], suena: a?.alarma == true && !e.avisos.isEmpty, elegido: r.seleccion == e.id && r.borrador == nil, elegir: { r.elegir(e.id) }, completar: { modelo.completar(e) })
                 .equatable()
+                .nace(e.id)
                 .contextMenu { menu(e, r) }
         case .pie:
-            VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 18) {
                 if vacia, r.cargado {
-                    Text("Nada pendiente. Escribe abajo para añadir el primero.").font(.system(size: 15)).foregroundStyle(.secondary).fixedSize()
-                } else if r.cargado {
-                    Button(r.conAntiguos ? "Ocultar completados" : "Ver completados") { r.alternarAntiguos() }
-                        .buttonStyle(.plain).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                    Text(r.filtro != nil ? "Nada cumple estas condiciones." : "Nada pendiente. Pulsa el «+» para añadir el primero.").font(.system(size: 15)).foregroundStyle(.secondary).fixedSize()
+                }
+                if r.cargado, r.listaActual?.editable == true, r.borrador == nil {
+                    Button { r.nuevaSeccion() } label: { Label("Nueva sección", systemImage: "plus") }.buttonStyle(.plain)
+                }
+                if !vacia, r.cargado, r.borrador == nil {
+                    Button(r.conAntiguos ? "Ocultar completados" : "Ver completados") { r.alternarAntiguos() }.buttonStyle(.plain)
                 }
             }
+            .font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 28)
         }
     }
@@ -122,7 +169,7 @@ private struct ListaVista: View {
     private func detalle(_ e: Elemento, _ s: [Subtarea]) -> String {
         let cuenta = s.isEmpty ? nil : "\(s.count(where: \.hecha)) de \(s.count)"
         let cuando = e.inicio.map { Cuando.texto($0, conHora: !e.sinHora, ahora: .now) }
-        return [cuenta, cuando].compactMap { $0 }.joined(separator: " · ")
+        return [cuenta, e.avisoLugar?.texto, cuando].compactMap { $0 }.joined(separator: " · ")
     }
 
     @ViewBuilder private func menu(_ e: Elemento, _ r: Recordatorios) -> some View {
@@ -135,6 +182,15 @@ private struct ListaVista: View {
         if e.inicio != nil { Button("Quitar la fecha") { cambiar(e, r) { $0.pasar(al: nil) } } }
         Divider()
         Menu("Lista") { ForEach(r.listas.filter(\.editable)) { l in Button(l.nombre) { cambiar(e, r) { $0.coleccion = l } }.disabled(l.id == e.coleccion.id) } }
+        if case let s = r.apartados(de: e.coleccion), !s.isEmpty {
+            Menu("Sección") {
+                Button("Ninguna") { r.poner(e, en: nil) }
+                ForEach(s) { x in Button(x.nombre) { r.poner(e, en: x) } }
+            }
+        }
+        if !r.conocidas.isEmpty {
+            Menu("Etiquetas") { ForEach(r.conocidas, id: \.self) { t in Toggle(t, isOn: Binding(get: { r.etiquetas(e).contains(t) }, set: { _ in r.alternar(t, en: e) })) } }
+        }
         Menu("Prioridad") { ForEach(Prioridad.allCases, id: \.self) { p in Button(p.nombre) { cambiar(e, r) { $0.prioridad = p } }.disabled(p == e.prioridad) } }
         Divider()
         Button("Eliminar", role: .destructive) { r.eliminar(e) }
@@ -147,12 +203,14 @@ private struct ListaVista: View {
 private struct RecordatorioFila: View, Equatable {
     let e: Elemento
     let detalle: String
+    let etiquetas: [String]
+    let suena: Bool
     let elegido: Bool
     let elegir: () -> Void
     let completar: () -> Void
     @State private var encima = false
 
-    nonisolated static func == (a: Self, b: Self) -> Bool { a.e == b.e && a.detalle == b.detalle && a.elegido == b.elegido }
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.e == b.e && a.detalle == b.detalle && a.etiquetas == b.etiquetas && a.suena == b.suena && a.elegido == b.elegido }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -161,8 +219,17 @@ private struct RecordatorioFila: View, Equatable {
                 Text(String(repeating: "!", count: e.prioridad.rawValue)).font(.system(size: 14, weight: .bold)).foregroundStyle(Color(e.coleccion.tinte))
                     .accessibilityLabel("Prioridad \(e.prioridad.nombre.lowercased())").transition(.scale.combined(with: .opacity))
             }
-            Text(e.titulo).font(.system(size: 15.5, weight: .medium)).lineLimit(1).tachado(e.hecho)
+            Text(e.titulo).font(.system(size: 15.5, weight: .medium)).lineLimit(1).tachado(e.hecho).layoutPriority(1)
+            HStack(spacing: 5) {
+                ForEach(etiquetas.prefix(3), id: \.self) { t in
+                    Text(t).font(.system(size: 12, weight: .medium)).lineLimit(1).foregroundStyle(.secondary)
+                        .padding(.horizontal, 8).frame(height: 20).background(Color.marca.opacity(0.8), in: .capsule).transition(.ficha)
+                }
+                if etiquetas.count > 3 { Text("+\(etiquetas.count - 3)").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary) }
+            }
+            .padding(.leading, 4).accessibilityElement(children: .combine)
             Spacer(minLength: 12)
+            if suena { Image(systemName: "bell.and.waves.left.and.right").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).accessibilityLabel("Suena") }
             if e.repeticion.ritmo != .nunca { Image(systemName: "repeat").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).accessibilityLabel("Se repite") }
             Text(detalle).font(.system(size: 13)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).fixedSize()
         }
@@ -175,37 +242,6 @@ private struct RecordatorioFila: View, Equatable {
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(elegido ? .isSelected : [])
         .accessibilityAction(.default, elegir)
-    }
-}
-
-/// Escribir y pulsar Intro: el recordatorio nace en la lista que se está viendo.
-private struct BarraCrear: View {
-    let recordatorios: Recordatorios
-    @State private var texto = ""
-    @FocusState private var dentro: Bool
-
-    var body: some View {
-        let lleno = !texto.trimmingCharacters(in: .whitespaces).isEmpty
-        HStack(spacing: 10) {
-            TextField("Recordatorio nuevo", text: $texto, prompt: Text(recordatorios.destino.map { "Recordatorio nuevo en \($0.nombre)" } ?? "Recordatorio nuevo"))
-                .textFieldStyle(.plain).font(.system(size: 15)).focused($dentro).onSubmit(crear)
-            Button { lleno ? crear() : (dentro = true) } label: {
-                Image(systemName: "plus").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 38, height: 38).background(Color.accentColor, in: .circle).contentShape(.circle)
-            }
-            .buttonStyle(Hundido()).accessibilityLabel(lleno ? "Crear" : "Escribir un recordatorio").help("⌘N")
-        }
-        .padding(.leading, 20).padding(.trailing, 6).frame(height: 50)
-        .glassEffect(.regular, in: .capsule)
-        .shadow(color: .black.opacity(0.1), radius: 14, y: 8)
-        .contentShape(.capsule).onTapGesture { dentro = true }
-        .onChange(of: recordatorios.pideNuevo) { trasPintar { dentro = true } }
-    }
-
-    private func crear() {
-        recordatorios.crear(texto)
-        texto = ""
-        trasPintar { dentro = true }
     }
 }
 

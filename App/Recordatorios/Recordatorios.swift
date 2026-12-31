@@ -8,19 +8,24 @@ import SwiftUI
 final class Recordatorios {
     /// Una línea de la pantalla. Se sabe dónde cae, así la marca de selección puede deslizarse hasta ella.
     struct Linea: Identifiable, Equatable {
-        enum Cosa: Equatable { case titulo(String, Tinte?), elemento(Elemento), pie }
+        enum Cosa: Equatable { case titulo(String, Tinte?), seccion(Apartado, Int), elemento(Elemento), pie }
         var id: String
         var cosa: Cosa
         var y: Double
-        var alto: Double { switch cosa { case .titulo: 38; case .elemento: 40; case .pie: 52 } }
+        var alto: Double { switch cosa { case .titulo: 38; case .seccion: 42; case .elemento: 40; case .pie: 52 } }
         var elemento: Elemento? { if case .elemento(let e) = cosa { e } else { nil } }
     }
+
+    /// Qué se está viendo.
+    enum Vista: Equatable { case todo, lista(String), etiquetas([String]), filtro(UUID) }
 
     /// Lo borrado desaparece ya, pero se borra de verdad al irse el aviso: hasta entonces, deshacer lo deja intacto.
     private struct Borrado { var ids: Set<String> = []; var lista: String?; var hacer: @MainActor () throws -> Void }
 
     private let fuente: any FuenteRecordatorios
     let anexos = Anexos()
+    let apartados = Apartados()
+    let filtros = Filtros()
     private(set) var listas: [Coleccion] = []
     /// Lo pendiente y lo completado hoy.
     private var todos: [Elemento] = []
@@ -29,8 +34,21 @@ final class Recordatorios {
     private(set) var conAntiguos = false
     private(set) var lineas: [Linea] = []
     private(set) var pendientes: [String: Int] = [:]
-    /// La lista que se está viendo, o ninguna si se ven todas.
-    private(set) var lista: String?
+    /// Cuántos pendientes hay en cada lista inteligente.
+    private(set) var filtrados: [UUID: Int] = [:]
+    /// Las etiquetas que lleva algún recordatorio.
+    private(set) var usadas: [String] = []
+    /// Y las que se han visto desde que se abrió: así, al quitar la última, se puede volver a poner.
+    private(set) var conocidas: [String] = []
+    /// Pendientes a la vista.
+    private(set) var total = 0
+    private(set) var vista = Vista.todo
+    /// La lista inteligente que se está creando o cambiando: mientras tanto se ve lo que saldría en ella.
+    private(set) var borrador: Filtro?
+    /// La sección cuyo nombre se está escribiendo.
+    private(set) var escribiendo: Apartado?
+    @ObservationIgnored private var porExterno: [String: Anexo] = [:]
+    @ObservationIgnored private var porLocal: [String: Anexo] = [:]
     private(set) var orden = Agrupacion.lista
     private(set) var seleccion: String?
     /// Lo elegido, con lo que se está escribiendo en el panel.
@@ -40,7 +58,6 @@ final class Recordatorios {
     private(set) var aviso: Aviso?
     private(set) var cargado = false
     /// Cambian para pedir a la vista que ponga el cursor en un sitio o lo quite.
-    private(set) var pideNuevo = 0
     private(set) var pideTitulo = 0
     private(set) var cierra = 0
     /// Lo que se acaba de completar se queda un momento a la vista antes de volver a leer.
@@ -51,20 +68,36 @@ final class Recordatorios {
     @ObservationIgnored private var guardado: Task<Void, Never>?
     /// Para que Hoy se entere de lo que se borra o se recupera aquí.
     @ObservationIgnored var alCambiar: () -> Void = {}
+    /// Cada vez que se recolocan, para que las alarmas estén al día.
+    @ObservationIgnored var alColocar: () -> Void = {}
 
-    init(fuente: any FuenteRecordatorios) { self.fuente = fuente }
+    init(fuente: any FuenteRecordatorios) {
+        self.fuente = fuente
+        let recolocar = { [weak self] in
+            guard let self, cargado else { return }
+            withAnimation(.suave) { self.componer() }
+        }
+        anexos.alCambiar = recolocar; apartados.alCambiar = recolocar; filtros.alCambiar = recolocar
+    }
 
-    var total: Int { lista.map { pendientes[$0] ?? 0 } ?? pendientes.values.reduce(0, +) }
+    /// La lista que se está viendo, si es una sola.
+    var lista: String? { if case .lista(let l) = vista { l } else { nil } }
+    var etiquetasVistas: [String]? { if case .etiquetas(let t) = vista { t } else { nil } }
+    /// La lista inteligente que se está viendo, con los cambios que se le estén haciendo.
+    var filtro: Filtro? { if let borrador { borrador } else if case .filtro(let id) = vista { filtros.lista.first { $0.id == id } } else { nil } }
     var listaActual: Coleccion? { listas.first { $0.id == lista } }
     /// Dónde irá lo que se cree.
     var destino: Coleccion? { listaActual ?? listas.first { $0.id == fuente.listaHabitual?.id } ?? listas.first(where: \.editable) }
     var puedeDeshacer: Bool { aviso?.deshacer != nil }
+    /// Las secciones de la lista que se está viendo, si se está ordenando por ellas.
+    var secciones: [Apartado] { orden == .lista && borrador == nil ? listaActual.map(apartados(de:)) ?? [] : [] }
+    func apartados(de l: Coleccion) -> [Apartado] { apartados.lista.filter { $0.es(de: l, entre: listas) } }
 
     // MARK: Leer
 
     func recargar() async {
         listas = fuente.listas().filter { $0.id != borrado?.lista }
-        if let lista, !listas.contains(where: { $0.id == lista }) { self.lista = nil }
+        if let lista, !listas.contains(where: { $0.id == lista }) { vista = .todo }
         while !Task.isCancelled {
             let antes = cambios
             let nuevos = await fuente.recordatorios()
@@ -92,14 +125,48 @@ final class Recordatorios {
 
     /// Coloca cada línea en su sitio y comprueba que lo elegido sigue a la vista.
     private func componer() {
-        let vivos = todos.filter { !oculto($0) }
-        pendientes = Dictionary(grouping: vivos.filter { !$0.hecho }, by: \.coleccion.id).mapValues(\.count)
-        let mio = { [lista] (e: Elemento) in lista == nil || e.coleccion.id == lista }
+        porExterno = Dictionary(anexos.lista.compactMap { a in a.externo.map { ($0, a) } }) { a, _ in a }
+        porLocal = Dictionary(anexos.lista.map { ($0.local, $0) }) { a, _ in a }
+        let vivos = todos.filter { !oculto($0) }, faltan = vivos.filter { !$0.hecho }
+        let ahora = Date.now
+        pendientes = Dictionary(grouping: faltan, by: \.coleccion.id).mapValues(\.count)
+        filtrados = Dictionary(uniqueKeysWithValues: filtros.lista.map { f in (f.id, faltan.count { f.entra($0, etiquetas: etiquetas($0), ahora: ahora) }) })
+        usadas = Set(faltan.flatMap(etiquetas)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        if case let nuevas = usadas.filter({ !conocidas.contains($0) }), !nuevas.isEmpty { conocidas = (conocidas + nuevas).sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
+        if case .filtro(let id) = self.vista, !filtros.lista.contains(where: { $0.id == id }) { self.vista = .todo }
+        if let t = etiquetasVistas, t.contains(where: { !usadas.contains($0) }) {
+            let quedan = t.filter(usadas.contains)
+            self.vista = quedan.isEmpty ? .todo : .etiquetas(quedan)
+        }
+        let actual = filtro, vista = self.vista
+        let mio = { [self] (e: Elemento) -> Bool in
+            if let actual { return actual.entra(e, etiquetas: etiquetas(e), ahora: ahora) }
+            switch vista {
+            case .lista(let l): return e.coleccion.id == l
+            case .etiquetas(let t): return t.isEmpty ? !etiquetas(e).isEmpty : t.allSatisfy(etiquetas(e).contains)
+            default: return true
+            }
+        }
+        total = faltan.count(where: mio)
         var l: [Linea] = [], y = 0.0
         func anadir(_ id: String, _ c: Linea.Cosa) { l.append(Linea(id: id, cosa: c, y: y)); y += l.last!.alto }
-        for g in GrupoRecordatorios.agrupar(vivos.filter(mio), por: orden, listas: listas, ahora: .now) {
-            anadir(g.id, .titulo(g.titulo, g.lista?.tinte))
-            for e in g.elementos { anadir(e.id, .elemento(e)) }
+        let grupos = GrupoRecordatorios.agrupar(vivos.filter(mio), por: orden, listas: listas, ahora: ahora)
+        var partes = secciones
+        if let s = escribiendo, partes.allSatisfy({ $0.id != s.id }) { partes.append(s) }
+        if partes.isEmpty {
+            for g in grupos {
+                anadir(g.id, .titulo(g.titulo, g.lista?.tinte))
+                for e in g.elementos { anadir(e.id, .elemento(e)) }
+            }
+        } else {
+            // Primero lo que no está en ninguna; después, cada sección con lo suyo.
+            let deCada = Dictionary(grouping: grupos.flatMap(\.elementos)) { e in anexo(e)?.apartado.flatMap { id in partes.contains { $0.id == id } ? id : nil } }
+            for e in deCada[nil] ?? [] { anadir(e.id, .elemento(e)) }
+            for s in partes {
+                let suyos = deCada[s.id] ?? []
+                anadir(s.id.uuidString, .seccion(s, suyos.count { !$0.hecho }))
+                if !s.plegado { for e in suyos { anadir(e.id, .elemento(e)) } }
+            }
         }
         if conAntiguos {
             let v = antiguos.filter { a in !oculto(a) && mio(a) && !vivos.contains { $0.id == a.id } }
@@ -109,16 +176,35 @@ final class Recordatorios {
         anadir("pie", .pie)
         lineas = l
         if !l.contains(where: { $0.id == seleccion && $0.elemento != nil }) { tomar(l.first { $0.elemento != nil }?.id) }
+        alColocar()
     }
+
+    /// Lo que busca el texto, lo pendiente y lo más próximo primero.
+    func buscar(_ texto: String) -> [Elemento] {
+        let t = texto.sencillo
+        return GrupoRecordatorios.agrupar((todos + antiguos).filter { !oculto($0) && ($0.titulo.sencillo.contains(t) || $0.notas?.sencillo.contains(t) == true) }, por: .fecha, listas: listas, ahora: .now)
+            .flatMap(\.elementos).sorted { !$0.hecho && $1.hecho }
+    }
+    /// Los que tienen hora y aún no ha llegado.
+    var proximos: [Elemento] { todos.filter { !oculto($0) && !$0.hecho && !$0.sinHora && ($0.inicio ?? .distantPast) > .now } }
 
     // MARK: Moverse
 
-    func ver(lista id: String?) {
-        guard id != lista else { return }
+    func ver(lista id: String?) { ver(id.map(Vista.lista) ?? .todo) }
+
+    func ver(_ v: Vista) {
+        guard v != vista || borrador != nil else { return }
         alSoltarTexto { [self] in
             guardarYa()
-            withAnimation(.amplio) { lista = id; conAntiguos = false; antiguos = []; componer() }
+            withAnimation(.amplio) { vista = v; borrador = nil; escribiendo = nil; conAntiguos = false; antiguos = []; componer() }
         }
+    }
+
+    /// Las etiquetas se combinan: salen los recordatorios que las tienen todas. Sin ninguna, se vuelve a ver todo.
+    func alternar(etiqueta t: String) {
+        let puestas = etiquetasVistas ?? []
+        let nuevas = puestas.contains(t) ? puestas.filter { $0 != t } : puestas + [t]
+        ver(nuevas.isEmpty ? .todo : .etiquetas(nuevas))
     }
 
     func ver(_ o: Agrupacion) {
@@ -153,15 +239,14 @@ final class Recordatorios {
         elegir(e[min(max(i + n, 0), e.count - 1)])
     }
 
-    func escribirNuevo() { pideNuevo += 1 }
     func escribirTitulo() { if edicion != nil { pideTitulo += 1 } }
     func escapar() { cierra += 1; soltarTexto() }
-    private var escribiendo: Bool { NSApp.keyWindow?.firstResponder is NSText }
-    private func soltarTexto() { if escribiendo { NSApp.keyWindow?.makeFirstResponder(nil) } }
+    private var conCursor: Bool { NSApp.keyWindow?.firstResponder is NSText }
+    private func soltarTexto() { if conCursor { NSApp.keyWindow?.makeFirstResponder(nil) } }
 
     /// Un campo a medio escribir anota lo suyo al perder el cursor: hay que dejarle antes de cambiar de recordatorio.
     private func alSoltarTexto(_ accion: @escaping @MainActor () -> Void) {
-        guard escribiendo else { return accion() }
+        guard conCursor else { return accion() }
         soltarTexto()
         trasPintar(accion)
     }
@@ -230,17 +315,14 @@ final class Recordatorios {
         return nuevo
     }
 
-    func crear(_ titulo: String) {
-        let t = titulo.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty else { return }
-        guard let destino else { return avisar("Primero crea una lista, con el «+» de la barra lateral.") }
+    @discardableResult func crear(_ e: Elemento, etiquetas t: [String] = [], alarma: Bool = false) throws -> Elemento {
         guardarYa()
-        var e = Elemento(id: "", tipo: .recordatorio, titulo: t, coleccion: destino, sinHora: true)
-        do {
-            e = try fuente.crearRecordatorio(e)
-            cambios += 1
-            withAnimation(.suave) { todos.append(e); tomar(e.id); componer() }
-        } catch { fallar(error) }
+        let e = try fuente.crearRecordatorio(e)
+        cambios += 1
+        withAnimation(.suave) { todos.append(e); tomar(e.id); componer() }
+        if !t.isEmpty || alarma { cambiarAnexo(e) { a in a.etiquetas = t.map(normal); a.alarma = alarma } }
+        alCambiar()
+        return e
     }
 
     func eliminar(_ e: Elemento) {
@@ -298,21 +380,134 @@ final class Recordatorios {
             anexos.lista.filter { a in suyos.contains { a.es(de: $0) } }.forEach { anexos.borrar($0) }
         }, n == 0 ? "Lista eliminada" : "Lista eliminada, con \(n) \(n == 1 ? "recordatorio" : "recordatorios")", vecino: seleccion) { [self] in
             listas = fuente.listas()
-            if era { lista = l.id }
+            if era { vista = .lista(l.id) }
         }
     }
 
     // MARK: Subtareas
 
-    func subtareas(_ e: Elemento) -> [Subtarea] { anexos.lista.first { $0.es(de: e) }?.subtareas ?? [] }
+    func anexo(_ e: Elemento) -> Anexo? {
+        if let x = e.externo, let a = porExterno[x] { return a }
+        return porLocal[e.id].flatMap { $0.es(de: e) ? $0 : nil }
+    }
+    func subtareas(_ e: Elemento) -> [Subtarea] { anexo(e)?.subtareas ?? [] }
+    func etiquetas(_ e: Elemento) -> [String] { anexo(e)?.etiquetas ?? [] }
 
-    func cambiarSubtareas(_ e: Elemento, _ cambio: (inout [Subtarea]) -> Void) {
-        var a = anexos.lista.first { $0.es(de: e) } ?? Anexo(local: e.id, externo: e.externo)
-        let antes = a.subtareas
-        cambio(&a.subtareas)
-        guard a.subtareas != antes else { return }
+    func cambiarAnexo(_ e: Elemento, _ cambio: (inout Anexo) -> Void) {
+        var a = anexo(e) ?? Anexo(local: e.id, externo: e.externo)
+        let antes = a
+        cambio(&a)
+        guard a != antes else { return }
         a.local = e.id; a.externo = e.externo ?? a.externo
-        withAnimation(.vivo) { a.subtareas.isEmpty ? anexos.borrar(a) : anexos.guardar(a) }
+        withAnimation(.vivo) { a.vacio ? anexos.borrar(a) : anexos.guardar(a) }
+    }
+    func cambiarSubtareas(_ e: Elemento, _ cambio: (inout [Subtarea]) -> Void) { cambiarAnexo(e) { cambio(&$0.subtareas) } }
+
+    /// Los pendientes que tienen que sonar.
+    var conAlarma: [Elemento] { todos.filter { !oculto($0) && !$0.hecho && !$0.sinHora && $0.inicio != nil && anexo($0)?.alarma == true } }
+
+    // MARK: Etiquetas
+
+    /// «#Rápido» y «rápido» son la misma si ya existe una de ellas.
+    private func normal(_ t: String) -> String {
+        let t = t.trimmingCharacters(in: CharacterSet(charactersIn: "# ").union(.whitespacesAndNewlines))
+        return conocidas.first { $0.sencillo == t.sencillo } ?? t
+    }
+
+    func alternar(_ etiqueta: String, en e: Elemento) {
+        let t = normal(etiqueta)
+        guard !t.isEmpty else { return }
+        cambiarAnexo(e) { a in if a.etiquetas.contains(t) { a.etiquetas.removeAll { $0 == t } } else { a.etiquetas.append(t) } }
+    }
+    /// Escribir una que ya tiene no la quita.
+    func poner(_ etiqueta: String, en e: Elemento) { if !etiquetas(e).contains(normal(etiqueta)) { alternar(etiqueta, en: e) } }
+
+    func eliminarEtiqueta(_ t: String) {
+        let suyos = anexos.lista.filter { $0.etiquetas.contains(t) }
+        for var a in suyos { a.etiquetas.removeAll { $0 == t }; a.vacio ? anexos.borrar(a) : anexos.guardar(a) }
+        conocidas.removeAll { $0 == t }
+        zanjar()
+        mostrar(Aviso(texto: "Etiqueta «\(t)» eliminada") { [self] in
+            // Mientras tanto pueden haber cambiado: solo se devuelve la etiqueta.
+            for antes in suyos {
+                var a = anexos.lista.first { $0.id == antes.id } ?? Anexo(id: antes.id, local: antes.local, externo: antes.externo)
+                a.etiquetas = antes.etiquetas
+                anexos.guardar(a)
+            }
+        })
+    }
+
+    // MARK: Secciones
+
+    func nuevaSeccion() {
+        guard let l = listaActual else { return }
+        if orden != .lista { ver(.lista) }
+        withAnimation(.suave) {
+            escribiendo = Apartado(lista: l.id, nombreLista: l.nombre, nombre: "", orden: (secciones.map(\.orden).max() ?? -1) + 1)
+            componer()
+        }
+    }
+    func renombrar(_ s: Apartado) { withAnimation(.suave) { escribiendo = s; componer() } }
+
+    /// Sin nombre, una nueva se descarta y una que ya estaba se queda como estaba.
+    func terminarSeccion(_ nombre: String) {
+        guard var s = escribiendo else { return }
+        s.nombre = nombre.trimmingCharacters(in: .whitespacesAndNewlines)
+        withAnimation(.suave) {
+            escribiendo = nil
+            if !s.nombre.isEmpty { apartados.guardar(s) }
+            componer()
+        }
+    }
+    func plegar(_ s: Apartado) { var s = s; s.plegado.toggle(); guardarYa(); apartados.guardar(s) }
+
+    func mover(_ s: Apartado, _ n: Int) {
+        var t = secciones
+        guard let i = t.firstIndex(where: { $0.id == s.id }), t.indices.contains(i + n) else { return }
+        t.swapAt(i, i + n)
+        for (k, var x) in t.enumerated() where x.orden != k { x.orden = k; apartados.guardar(x) }
+    }
+
+    /// Lo que tenía dentro se queda en la lista, sin sección.
+    func eliminar(_ s: Apartado) {
+        apartados.borrar(s)
+        zanjar()
+        mostrar(Aviso(texto: "Sección eliminada") { [self] in apartados.guardar(s) })
+    }
+
+    func poner(_ e: Elemento, en s: Apartado?) { cambiarAnexo(e) { $0.apartado = s?.id } }
+
+    // MARK: Listas inteligentes
+
+    /// Sin decir cuál, una nueva.
+    func editar(filtro f: Filtro?) {
+        guardarYa()
+        withAnimation(.amplio) {
+            if let f { vista = .filtro(f.id) }
+            borrador = f ?? Filtro(color: filtros.lista.count % Periodo.paleta.count, plazo: .semana)
+            conAntiguos = false; antiguos = []; componer()
+        }
+    }
+    func cambiar(_ cambio: (inout Filtro) -> Void) {
+        guard var f = borrador else { return }
+        cambio(&f)
+        withAnimation(.suave) { borrador = f; componer() }
+    }
+    func soltarFiltro() { withAnimation(.amplio) { borrador = nil; componer() } }
+    func guardarFiltro() {
+        guard var f = borrador, !f.vacio else { return }
+        f.nombre = f.nombre.trimmingCharacters(in: .whitespacesAndNewlines)
+        if f.nombre.isEmpty { f.nombre = "Lista inteligente" }
+        withAnimation(.amplio) { borrador = nil; vista = .filtro(f.id); filtros.guardar(f); componer() }
+    }
+    func eliminar(_ f: Filtro) {
+        let era = vista == .filtro(f.id)
+        withAnimation(.amplio) { borrador = nil; filtros.borrar(f); componer() }
+        zanjar()
+        mostrar(Aviso(texto: "Lista inteligente eliminada") { [self] in
+            filtros.guardar(f)
+            if era { vista = .filtro(f.id); componer() }
+        })
     }
 
     // MARK: Avisos y deshacer
@@ -323,7 +518,7 @@ final class Recordatorios {
         withAnimation(.suave) {
             borrado = b
             listas.removeAll { $0.id == b.lista }
-            if lista == b.lista, b.lista != nil { lista = nil }
+            if lista == b.lista, b.lista != nil { vista = .todo }
             tomar(vecino)
             componer()
         }

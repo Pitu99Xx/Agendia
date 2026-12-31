@@ -18,6 +18,13 @@ final class Modelo {
     let agenda: Agenda
     let recordatorios: Recordatorios
     let periodos = Periodos()
+    let alarmas = Alarmas()
+    let nacimiento = Nacimiento()
+    /// El panel que se abre desde la barra de abajo.
+    private(set) var comando: Comando?
+    private(set) var aviso: Aviso?
+    /// Dónde está lo que hay a la derecha de la barra lateral.
+    var zona = CGRect.zero
     @ObservationIgnored private let fuente: any FuenteAgenda & FuenteRecordatorios
     @ObservationIgnored let deslizDias = DeslizDias()
     private(set) var seccion = Seccion.hoy
@@ -39,6 +46,11 @@ final class Modelo {
         agenda = Agenda(fuente: fuente)
         recordatorios = Recordatorios(fuente: fuente)
         recordatorios.alCambiar = { [weak self] in Task { await self?.cargarDia() } }
+        recordatorios.alColocar = { [weak self] in
+            guard let self else { return }
+            alarmas.programar(recordatorios.conAlarma)
+        }
+        alarmas.completar = { [weak self] e in if !e.hecho { self?.completar(e) } }
     }
 
     /// Se llama al abrir y cada vez que el Mac avisa de un cambio.
@@ -108,6 +120,77 @@ final class Modelo {
         let u = cuenta.sesion?.usuario
         periodos.usar(usuario: u, nube: u.map { Nube(cuenta: cuenta, usuario: $0) })
         recordatorios.anexos.usar(usuario: u, nube: u.map { Nube(cuenta: cuenta, usuario: $0) })
+        recordatorios.apartados.usar(usuario: u, nube: u.map { Nube(cuenta: cuenta, usuario: $0) })
+        recordatorios.filtros.usar(usuario: u, nube: u.map { Nube(cuenta: cuenta, usuario: $0) })
+    }
+    func sincronizar() {
+        periodos.sincronizar()
+        recordatorios.anexos.sincronizar(); recordatorios.apartados.sincronizar(); recordatorios.filtros.sincronizar()
+    }
+
+    // MARK: Crear y buscar
+
+    func abrir(_ c: Comando) {
+        guard permisos.completos || fuente !== mac else { return }
+        agenda.cerrarFicha()
+        recordatorios.guardarYa()
+        nacimiento.olvidar()
+        comando = c
+    }
+    func cerrarComando() { comando = nil }
+
+    /// Crea y cierra el panel, que vuela hasta lo que acaba de nacer. Si no está a la vista, lo dice y ofrece ir.
+    /// Devuelve qué ha fallado, si algo falla.
+    func crear(_ e: Elemento, etiquetas: [String] = [], alarma: Bool = false) async -> String? {
+        nacimiento.olvidar()
+        let hecho: Elemento
+        do {
+            hecho = e.tipo == .recordatorio ? try recordatorios.crear(e, etiquetas: etiquetas, alarma: alarma) : try agenda.crear(e)
+        } catch { return error.localizedDescription }
+        nacimiento.id = hecho.id
+        if e.tipo != .recordatorio { agenda.refrescar() }
+        await cargarDia()
+        try? await Task.sleep(for: .milliseconds(60))
+        let seVe = nacimiento.marco.map { zona.insetBy(dx: 0, dy: 30).contains(CGPoint(x: $0.midX, y: $0.midY)) } ?? false
+        if !seVe { nacimiento.olvidar() }
+        comando = nil
+        if !seVe {
+            let cuando = hecho.inicio.map { Cuando.texto($0, conHora: !hecho.sinHora, ahora: .now).lowercased() } ?? "sin fecha"
+            mostrar(Aviso(texto: "Creado: \(cuando)", deshacer: { [self] in ensenar(hecho) }, boton: "Ver"))
+        } else if e.tipo != .recordatorio, seccion == .calendario {
+            agenda.avisarDe(creado: hecho)
+        }
+        return nil
+    }
+
+    /// Lleva a la sección de lo que sea y lo señala.
+    func ensenar(_ e: Elemento) {
+        nacimiento.olvidar()
+        if e.tipo == .recordatorio {
+            if !recordatorios.lineas.contains(where: { $0.id == e.id }) { recordatorios.ver(.todo) }
+            recordatorios.elegir(e.id)
+            ir(a: .recordatorios)
+        } else {
+            agenda.ensenar(e)
+            ir(a: .calendario)
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(420))
+            nacimiento.senalar(e.id)
+        }
+    }
+
+    private func mostrar(_ a: Aviso) {
+        withAnimation(.suave) { aviso = a }
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            if aviso?.id == a.id { withAnimation(.suave) { aviso = nil } }
+        }
+    }
+    func pulsarAviso() {
+        let accion = aviso?.deshacer
+        withAnimation(.suave) { aviso = nil }
+        try? accion?()
     }
 
     func pedirPermisos() async {

@@ -6,6 +6,7 @@ import SwiftUI
 struct DetalleVista: View {
     let modelo: Modelo
     let e: Elemento
+    @Binding var avisando: Bool
     @State private var panel: Panel?
     private enum Panel { case fecha, hasta }
 
@@ -24,16 +25,21 @@ struct DetalleVista: View {
                         }
                     }
                     .llega(1, e.id)
+                    if case let s = r.apartados(de: e.coleccion), !s.isEmpty { SeccionCaja(recordatorios: r, e: e, secciones: s).transition(.fila).llega(2, e.id) }
                     fecha(r).llega(2, e.id)
                     if e.inicio != nil {
                         hora(r).transition(.fila).llega(3, e.id)
-                        if !e.sinHora { aviso(r).transition(.fila).llega(4, e.id) }
+                    }
+                    aviso().llega(4, e.id)
+                    if !e.sinHora, !e.avisos.isEmpty { suena(r).transition(.fila).llega(4, e.id) }
+                    if e.inicio != nil {
                         FilasRepeticion(repeticion: campo(\.repeticion), desde: e.inicio, propia: r.original?.repeticion.ritmo == .propia,
                                         abierta: Binding(get: { panel == .hasta }, set: { panel = $0 ? .hasta : nil })).transition(.fila).llega(5, e.id)
                     }
                     Fila("flag", "Prioridad", menu: {
                         Picker("Prioridad", selection: campo(\.prioridad)) { ForEach(Prioridad.allCases, id: \.self) { Text($0.nombre).tag($0) } }.pickerStyle(.inline).labelsHidden()
                     }) { Text(e.prioridad.nombre).apagado(e.prioridad == .ninguna) }.llega(6, e.id)
+                    EtiquetasCaja(recordatorios: r, e: e).llega(7, e.id)
                     SubtareasCaja(recordatorios: r, e: e).llega(7, e.id)
                     NotasCaja(notas: Binding(get: { e.notas ?? "" }, set: { t in r.editar { $0.notas = t.isEmpty ? nil : t } })).llega(8, e.id)
                 }
@@ -85,17 +91,22 @@ struct DetalleVista: View {
         } debajo: { EmptyView() }
     }
 
-    /// Se cambia el primero; si trae más de otra app, se conservan.
-    private func aviso(_ r: Recordatorios) -> some View {
-        let actual = e.avisos.first, lista = Antelacion.opciones(todoElDia: false)
-        let opciones = actual.map { lista.contains($0) ? lista : (lista + [$0]).sorted() } ?? lista
-        return Fila("bell", "Aviso", menu: {
-            Picker("Aviso", selection: Binding(get: { actual }, set: { n in r.editar { $0.avisos = [n].compactMap { $0 } + $0.avisos.dropFirst().filter { $0 != n } } })) {
-                Text("Ninguno").tag(Int?.none)
-                ForEach(opciones, id: \.self) { Text(Antelacion.texto($0, todoElDia: false)).tag(Int?.some($0)) }
-            }
-            .pickerStyle(.inline).labelsHidden()
-        }) { Text(actual.map { Antelacion.texto($0, todoElDia: false) } ?? "Ninguno").apagado(actual == nil) }
+    /// Abre al lado el panel en el que se elige la hora o el sitio.
+    private func aviso() -> some View {
+        let t = [e.avisos.first.map { Antelacion.texto($0, todoElDia: false) }, e.avisoLugar?.texto].compactMap { $0 }
+        return Fila(e.avisoLugar == nil ? "bell" : "mappin.and.ellipse", "Aviso", abierta: avisando, pulsar: { withAnimation(.amplio) { avisando.toggle() } }) {
+            Text(t.isEmpty ? "Ninguno" : t.joined(separator: " · ")).lineLimit(1).apagado(t.isEmpty)
+        } debajo: { EmptyView() }
+    }
+
+    private func suena(_ r: Recordatorios) -> some View {
+        Fila("bell.and.waves.left.and.right", "Que suene") {
+            Toggle("Que suene hasta pararlo", isOn: Binding(get: { r.anexo(e)?.alarma == true }, set: { si in
+                r.cambiarAnexo(e) { $0.alarma = si }
+                if si { modelo.alarmas.pedirPermiso() }
+            })).labelsHidden().toggleStyle(.switch).controlSize(.small)
+        }
+        .help("A la hora del aviso, este Mac suena hasta que lo paras")
     }
 }
 
@@ -109,21 +120,6 @@ private struct TituloCampo: View {
             .focused($dentro)
             .onSubmit { dentro = false; recordatorios.guardarYa() }
             .onChange(of: recordatorios.pideTitulo) { trasPintar { dentro = true } }
-    }
-}
-
-private struct Caja<C: View>: View {
-    let titulo: String
-    @ViewBuilder let contenido: C
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(titulo).font(.system(size: 13.5, weight: .semibold))
-            contenido
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(Color.filaFicha, in: .rect(cornerRadius: 16))
     }
 }
 

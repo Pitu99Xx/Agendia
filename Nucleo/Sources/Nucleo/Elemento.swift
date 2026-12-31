@@ -79,6 +79,8 @@ public struct Elemento: Identifiable, Hashable, Sendable {
     /// Solo en los recordatorios.
     public var prioridad = Prioridad.ninguna
     public var notas: String?
+    /// Avisa al llegar a un sitio o al salir.
+    public var avisoLugar: AvisoLugar?
     /// Cuándo se completó.
     public var completado: Date?
     /// El identificador que le da el servidor, igual en todos los equipos.

@@ -16,6 +16,7 @@ struct BarraLateral: View {
                     CalendariosLista(agenda: modelo.agenda).transition(.identity)
                 } else {
                     ListasBarra(modelo: modelo, edicion: $edicion).transition(.identity)
+                    EtiquetasBarra(modelo: modelo)
                 }
             }
             .background(alignment: .top) {
@@ -39,18 +40,21 @@ struct BarraLateral: View {
     /// La marca está en la sección o, si se está viendo una sola lista, en ella.
     private var marca: (quien: String, y: Double, alto: Double) {
         let r = modelo.recordatorios, n = Double(Seccion.allCases.count)
+        let paso = ListasBarra.alto + ListasBarra.hueco, cima = n * (Self.alto + Self.hueco) - Self.hueco + Self.separacion + ListasBarra.cabecera + ListasBarra.hueco
+        if modelo.seccion == .recordatorios, case .filtro(let id) = r.vista, let i = r.filtros.lista.firstIndex(where: { $0.id == id }) {
+            return (id.uuidString, cima + Double(i) * paso, ListasBarra.alto)
+        }
         if modelo.seccion == .recordatorios, let i = r.listas.firstIndex(where: { $0.id == r.lista }) {
-            let paso = ListasBarra.alto + ListasBarra.hueco
             let abierta = r.listas[..<i].contains { $0.id == edicion?.id } ? EdicionLista.colores : 0
-            return (r.listas[i].id, n * (Self.alto + Self.hueco) - Self.hueco + Self.separacion + ListasBarra.cabecera + ListasBarra.hueco + Double(i) * paso + abierta, ListasBarra.alto)
+            return (r.listas[i].id, cima + Double(i + r.filtros.lista.count) * paso + abierta, ListasBarra.alto)
         }
         return (modelo.seccion.rawValue, Double(Seccion.allCases.firstIndex(of: modelo.seccion)!) * (Self.alto + Self.hueco), Self.alto)
     }
 
     private func boton(_ s: Seccion) -> some View {
-        let es = s == modelo.seccion && (s != .recordatorios || modelo.recordatorios.lista == nil)
+        let es = s == modelo.seccion && (s != .recordatorios || modelo.recordatorios.vista == .todo)
         return Button {
-            if s == .recordatorios { modelo.recordatorios.ver(lista: nil) }
+            if s == .recordatorios { modelo.recordatorios.ver(.todo) }
             modelo.ir(a: s)
         } label: {
             HStack(spacing: 11) {

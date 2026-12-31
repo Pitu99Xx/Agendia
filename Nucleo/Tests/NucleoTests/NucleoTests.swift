@@ -349,3 +349,84 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         #expect(d.cambiando(h).conHora[0].hecho && d.cambiando(h).sinHora == d.sinHora)
     }
 }
+
+@Suite struct FraseTests {
+    let cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Madrid")!; return c }()
+    /// Miércoles.
+    var ahora: Date { cal.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 10, minute: 35))! }
+    let cols = ["Personal", "Trabajo", "Universidad"].map { Coleccion(id: $0, nombre: $0, cuenta: "iCloud", tipo: .lista, tinte: Tinte(hex: 0), editable: true) }
+    func f(_ t: String) -> Frase { Frase(t, colecciones: cols, ahora: ahora, calendario: cal) }
+    func dice(_ t: String) -> String {
+        let x = f(t)
+        func h(_ m: Int?) -> String { m.map { String(format: "%d:%02d", $0 / 60, $0 % 60) } ?? "-" }
+        let d = x.dia.map { d -> String in let c = cal.dateComponents([.year, .month, .day], from: d); return "\(c.day!)/\(c.month!)/\(c.year!)" } ?? "-"
+        return "\(x.titulo) | \(d) | \(h(x.empieza)) \(h(x.termina))"
+    }
+
+    @Test(arguments: [
+        ("revisar informes mañana a las 17", "Revisar informes | 31/12/2026 | 17:00 -"), ("Comprar pan el viernes", "Comprar pan | 1/1/2027 | - -"),
+        ("Reunión de 10 a 11:30 el lunes", "Reunión | 4/1/2027 | 10:00 11:30"), ("Cena pasado mañana a las 9 de la noche", "Cena | 1/1/2027 | 21:00 -"),
+        ("Tutoría a las 5 durante 45 min", "Tutoría | - | 17:00 17:45"), ("Vuelo a las 07:15 hoy", "Vuelo | 30/12/2026 | 7:15 -"),
+        ("Pagar el 4 de enero", "Pagar | 4/1/2027 | - -"), ("Renovar 15/3", "Renovar | 15/3/2027 | - -"), ("Dentista el 12", "Dentista | 12/1/2027 | - -"),
+        ("Correr mañana por la mañana", "Correr | 31/12/2026 | 9:00 -"), ("Llamar en 3 días", "Llamar | 2/1/2027 | - -"), ("Clase a las 12:30 una hora y media", "Clase | - | 12:30 14:00"),
+        ("Comida de 1 a 3 el sábado", "Comida | 2/1/2027 | 13:00 15:00"), ("Médico el miércoles 9:30", "Médico | 6/1/2027 | 9:30 -"), ("Comprar 2 horas de parking", "Comprar 2 horas de parking | - | - -"),
+        ("Leer capítulo 4", "Leer capítulo 4 | - | - -"), ("Mañana", " | 31/12/2026 | - -"), ("Tren 31/2", "Tren 31/2 | - | - -"), ("Taller de 11 a 1", "Taller | - | 11:00 13:00"), ("Pádel esta noche", "Pádel | 30/12/2026 | 21:00 -"),
+    ]) func seEntiende(_ t: String, _ sale: String) { #expect(dice(t) == sale) }
+
+    @Test func listaPrioridadYEtiquetas() {
+        let x = f("Llamar a Ana @trab !! #rápido #llamadas mañana")
+        #expect(x.titulo == "Llamar a Ana" && x.coleccion?.id == "Trabajo" && x.prioridad == .media && x.etiquetas == ["rápido", "llamadas"])
+        #expect(f("Escribir a @nadie").titulo == "Escribir a @nadie" && f("Escribir a @nadie").marcas.isEmpty)
+        #expect(f("¡Hola!").prioridad == .ninguna)
+    }
+
+    @Test func seRepite() {
+        #expect(f("Correr cada día").ritmo == .diaria && f("Correr todos los días laborables").ritmo == .laborables && f("Alquiler cada mes").ritmo == .mensual)
+        let x = f("Reunión cada lunes a las 9")
+        #expect(x.ritmo == .semanal && x.titulo == "Reunión" && dice("Reunión cada lunes a las 9") == "Reunión | 4/1/2027 | 9:00 -")
+        #expect(dice("Gimnasio cada miércoles").contains("30/12/2026"))
+    }
+
+    @Test func lasMarcasSenalanLoEntendido() {
+        let t = "🎉 Cena mañana a las 21 con Ana", x = f(t)
+        #expect(x.marcas.map { (t as NSString).substring(with: NSRange($0)) } == ["mañana", "a las 21"] && x.titulo == "🎉 Cena con Ana")
+    }
+}
+
+@Suite struct ListasTests {
+    let r = RecordatorioTests()
+
+    @Test func lasListasInteligentesFiltran() {
+        let t = [r.r("a", "Casa", dias: 0), r.r("b", "Casa"), r.r("c", "Trabajo", dias: 6, hora: 9, .alta), r.r("d", "Trabajo", dias: 7), r.r("e", "Casa", dias: -2, .alta)]
+        let et = ["a": ["rápido"], "c": ["rápido", "otra"]]
+        func sale(_ f: Filtro) -> [String] { t.filter { f.entra($0, etiquetas: et[$0.id] ?? [], ahora: r.ahora, calendario: r.cal) }.map(\.id) }
+        #expect(sale(Filtro()) == [] && Filtro().vacio)
+        #expect(sale(Filtro(plazo: .semana)) == ["a", "c"] && sale(Filtro(plazo: .atrasados)) == ["e"] && sale(Filtro(plazo: .sinFecha)) == ["b"] && sale(Filtro(plazo: .conFecha)) == ["a", "c", "d", "e"])
+        #expect(sale(Filtro(plazo: .semana, etiqueta: "rápido", prioridad: .alta)) == ["c"])
+        #expect(sale(Filtro(todas: false, plazo: .hoy, prioridad: .alta)) == ["a", "c", "e"])
+        #expect(sale(Filtro(etiqueta: "rápido", lista: "Casa")) == ["a"])
+    }
+
+    @Test func vanYVuelvenDeFirestore() throws {
+        func vuelve<P: Propio>(_ p: P) throws -> P? { try P.leer(JSONSerialization.data(withJSONObject: ["documents": [["name": "x/\(p.id.uuidString)", "fields": p.campos]]])).lista.first }
+        let f = Filtro(nombre: "Esta semana", color: 3, todas: false, plazo: .semana, etiqueta: "rápido", prioridad: .alta, lista: "L")
+        #expect(try vuelve(f) == f)
+        let s = Apartado(lista: "L", nombreLista: "Viajes", nombre: "Maleta", orden: 2, plegado: true)
+        #expect(try vuelve(s) == s)
+        let a = Anexo(local: "L", externo: nil, etiquetas: ["rápido"], apartado: s.id, alarma: true)
+        #expect(try vuelve(a) == a && !a.vacio && Anexo(local: "x", externo: nil).vacio)
+    }
+
+    @Test func leeLosAnexosDeAntes() throws {
+        let viejo = #"{"id":"6B29FC40-CA47-1067-B31D-00DD010662DA","local":"L","subtareas":[]}"#
+        #expect(try JSONDecoder().decode(Anexo.self, from: Data(viejo.utf8)).etiquetas == [])
+        let a = Anexo(local: "L", externo: "E", etiquetas: ["x"], alarma: true)
+        #expect(try JSONDecoder().decode(Anexo.self, from: JSONEncoder().encode(a)) == a)
+    }
+
+    @Test func laSeccionSigueASuLista() {
+        let s = Apartado(lista: "vieja", nombreLista: "Casa", nombre: "Cocina", orden: 0)
+        let casa = r.l("Casa"), otra = Coleccion(id: "vieja", nombre: "Otra", cuenta: "", tipo: .lista, tinte: Tinte(hex: 0), editable: true)
+        #expect(s.es(de: casa, entre: [casa]) && !s.es(de: casa, entre: [casa, otra]) && s.es(de: otra, entre: [casa, otra]))
+    }
+}

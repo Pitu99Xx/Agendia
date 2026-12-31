@@ -102,8 +102,12 @@ extension Elemento {
         notas = r.notes.flatMap { $0.isEmpty ? nil : $0 }
         completado = r.completionDate
         externo = r.calendarItemExternalIdentifier
+        avisoLugar = (r.alarms ?? []).lazy.compactMap { a in
+            guard let l = a.structuredLocation, let g = l.geoLocation, a.proximity != .none else { return nil }
+            return AvisoLugar(nombre: l.title ?? "un sitio", latitud: g.coordinate.latitude, longitud: g.coordinate.longitude, radio: l.radius > 0 ? l.radius : 100, alLlegar: a.proximity == .enter)
+        }.first
         // Sus avisos llevan la hora exacta: aquí se cuentan los minutos que faltan, como en los eventos.
-        if let inicio { avisos = (r.alarms ?? []).compactMap { a in a.absoluteDate.map { Int((inicio.timeIntervalSince($0) / 60).rounded()) } ?? a.minutos } }
+        if let inicio { avisos = (r.alarms ?? []).filter { $0.structuredLocation == nil }.compactMap { a in a.absoluteDate.map { Int((inicio.timeIntervalSince($0) / 60).rounded()) } ?? a.minutos } }
     }
 }
 

@@ -14,19 +14,34 @@ struct ListasBarra: View {
             HStack(spacing: 0) {
                 Text("Listas").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 Spacer()
-                Button { abrir(nil) } label: {
+                Menu {
+                    Button("Lista nueva", systemImage: "list.bullet") { abrir(nil) }
+                    Button("Lista inteligente nueva", systemImage: "line.3.horizontal.decrease") { modelo.ir(a: .recordatorios); r.editar(filtro: nil) }
+                } label: {
                     Image(systemName: "plus").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(encima ? .primary : .secondary)
                         .frame(width: 26, height: 26).background(Color.marca.opacity(encima ? 1 : 0), in: .circle).contentShape(.circle)
                 }
-                .buttonStyle(Hundido()).onHover { encima = $0 }.help("Lista nueva").accessibilityLabel("Lista nueva")
+                .menuStyle(.button).menuIndicator(.hidden).buttonStyle(Hundido()).fixedSize().onHover { encima = $0 }.help("Lista nueva").accessibilityLabel("Lista nueva")
             }
             .padding(.leading, 12).padding(.trailing, 5).frame(height: Self.cabecera).aparece(0)
+            ForEach(r.filtros.lista) { f in
+                ListaFila(id: f.id.uuidString, nombre: f.nombre, tinte: f.tinte, inteligente: true, pendientes: r.filtrados[f.id] ?? 0, elegida: modelo.seccion == .recordatorios && r.vista == .filtro(f.id)) {
+                    r.ver(modelo.seccion == .recordatorios && r.vista == .filtro(f.id) && r.borrador == nil ? .todo : .filtro(f.id))
+                    modelo.ir(a: .recordatorios)
+                }
+                .contextMenu {
+                    Button("Cambiar") { modelo.ir(a: .recordatorios); r.editar(filtro: f) }
+                    Divider()
+                    Button("Eliminar lista inteligente", role: .destructive) { r.eliminar(f) }
+                }
+                .transition(.pliegue)
+            }
             ForEach(Array(r.listas.enumerated()), id: \.element.id) { j, l in
                 Group {
                     if let e = edicion, e.id == l.id {
                         FormularioLista(e: e, cierra: r.cierra, elegir: elegir, guardar: guardar, cerrar: cerrar)
                     } else {
-                        ListaFila(lista: l, pendientes: r.pendientes[l.id] ?? 0, elegida: modelo.seccion == .recordatorios && r.lista == l.id) { modelo.ir(aLista: l.id) }
+                        ListaFila(id: l.id, nombre: l.nombre, tinte: l.tinte, pendientes: r.pendientes[l.id] ?? 0, elegida: modelo.seccion == .recordatorios && r.lista == l.id) { modelo.ir(aLista: l.id) }
                             .contextMenu {
                                 Button("Cambiar nombre y color") { abrir(l) }.disabled(!l.editable)
                                 Divider()
@@ -42,6 +57,7 @@ struct ListasBarra: View {
             }
         }
         .animation(.suave, value: r.listas.map(\.id))
+        .animation(.suave, value: r.filtros.lista.map(\.id))
     }
 
     private func abrir(_ l: Coleccion?) {
@@ -83,7 +99,10 @@ struct EdicionLista: Equatable {
 }
 
 private struct ListaFila: View {
-    let lista: Coleccion
+    let id: String
+    let nombre: String
+    let tinte: Tinte
+    var inteligente = false
     let pendientes: Int
     let elegida: Bool
     let ir: () -> Void
@@ -92,8 +111,12 @@ private struct ListaFila: View {
     var body: some View {
         Button(action: ir) {
             HStack(spacing: 11) {
-                Circle().fill(Color(lista.tinte)).frame(width: 9, height: 9).gota(lista.tinte, x: 1.9, y: 1.9).frame(width: 17)
-                Text(lista.nombre).font(.system(size: 13.5, weight: elegida ? .semibold : .medium)).lineLimit(1)
+                if inteligente {
+                    Image.inteligente.font(.system(size: 13, weight: .bold)).foregroundStyle(Color(tinte)).frame(width: 17)
+                } else {
+                    Circle().fill(Color(tinte)).frame(width: 9, height: 9).gota(tinte, x: 1.9, y: 1.9).frame(width: 17)
+                }
+                Text(nombre).font(.system(size: 13.5, weight: elegida ? .semibold : .medium)).lineLimit(1)
                 Spacer(minLength: 4)
                 Rueda(pendientes == 0 ? "" : "\(pendientes)").font(.system(size: 12.5)).monospacedDigit().foregroundStyle(.secondary)
             }
@@ -101,7 +124,7 @@ private struct ListaFila: View {
             .background(Color.marca.opacity(encima && !elegida ? 0.6 : 0), in: .rect(cornerRadius: 10)).contentShape(.rect)
         }
         .buttonStyle(.plain).onHover { encima = $0 }.animation(.easeOut(duration: 0.15), value: encima)
-        .help(lista.nombre).accessibilityAddTraits(elegida ? .isSelected : [])
+        .help(nombre).accessibilityAddTraits(elegida ? .isSelected : [])
     }
 }
 
@@ -170,21 +193,6 @@ private struct FormularioLista: View {
         withAnimation(.vivo) { fallo = f }
         temblor += 1
         trasPintar { dentro = true }
-    }
-}
-
-/// Un «no» con la cabeza.
-private struct Temblor: ViewModifier {
-    let veces: Int
-    @Environment(\.accessibilityReduceMotion) private var quieto
-
-    func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: 0.0, trigger: veces) { [quieto] v, x in v.offset(x: quieto ? 0 : x) } keyframes: { _ in
-            CubicKeyframe(-6, duration: 0.075)
-            CubicKeyframe(5, duration: 0.075)
-            CubicKeyframe(-3, duration: 0.075)
-            CubicKeyframe(0, duration: 0.075)
-        }
     }
 }
 

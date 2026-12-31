@@ -4,7 +4,7 @@ import Observation
 import SwiftUI
 
 /// Un mensaje breve al pie, con un botón si se puede volver atrás.
-struct Aviso: Identifiable { let id = UUID(); var texto: String; var deshacer: (@MainActor () throws -> Void)? }
+struct Aviso: Identifiable { let id = UUID(); var texto: String; var deshacer: (@MainActor () throws -> Void)?; var boton = "Deshacer" }
 
 /// Lo que se ve en Calendario y todo lo que lo cambia. No sabe de qué servicio vienen los eventos.
 @MainActor @Observable
@@ -40,6 +40,8 @@ final class Agenda {
     @ObservationIgnored private(set) var altura = 8 * Medidas.hora
     /// El que había al pasar al mes: sus semanas se pintan a partir de ahí.
     private(set) var alturaMes = 8 * Medidas.hora
+    /// Pide a la vista que se desplace hasta una hora.
+    private(set) var subirA = (veces: 0, y: 0.0)
     @ObservationIgnored private var destino: Camara?
     @ObservationIgnored private var rango: ClosedRange<Int>
     private(set) var calendarios: [Coleccion] = []
@@ -271,8 +273,7 @@ final class Agenda {
     func pintarBorrador(_ hueco: (inicio: Date, fin: Date)) {
         if borrador == nil {
             cerrarFicha()
-            let guardado = UserDefaults.standard.string(forKey: "calendario")
-            guard let c = editables.first(where: { $0.id == guardado }) ?? fuente.calendarioHabitual ?? editables.first else {
+            guard let c = calendarioPropuesto else {
                 return avisar("No hay ningún calendario en el que se pueda escribir.")
             }
             borrador = Elemento(id: Self.idBorrador, tipo: .evento, titulo: "", coleccion: c)
@@ -322,15 +323,48 @@ final class Agenda {
         }
         borrador = nil
         guard !descartar, !e.titulo.isEmpty else { return withAnimation(.suave) { pintar() } }
+        intentar { avisarDe(creado: try crear(e)) }
+    }
+
+    /// El calendario en el que nace un evento si no se dice otro: el último que se usó.
+    var calendarioPropuesto: Coleccion? {
+        let guardado = UserDefaults.standard.string(forKey: "calendario")
+        return editables.first { $0.id == guardado } ?? fuente.calendarioHabitual ?? editables.first
+    }
+
+    func crear(_ e: Elemento) throws -> Elemento {
+        let creado = try fuente.crear(e)
         UserDefaults.standard.set(e.coleccion.id, forKey: "calendario")
         let usados = (UserDefaults.standard.stringArray(forKey: "calendariosUsados") ?? []).filter { $0 != e.coleccion.id }
         UserDefaults.standard.set(Array(([e.coleccion.id] + usados).prefix(3)), forKey: "calendariosUsados")
         // Lo que se acaba de crear tiene que verse.
         ocultos.remove(e.coleccion.id)
-        intentar {
-            let creado = try fuente.crear(e)
-            avisar("Evento creado") { [fuente] in _ = try fuente.borrar(creado, alcance: creado.repetido ? .siguientes : .este) }
-        }
+        return creado
+    }
+    func avisarDe(creado e: Elemento) {
+        avisar("Evento creado") { [fuente] in _ = try fuente.borrar(e, alcance: e.repetido ? .siguientes : .este) }
+    }
+
+    /// Lleva el calendario hasta el evento. En el mes y en el año no se ve bien: se pasa a la semana.
+    func ensenar(_ e: Elemento) {
+        guard let d = e.inicio else { return }
+        ocultos.remove(e.coleccion.id)
+        var c = salida
+        c.elegido = Almanaque.actual.numero(d)
+        if c.modo != .dia { c.modo = .semana }
+        if !(c.primero...(c.primero + 6)).contains(c.elegido) { c.primero = Almanaque.actual.comienzoSemana(c.elegido) }
+        if !e.sinHora { subirA = (subirA.veces + 1, max(0, (Calendar.current.dateComponents([.hour, .minute], from: d).hour.map(Double.init) ?? 8) - 2) * Medidas.hora) }
+        mirar(c)
+    }
+
+    /// Los eventos de un año antes a un año después, para buscar. De cada serie, solo el siguiente.
+    func paraBuscar() -> [Elemento] {
+        let cal = Calendar.current, ahora = Date.now
+        let todos = fuente.eventos(desde: cal.date(byAdding: .year, value: -1, to: ahora)!, hasta: cal.date(byAdding: .year, value: 1, to: ahora)!)
+            .filter { !ocultos.contains($0.coleccion.id) && $0.inicio != nil }
+        let vienen = todos.filter { ($0.fin ?? $0.inicio!) >= ahora }.sorted { $0.inicio! < $1.inicio! }
+        var series = Set<Substring>()
+        return (vienen + todos.filter { ($0.fin ?? $0.inicio!) < ahora }.sorted { $0.inicio! > $1.inicio! }).filter { !$0.repetido || series.insert($0.id.prefix { $0 != "|" }).inserted }
     }
 
     // MARK: Cambiar y borrar

@@ -1,7 +1,8 @@
+import CoreLocation
 import EventKit
 import Nucleo
 
-/// Recordatorios y listas, a través de EventKit. Los avisos por lugar se conservan, pero aún no se cambian aquí.
+/// Recordatorios y listas, a través de EventKit.
 extension FuenteMac: FuenteRecordatorios {
     private var puede: Bool { Permisos.actuales.recordatorios == .fullAccess }
     private var hoy: Date { Calendar.current.startOfDay(for: .now) }
@@ -79,8 +80,10 @@ extension FuenteMac: FuenteRecordatorios {
             r.dueDateComponents = e.inicio.map { componentes($0, conHora: !e.sinHora) }
             if r.startDateComponents != nil { r.startDateComponents = r.dueDateComponents }
         }
-        if otraFecha || e.avisos != antes?.avisos ?? [] {
-            let porLugar = (r.alarms ?? []).filter { $0.structuredLocation != nil }
+        if otraFecha || e.avisos != antes?.avisos ?? [] || e.avisoLugar != antes?.avisoLugar {
+            var porLugar = (r.alarms ?? []).filter { $0.structuredLocation != nil }
+            // Se cambia el primero; si otra app ha puesto más, se conservan.
+            if e.avisoLugar != antes?.avisoLugar { porLugar = (e.avisoLugar.map { [EKAlarm($0)] } ?? []) + porLugar.dropFirst() }
             let porHora = e.inicio.map { i in e.avisos.map { EKAlarm(absoluteDate: i.addingTimeInterval(Double($0) * -60)) } } ?? []
             r.alarms = porLugar + porHora
         }
@@ -109,6 +112,17 @@ extension FuenteMac: FuenteRecordatorios {
         guard let c = almacen.calendar(withIdentifier: id) else { throw ErrorAgenda.listaPerdida }
         guard c.allowsContentModifications else { throw ErrorAgenda.listaCerrada }
         return c
+    }
+}
+
+private extension EKAlarm {
+    convenience init(_ a: AvisoLugar) {
+        self.init()
+        let l = EKStructuredLocation(title: a.nombre)
+        l.geoLocation = CLLocation(latitude: a.latitud, longitude: a.longitud)
+        l.radius = a.radio
+        structuredLocation = l
+        proximity = a.alLlegar ? .enter : .leave
     }
 }
 

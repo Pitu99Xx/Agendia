@@ -1,6 +1,6 @@
 import Foundation
 
-public enum Prioridad: Int, CaseIterable, Sendable {
+public enum Prioridad: Int, Codable, CaseIterable, Sendable {
     case ninguna, baja, media, alta
 
     public var nombre: String {
@@ -90,10 +90,27 @@ public struct Anexo: Propio {
     public var local: String
     public var externo: String?
     public var subtareas: [Subtarea]
+    public var etiquetas: [String]
+    /// La sección de su lista en la que está.
+    public var apartado: UUID?
+    /// A la hora del aviso suena hasta que se para.
+    public var alarma: Bool
 
-    public init(id: UUID = UUID(), local: String, externo: String?, subtareas: [Subtarea] = []) {
+    public init(id: UUID = UUID(), local: String, externo: String?, subtareas: [Subtarea] = [], etiquetas: [String] = [], apartado: UUID? = nil, alarma: Bool = false) {
         self.id = id; self.local = local; self.externo = externo; self.subtareas = subtareas
+        self.etiquetas = etiquetas; self.apartado = apartado; self.alarma = alarma
     }
+
+    /// Lo guardado por versiones anteriores no tiene todos los campos.
+    public init(from d: any Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(UUID.self, forKey: .id), local: try c.decode(String.self, forKey: .local), externo: try c.decodeIfPresent(String.self, forKey: .externo),
+                  subtareas: try c.decodeIfPresent([Subtarea].self, forKey: .subtareas) ?? [], etiquetas: try c.decodeIfPresent([String].self, forKey: .etiquetas) ?? [],
+                  apartado: try c.decodeIfPresent(UUID.self, forKey: .apartado), alarma: try c.decodeIfPresent(Bool.self, forKey: .alarma) ?? false)
+    }
+
+    /// No dice nada: no hace falta guardarlo.
+    public var vacio: Bool { subtareas.isEmpty && etiquetas.isEmpty && apartado == nil && !alarma }
 
     /// El del servidor manda: es el único que sirve en otro equipo.
     public func es(de e: Elemento) -> Bool {
@@ -108,6 +125,9 @@ public struct Anexo: Propio {
         let s = subtareas.map { ["mapValue": ["fields": ["id": ["stringValue": $0.id.uuidString], "texto": ["stringValue": $0.texto], "hecha": ["booleanValue": $0.hecha]]]] }
         var c: [String: Any] = ["local": ["stringValue": local], "subtareas": ["arrayValue": ["values": s]]]
         if let externo { c["externo"] = ["stringValue": externo] }
+        if !etiquetas.isEmpty { c["etiquetas"] = ["arrayValue": ["values": etiquetas.map { ["stringValue": $0] }]] }
+        if let apartado { c["seccion"] = ["stringValue": apartado.uuidString] }
+        if alarma { c["alarma"] = ["booleanValue": true] }
         return c
     }
 
@@ -117,7 +137,8 @@ public struct Anexo: Propio {
             guard let f = v.mapValue?.fields, let id = f["id"]?.stringValue.flatMap(UUID.init(uuidString:)), let t = f["texto"]?.stringValue else { return nil }
             return Subtarea(id: id, texto: t, hecha: f["hecha"]?.booleanValue ?? false)
         }
-        self.init(id: id, local: local, externo: c["externo"]?.stringValue, subtareas: s)
+        self.init(id: id, local: local, externo: c["externo"]?.stringValue, subtareas: s, etiquetas: (c["etiquetas"]?.arrayValue?.values ?? []).compactMap(\.stringValue),
+                  apartado: c["seccion"]?.stringValue.flatMap(UUID.init(uuidString:)), alarma: c["alarma"]?.booleanValue ?? false)
     }
 }
 

@@ -10,7 +10,7 @@ struct AvisoVista: View {
                 HStack(spacing: 12) {
                     Text(a.texto).font(.system(size: 14, weight: .medium)).lineLimit(2)
                     if a.deshacer != nil {
-                        Button("Deshacer") { deshacer() }.buttonStyle(.plain).font(.system(size: 14, weight: .semibold))
+                        Button(a.boton) { deshacer() }.buttonStyle(.plain).font(.system(size: 14, weight: .semibold))
                             .padding(.horizontal, 14).frame(height: 34).background(.quaternary, in: .capsule).contentShape(.capsule)
                     }
                 }

@@ -65,6 +65,7 @@ struct LienzoVista: View, Equatable {
             }
             .scrollIndicators(.never)
             .scrollPosition($vertical)
+            .onChange(of: agenda.subirA.veces) { withAnimation(.amplio) { vertical.scrollTo(y: agenda.subirA.y) } }
             .scrollDisabled(m.enMes || agenda.ficha != nil)
             .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in agenda.anotar(altura: y) }
         }
@@ -114,6 +115,7 @@ struct LienzoVista: View, Equatable {
                         .modifier(Pegado(desliz: agenda.desliz, tapado: m.margen - m.x(f.desde)))
                         .anclaDeFicha(agenda, id: f.id)
                         .frame(width: max(10, ancho), height: 21)
+                        .nace(f.elemento.id, radio: 7)
                         .tocable(agenda, f.elemento, id: f.id)
                         .gesture(arrastrarFranja(f.elemento, id: f.id), isEnabled: f.elemento.modificable && m.camara.modo != .dia)
                         .offset(x: m.x(f.desde) + (a?.traslado.width ?? 0), y: Double(f.fila) * 24)
@@ -208,6 +210,7 @@ struct LienzoVista: View, Equatable {
                           elevada: a != nil, elegida: agenda.seleccion?.elemento.id == p.elemento.id, enMes: m.enMes, tenue: m.enMes && !mesVisto.contains(p.dia))
             .anclaDeFicha(agenda, id: p.id)
             .frame(width: r.width, height: alto)
+            .nace(cabe ? p.elemento.id : "", radio: 9)
             .scaleEffect(mueve ? 1.03 : 1)
             .offset(x: r.minX + (mueve ? a!.traslado.width : 0), y: r.minY + (mueve ? a!.traslado.height : 0))
             .opacity(cabe ? 1 : 0)
@@ -225,6 +228,7 @@ struct LienzoVista: View, Equatable {
         return FranjaVista(texto: titulo(b.elemento), color: Color(b.elemento.coleccion.tinte), elegida: agenda.seleccion?.elemento.id == b.elemento.id, alto: r.height)
             .anclaDeFicha(agenda, id: b.id)
             .frame(width: r.width, height: r.height)
+            .nace(cabe ? b.elemento.id : "", radio: 7)
             .offset(x: r.minX + (a?.traslado.width ?? 0), y: r.minY + (a?.traslado.height ?? 0))
             .opacity(cabe ? mesVisto.overlaps(b.desde...b.hasta) ? 1 : 0.5 : 0)
             .allowsHitTesting(false)

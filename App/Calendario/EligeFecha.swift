@@ -1,3 +1,4 @@
+import AppKit
 import Nucleo
 import SwiftUI
 
@@ -100,29 +101,78 @@ private struct HoraLista: View {
     }
 }
 
-/// La hora también se escribe: «10», «1015» y «10:15» valen.
+/// La hora se escribe en dos huecos, uno para las horas y otro para los minutos. Con el tabulador se pasa de uno a otro.
 struct HoraCampo: View {
     @Binding var fecha: Date
     let calendario: Calendar
-    @State private var texto = ""
-    @FocusState private var dentro: Bool
+    private enum Parte { case hora, minutos }
+    @State private var hora = ""
+    @State private var minutos = ""
+    @FocusState private var foco: Parte?
 
     var body: some View {
-        TextField("Hora", text: $texto).textFieldStyle(.plain).multilineTextAlignment(.center).monospacedDigit().focused($dentro)
-            .frame(width: 42).padding(.vertical, 3).background(Color.marca.opacity(dentro ? 1 : 0.55), in: .rect(cornerRadius: 7))
-            .onAppear { texto = actual }
-            .onChange(of: fecha) { if !dentro { texto = actual } }
-            .onChange(of: dentro) { if !dentro { guardar() } }
-            .onSubmit(guardar)
+        HStack(spacing: 2) {
+            hueco("Hora", $hora, .hora)
+            Text(":").foregroundStyle(.secondary).accessibilityHidden(true)
+            hueco("Minutos", $minutos, .minutos)
+        }
+        .monospacedDigit()
+        .onAppear(perform: leer)
+        .onChange(of: fecha) { if foco == nil { leer() } }
+        .onChange(of: foco) {
+            if foco != nil {
+                // Al entrar se marca lo que hay: lo que se escriba lo sustituye.
+                trasPintar { if foco != nil { (NSApp.keyWindow?.firstResponder as? NSText)?.selectAll(nil) } }
+            } else if NSApp.keyWindow?.firstResponder is NSText {
+                // Puede estar pasando de un hueco al otro: solo cuenta si se ha ido de los dos.
+                trasPintar { if foco == nil { guardar() } }
+            } else {
+                guardar()
+            }
+        }
     }
 
-    private var actual: String {
+    private func hueco(_ nombre: String, _ texto: Binding<String>, _ parte: Parte) -> some View {
+        TextField(nombre, text: texto, prompt: Text(verbatim: "")).textFieldStyle(.plain).multilineTextAlignment(.center).focused($foco, equals: parte)
+            .frame(width: 27).padding(.vertical, 3)
+            .background(Color.marca.opacity(foco == parte ? 1 : 0.55), in: .rect(cornerRadius: 7))
+            .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.tint, lineWidth: 1.5).opacity(foco == parte ? 1 : 0) }
+            .animation(.easeOut(duration: 0.12), value: foco)
+            .onChange(of: texto.wrappedValue) { escribir(texto, parte) }
+            .onSubmit { guardar(); foco = nil }
+            .onKeyPress(.upArrow) { sumar(1, parte); return .handled }
+            .onKeyPress(.downArrow) { sumar(-1, parte); return .handled }
+    }
+
+    /// Solo entran dos cifras. Los dos puntos pasan a los minutos y pegar «17:30» rellena los dos.
+    private func escribir(_ texto: Binding<String>, _ parte: Parte) {
+        let t = texto.wrappedValue
+        guard t.count > 2 || t.contains(where: { !$0.isASCII || !$0.isNumber }) else { return }
+        if parte == .hora, t.contains(where: { ":.".contains($0) }) {
+            let trozos = t.split { ":.".contains($0) }.map { String($0.filter(\.isNumber).prefix(2)) }
+            hora = trozos.first ?? ""
+            if trozos.count > 1 { minutos = trozos[1] }
+            foco = .minutos
+        } else {
+            texto.wrappedValue = String(t.filter { $0.isASCII && $0.isNumber }.prefix(2))
+        }
+    }
+
+    private func sumar(_ n: Int, _ parte: Parte) {
+        guard let h = Int(hora), let m = Int(minutos) else { return }
+        if parte == .hora { hora = String((h + n + 24) % 24) } else { minutos = String(format: "%02d", (m + n * 5 + 60) % 60) }
+    }
+
+    private func leer() {
         let c = calendario.dateComponents([.hour, .minute], from: fecha)
-        return String(format: "%d:%02d", c.hour!, c.minute!)
+        hora = String(c.hour!); minutos = String(format: "%02d", c.minute!)
     }
 
+    /// Un hueco vacío se queda como estaba; una hora que no existe, también.
     private func guardar() {
-        if let (h, m) = Texto.hora(texto), let d = calendario.date(bySettingHour: h, minute: m, second: 0, of: fecha), d != fecha { fecha = d }
-        texto = actual
+        let c = calendario.dateComponents([.hour, .minute], from: fecha), h = Int(hora) ?? c.hour!, m = Int(minutos) ?? c.minute!
+        if h < 24, m < 60, let d = calendario.date(bySettingHour: h, minute: m, second: 0, of: fecha), d != fecha { fecha = d }
+        // Lo guardado puede tardar un instante en volver.
+        if h < 24, m < 60 { hora = String(h); minutos = String(format: "%02d", m) } else { leer() }
     }
 }
