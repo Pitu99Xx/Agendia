@@ -23,6 +23,9 @@ final class Modelo {
     /// El panel que se abre desde la barra de abajo.
     private(set) var comando: Comando?
     private(set) var aviso: Aviso?
+    /// Las flechas del teclado, para moverse por lo que se ha encontrado.
+    private(set) var flecha = (veces: 0, paso: 1)
+    func mover(_ n: Int) { flecha = (flecha.veces + 1, n) }
     /// Dónde está lo que hay a la derecha de la barra lateral.
     var zona = CGRect.zero
     @ObservationIgnored private let fuente: any FuenteAgenda & FuenteRecordatorios

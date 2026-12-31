@@ -30,8 +30,8 @@ La opacidad no usa muelle: de 110 a 260 ms con salida suave.
 |---|---|---|
 | Entrar | El botón se contrae; la tarjeta pasa a ser el panel, la barra negra del logo se convierte en «Ahora» y el punto azul, en el día de hoy | `matchedGeometryEffect` |
 | Cambio de sección | La selección se desliza y el contenido entra en esa dirección | Las secciones siguen vivas y se mueven con `offset` y `opacity`: nada se crea al cambiar |
-| Barra de crear | Se contrae en un botón fuera de Hoy y Recordatorios | `glassEffectID` en un `GlassEffectContainer` |
-| Crear o buscar | La barra crece hasta ser el panel; lo creado vuela a su sitio | `glassEffectID` y `matchedGeometryEffect` |
+| Barra de crear | Se contrae en un botón fuera de Hoy y Recordatorios | `BarraComando`: el marco se anima |
+| Crear o buscar | La barra crece hasta ser el panel; lo creado vuela a su sitio | `ComandoCapa`; cada fila dice dónde está con `nace` |
 | Completar | La casilla se llena y el texto se tacha de izquierda a derecha | `Casilla`: trazo animado con `trim`; `tachado`: una línea que crece |
 | Contadores y títulos | El texto antiguo sale y el nuevo entra | `Rueda`, propio |
 | Cambiar de día en Hoy | La marca negra se desliza por la semana; el día entra por el lado al que vas. Con dos dedos sobre los días, un toque del trackpad por cada uno | `offset` y `.transition`; `NSHapticFeedbackManager` |

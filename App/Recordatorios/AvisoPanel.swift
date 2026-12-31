@@ -13,7 +13,6 @@ struct AvisoPanel: View {
     @State private var camara: MapCameraPosition
     @FocusState private var dentro: Bool
     static let ancho = 400.0
-    private static let util = 368.0
 
     struct Sitio: Identifiable, Hashable { var id = UUID(); var lugar: AvisoLugar; var direccion: String }
 
@@ -77,7 +76,7 @@ struct AvisoPanel: View {
             }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
-        .frame(height: 200).clipShape(.rect(cornerRadius: 16))
+        .frame(minHeight: 110, maxHeight: 200).clipShape(.rect(cornerRadius: 16))
         VStack(spacing: 1) {
             ForEach(sitios) { s in fila(s, actual).transition(.offset(y: 6).combined(with: .opacity)) }
             if sitios.isEmpty {

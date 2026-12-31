@@ -69,6 +69,8 @@ Apple no abre todo a otras apps. Por eso sustituirlas al 100 % no es posible, au
 | Crear, editar, repetir, avisos, ubicación, notas | Disponible | Completo en Agendia |
 | Etiquetas y secciones de Recordatorios | No accesibles | Versión propia, visible solo en Agendia |
 | Subtareas de Recordatorios | Sin acceso conocido | Versión propia, visible solo en Agendia |
+| Marcar un recordatorio como «Urgente», para que suene | Sin acceso público | «Que suene», propio: suena el Mac, no el iPhone |
+| Aviso al llegar a un sitio o al salir de él | Disponible | Se elige en Agendia y avisa el iPhone |
 | Invitar a personas a un evento | Se ven los invitados, no se añaden | Abrir ese evento en Calendario o en Google |
 | Crear, renombrar, colorear y borrar listas | Disponible | Completo en Agendia |
 | Agrupar listas en carpetas | No accesible | Versión propia, si se echa en falta |
@@ -150,7 +152,7 @@ Vistas de día, semana, mes y año; crear, mover y alargar arrastrando; repetici
 
 ### Fase 3 · Recordatorios
 
-Crear, renombrar, cambiar de color y borrar listas (con «+» y clic derecho en la barra lateral); fechas, prioridad, repeticiones, avisos por hora y lugar, completados; subtareas, etiquetas y secciones propias; listas inteligentes.
+Crear, renombrar, cambiar de color y borrar listas (con «+» y clic derecho en la barra lateral); fechas, prioridad, repeticiones, avisos por hora y lugar, completados; subtareas, etiquetas y secciones propias; listas inteligentes. Se adelantan de la fase 4 la barra de crear y buscar y la entrada en lenguaje natural, dentro de la app.
 
 **Se cierra cuando** pasas una semana sin abrir Recordatorios, salvo para compartir una lista.
 
@@ -158,8 +160,8 @@ Crear, renombrar, cambiar de color y borrar listas (con «+» y clic derecho en 
 
 - Vista **Hoy**: a la izquierda, la fecha, «Ahora» y lo que no tiene hora; a la derecha, la semana y la línea del día por partes, con eventos y recordatorios.
 - **Planificar el día:** arrastrar lo que no tiene hora a los huecos, a lápiz, y aceptar todo junto; bloques con varias tareas.
-- Entrada rápida en lenguaje natural, también desde cualquier app: «revisar informes mañana a las 17 @Trabajo !!».
-- Búsqueda global, atajos de teclado y acceso desde la barra de menús.
+- Entrada rápida desde cualquier app; dentro de Agendia ya está hecha.
+- Acceso desde la barra de menús y lo que falte en la búsqueda (notas).
 
 **Se cierra cuando** Agendia es la única que tienes abierta.
 

@@ -31,8 +31,9 @@ struct Teclas: ViewModifier {
     private static func tecla(_ ev: NSEvent, _ modelo: Modelo) -> Bool {
         let agenda = modelo.agenda, enCalendario = modelo.seccion == .calendario
         guard ev.modifierFlags.isDisjoint(with: [.command, .option, .control]), ev.window?.isKeyWindow == true, ev.window?.attachedSheet == nil, agenda.pregunta == nil else { return false }
-        // Con el panel de crear o de buscar, solo Esc es nuestra.
-        if modelo.comando != nil {
+        // Con el panel de crear o de buscar, solo son nuestras Esc y, al buscar, las flechas.
+        if let c = modelo.comando {
+            if c == .buscar, ev.keyCode == 125 || ev.keyCode == 126 { modelo.mover(ev.keyCode == 125 ? 1 : -1); return true }
             guard ev.keyCode == 53 else { return false }
             modelo.cerrarComando()
             return true

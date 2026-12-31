@@ -27,7 +27,7 @@ struct RecordatoriosVista: View {
             if avisando, let e = r.edicion, r.borrador == nil {
                 ZStack(alignment: .topTrailing) {
                     Color.clear.contentShape(.rect).onTapGesture { cerrarAviso() }.padding(.trailing, 308).accessibilityHidden(true)
-                    AvisoPanel(recordatorios: r, e: e).padding(.trailing, 320).padding(.top, 62)
+                    AvisoPanel(recordatorios: r, e: e).padding(.trailing, 320).padding(.top, 62).padding(.bottom, 12)
                         .transition(.scale(scale: 0.86, anchor: .topTrailing).combined(with: .offset(x: 26)).combined(with: .opacity))
                 }
             }

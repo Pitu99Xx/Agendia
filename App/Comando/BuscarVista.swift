@@ -20,8 +20,6 @@ struct BuscarVista: View {
                 Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .medium)).foregroundStyle(.secondary)
                 TextField("Buscar", text: $texto, prompt: Text("Busca eventos y recordatorios").foregroundStyle(.tertiary)).textFieldStyle(.plain).font(.system(size: 20, weight: .medium))
                     .focused($dentro).onSubmit { abrir(todos, i) }
-                    .onKeyPress(.downArrow) { mover(1, todos.count); return .handled }
-                    .onKeyPress(.upArrow) { mover(-1, todos.count); return .handled }
             }
             .padding(.horizontal, 8).frame(height: 40).aparece(0, espera: 0.08, escalon: 0.032, desde: CGSize(width: 0, height: 12))
             // Cada fila sabe su sitio: al escribir, las que siguen se deslizan y las demás entran o salen.
@@ -49,6 +47,7 @@ struct BuscarVista: View {
         .task { eventos = modelo.agenda.paraBuscar() }
         .onAppear { trasPintar { dentro = true } }
         .onChange(of: texto) { indice = 0 }
+        .onChange(of: modelo.flecha.veces) { mover(modelo.flecha.paso, todos.count) }
     }
 
     private var grupos: [Grupo] {

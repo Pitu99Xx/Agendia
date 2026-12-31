@@ -72,12 +72,14 @@ struct ComandoCapa: View {
 
     var body: some View {
         GeometryReader { g in
+            // La barra y las filas dan su sitio en la ventana; aquí se pinta desde la esquina de esta capa.
+            let o = g.frame(in: .global).origin
             ZStack(alignment: .topLeading) {
                 if let c = visto {
                     Color.velo.opacity(abierta ? 1 : 0).contentShape(.rect).onTapGesture { modelo.cerrarComando() }.accessibilityHidden(true)
                         .animation(.easeOut(duration: 0.32), value: abierta)
                     let tope = g.size.height - Self.arriba - 24, h = min(alto, tope)
-                    let fin = CGRect(x: (g.size.width - c.ancho) / 2, y: Self.arriba, width: c.ancho, height: max(h, 1)), r = abierta ? fin : desde
+                    let fin = CGRect(x: (g.size.width - c.ancho) / 2, y: Self.arriba, width: c.ancho, height: max(h, 1)), r = abierta ? fin : desde.offsetBy(dx: -o.x, dy: -o.y)
                     let radio = abierta ? 28.0 : vuela ? 14 : 25
                     ScrollView {
                         contenido(c).frame(width: c.ancho)
