@@ -59,6 +59,7 @@ struct PaginaVista: View {
                             hallados: h.filter { $0.bloque == b.id }.map(\.sitio), actual: este?.bloque == b.id ? este?.sitio : nil,
                             arrastrar: { mover(b.id, $0.translation.height, n.bloques) }, soltar: { soltar(n.bloques) })
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { altos.de[b.id] = $0 }
+                    .background { RoundedRectangle(cornerRadius: 12).fill(Color.fondo).padding(.horizontal, -10).opacity(arrastre?.id == b.id && arrastre?.suelto == false ? 1 : 0) }
                     .scaleEffect(arrastre?.id == b.id && arrastre?.suelto == false ? 1.015 : 1)
                     .shadow(color: .black.opacity(arrastre?.id == b.id && arrastre?.suelto == false ? 0.16 : 0), radius: 14, y: 8)
                     .offset(y: corrido(i, b.id, n.bloques))
