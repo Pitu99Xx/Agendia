@@ -245,12 +245,15 @@ final class TextoNota: NSTextView {
     }
     override func becomeFirstResponder() -> Bool {
         let si = super.becomeFirstResponder()
-        if si { jefe?.entra(); needsDisplay = true }
+        if si { cursorVisible(true); jefe?.entra(); needsDisplay = true }
         return si
     }
+    /// Solo hay un cursor en la página, aunque cada línea tenga el suyo.
+    private func cursorVisible(_ si: Bool) { for v in subviews { (v as? NSTextInsertionIndicator)?.displayMode = si ? .automatic : .hidden } }
     override func resignFirstResponder() -> Bool {
+        if selectedRange().length > 0 { setSelectedRange(NSRange(location: selectedRange().location, length: 0)) }
         let si = super.resignFirstResponder()
-        if si { setSelectedRange(NSRange(location: selectedRange().location, length: 0)); jefe?.sale(); needsDisplay = true }
+        if si { cursorVisible(false); jefe?.sale(); needsDisplay = true }
         return si
     }
 

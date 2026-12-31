@@ -156,13 +156,13 @@ struct CrearVista: View {
     private func ajusteDia(_ f: Frase, _ p: Propuesta) -> some View {
         let cal = Calendar.current, hoy = cal.startOfDay(for: .now), d = p.e?.inicio.map(cal.startOfDay(for:))
         return HStack(alignment: .top, spacing: 14) {
-            EligeFecha(fecha: Binding(get: { d ?? hoy }, set: { ponerDia($0) }), calendario: cal, conHora: false).frame(width: 330)
+            EligeFecha(fecha: Binding(get: { d ?? hoy }, set: { ponerDia($0); ajusta = nil }), calendario: cal, conHora: false).frame(width: 330)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach([("Hoy", 0), ("Mañana", 1), ("En una semana", 7)], id: \.1) { t, n in
                     let x = cal.date(byAdding: .day, value: n, to: hoy)!
-                    Pildora(texto: t, puesta: d == x) { ponerDia(x) }
+                    Pildora(texto: t, puesta: d == x) { ponerDia(x); ajusta = nil }
                 }
-                if tipo == .recordatorio, f.ritmo == .nunca { Pildora(texto: "Sin fecha", puesta: d == nil) { ponerDia(nil) } }
+                if tipo == .recordatorio, f.ritmo == .nunca { Pildora(texto: "Sin fecha", puesta: d == nil) { ponerDia(nil); ajusta = nil } }
             }
         }
     }

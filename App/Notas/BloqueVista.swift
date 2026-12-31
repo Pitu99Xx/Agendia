@@ -26,7 +26,6 @@ struct BloqueVista: View {
             .background { RoundedRectangle(cornerRadius: 8).fill(Color.ficha).padding(.horizontal, -8).opacity(elegido ? 1 : 0) }
             .overlay(alignment: .topLeading) { asa.offset(x: -30, y: arriba + centro - 13) }
             .background { Color.clear.contentShape(.rect).padding(.leading, -34).onHover { encima = $0 } }
-            .contentShape(.rect)
             .zIndex(k.insercion?.bloque == b.id ? 5 : 0)
     }
 

@@ -181,7 +181,7 @@ private struct PaginaCapa: View {
     /// Un doble del título que sí se puede encoger.
     private func titulo(_ id: UUID, _ desde: CGRect, _ o: CGPoint) -> some View {
         let n = k.pagina?.id == id ? k.pagina : k.ultima, fila = desde.height < 100
-        let a = CGPoint(x: desde.minX + (fila ? 42 : 18), y: desde.minY + (fila ? 11 : 16)), e = fila ? 0.4 : 0.45
+        let a = CGPoint(x: desde.minX + (fila ? 30 : 18), y: desde.minY + (fila ? 11 : 16)), e = fila ? 0.4 : 0.45
         let m = marcoTitulo == .zero ? CGRect(x: a.x, y: a.y, width: PaginaVista.ancho, height: 48) : marcoTitulo
         return Text(n?.nombre ?? "").font(.system(size: 40, weight: .bold)).tracking(-1.2).lineSpacing(1).lineLimit(abierta ? 3 : 1)
             .foregroundStyle(n?.titulo.isEmpty == false ? .primary : .tertiary)
