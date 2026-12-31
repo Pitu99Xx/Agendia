@@ -21,6 +21,7 @@ final class Modelo {
     let alarmas = Alarmas()
     let nacimiento = Nacimiento()
     let planificador = Planificador()
+    let meteo = Meteo()
     /// El panel que se abre desde la barra de abajo.
     private(set) var comando: Comando?
     private(set) var aviso: Aviso?
@@ -95,6 +96,8 @@ final class Modelo {
         agenda.refrescar()
         await recordatorios.recargar()
         await cargarDia()
+        // Después de los otros permisos: que macOS no pregunte dos cosas a la vez.
+        if permisos.completos, fuente === mac { meteo.refrescar() }
     }
 
     /// Al cambiar de día en Hoy basta con esto: el calendario no se toca.

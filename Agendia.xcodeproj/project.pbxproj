@@ -136,19 +136,21 @@
 				CODE_SIGN_ENTITLEMENTS = Agendia.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Agendia;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Agendia muestra tus eventos y guarda los cambios que haces en ellos.";
+				INFOPLIST_KEY_NSLocationUsageDescription = "Agendia enseña el tiempo de tu zona. Al servicio del tiempo solo le llega una posición aproximada, de unos diez kilómetros.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Agendia enseña el tiempo de tu zona. Al servicio del tiempo solo le llega una posición aproximada, de unos diez kilómetros.";
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Agendia muestra tus recordatorios y guarda los cambios que haces en ellos.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = app.agendia.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -164,19 +166,21 @@
 				CODE_SIGN_ENTITLEMENTS = Agendia.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Agendia;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Agendia muestra tus eventos y guarda los cambios que haces en ellos.";
+				INFOPLIST_KEY_NSLocationUsageDescription = "Agendia enseña el tiempo de tu zona. Al servicio del tiempo solo le llega una posición aproximada, de unos diez kilómetros.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Agendia enseña el tiempo de tu zona. Al servicio del tiempo solo le llega una posición aproximada, de unos diez kilómetros.";
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Agendia muestra tus recordatorios y guarda los cambios que haces en ellos.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = app.agendia.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

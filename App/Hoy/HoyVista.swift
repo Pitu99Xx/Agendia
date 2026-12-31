@@ -351,6 +351,7 @@ struct LineaVista: View {
             HStack(spacing: 0) {
                 Text(p.nombre).font(.system(size: 14, weight: .semibold)).frame(width: 104, alignment: .leading)
                 Rectangle().fill(.quaternary).frame(height: 1)
+                if let t = modelo.meteo.tiempo?.parte(p, de: dia.fecha) { TiempoParte(t: t, noche: p == .noche).padding(.leading, 12).transition(.opacity) }
             }
             .frame(height: r.alto)
         case .hueco(let n):

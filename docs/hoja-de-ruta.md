@@ -124,7 +124,7 @@ Páginas al estilo de Notion que pueden ir sueltas o vinculadas a un evento o a 
 - **Calendario de los bloques:** se elige en la barra de abajo, al planificar. Si no se elige, van a uno llamado «Agendia», que se crea la primera vez que se acepta un bloque.
 - **Notas o URL:** en un evento, una primera línea que sea solo un enlace se guarda en el campo URL del calendario, y el resto en las notas. En un recordatorio todo va a las notas, porque Recordatorios no enseña el campo URL de otras apps.
 - **Repetidos:** dos eventos con el mismo nombre y las mismas horas en cuentas distintas se ven una vez; queda el que se puede cambiar. Dos iguales en la misma cuenta se ven los dos.
-- **Tiempo:** el servicio de Apple exige la cuenta de pago. Habría que usar otro gratuito, que recibiría una ubicación aproximada.
+- **Tiempo:** el servicio de Apple exige la cuenta de pago. Se usa [Open-Meteo](https://open-meteo.com/en/terms): gratuito para uso no comercial, sin cuenta ni clave, hasta 10.000 consultas al día, y pide que se le cite. Agendia consulta una vez por hora y solo envía la posición redondeada a unos diez kilómetros. Si algún día la app se vende o lleva suscripción, habría que pagarlo o cambiarlo.
 - **Muesca:** Apple no ofrece una forma oficial de usarla. Se hace con una ventana propia pegada a ella, así que se prueba antes de prometerla. Se enciende en Ajustes → Concentración; apagada, no ocupa la muesca (la puede usar otra app) y la cuenta atrás queda en la barra de menús.
 - **Periodos del año:** se guardan en Firebase; no aparecen en Calendario.
 
@@ -232,7 +232,7 @@ Cada módulo declara sus pantallas, qué aporta a «Hoy», qué se puede buscar 
 - **Fase 1, cerrada** (30 de diciembre de 2026). La app compila con Xcode 27.3, se entra con correo o con Google y Hoy enseña el día real, solo en lectura.
 - **Fase 2, terminada** (31 de diciembre de 2026). Tres entregas probadas con los calendarios reales. La última: mes y año con periodos (guardados también en Firebase), ficha y selector de calendarios nuevos, calendarios agrupados por cuenta, desplazamiento lateral con el trackpad, vibraciones sutiles al pasar de día y barra lateral sin parpadeo. Tres detalles corregidos después, por volver a mirar: el icono, el sentido del desplazamiento en Hoy y el calendario en la ficha.
 - **Fase 3, terminada.** Listas, etiquetas, secciones, listas inteligentes, subtareas, avisos por lugar y «Que suene», probados en el Mac.
-- **Fase 4, versión 1.0, por revisar.** Planificar el día, barra de menús, añadir desde cualquier app, «Unirse», «Notas o URL» en eventos y recordatorios, posponer, convertir, copiar y ocultar repetidos. Falta el tiempo, que necesita elegir un servicio.
+- **Fase 4, versión 1.0, por revisar.** Planificar el día, barra de menús, añadir desde cualquier app, «Unirse», «Notas o URL» en eventos y recordatorios, posponer, convertir, copiar y ocultar repetidos. El tiempo llega en la 1.0.1.
 - Lo que hay que probar en el Mac se acumula en [por-revisar.md](por-revisar.md).
 - **Borrar recordatorios y listas:** desaparecen al momento, pero se borran de verdad seis segundos después, al irse el aviso. Así «Deshacer» los deja intactos, con lo que Apple no permite copiar.
 - **Pruebas en las cuentas reales, superadas** (30 de diciembre de 2026). En Google, la universidad e iCloud se puede crear, mover, leer y borrar un evento; la marca de bloque se conserva y ni el identificador del Mac ni el del servidor cambian tras unos 25 segundos de sincronización. Crear, completar y borrar recordatorios funciona en iCloud.

@@ -41,7 +41,7 @@ final class BarraMenus {
         seguir()
     }
 
-    private func pasarMinuto() { ahora = .now; modelo.pasarMedianoche(); poner() }
+    private func pasarMinuto() { ahora = .now; modelo.pasarMedianoche(); poner(); if modelo.permisos.completos, modelo.fuente === modelo.mac, modelo.cuenta.sesion != nil { modelo.meteo.refrescar() } }
 
     /// Cambia cuando cambia el día o la sesión, no solo cada minuto.
     private func seguir() {

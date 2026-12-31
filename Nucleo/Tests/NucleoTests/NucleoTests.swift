@@ -588,3 +588,28 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         #expect(!o.copia(en: k).repetido && o.copia(en: k).lugar == "Casa Pepe")
     }
 }
+
+@Suite struct TiempoTests {
+    let cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Madrid")!; return c }()
+
+    @Test func partesDelDia() throws {
+        let dia = cal.date(from: DateComponents(year: 2026, month: 12, day: 31))!
+        // Mañana casi siempre despejada, tarde con dos horas de lluvia y noche sin datos salvo una hora.
+        let horas = (0..<24).map { dia.timeIntervalSince1970 + Double($0) * 3600 }
+        let grados: [Double?] = (0..<24).map { $0 < 7 ? -5 : $0 < 14 ? 8.6 : $0 < 20 ? 12 : $0 == 21 ? 6 : nil }
+        let codigos: [Double?] = (0..<24).map { [9: 2, 16: 61, 17: 80, 15: 3, 18: 3, 21: 0][$0] ?? ($0 < 14 ? 0 : 3) }
+        func lista(_ x: [Double?]) -> [Any] { x.map { $0 as Any? ?? NSNull() } }
+        let d = try JSONSerialization.data(withJSONObject: ["utc_offset_seconds": 0, "hourly": ["time": horas, "temperature_2m": lista(grados), "weather_code": lista(codigos)]])
+        let t = try Tiempo(d, calendario: cal)
+        #expect(t.parte(.manana, de: dia, calendario: cal) == .init(cielo: .despejado, grados: 9))
+        #expect(t.parte(.tarde, de: dia, calendario: cal) == .init(cielo: .lluvia, grados: 12))
+        #expect(t.parte(.noche, de: dia, calendario: cal) == .init(cielo: .despejado, grados: 6))
+        #expect(t.parte(.noche, de: dia + 86400, calendario: cal) == nil)
+        #expect(throws: (any Error).self) { try Tiempo(Data("{\"error\":true}".utf8), calendario: cal) }
+    }
+
+    @Test func laPosicionVaRedondeada() {
+        let u = Tiempo.direccion(latitud: 40.416775, longitud: -3.703790).absoluteString
+        #expect(u.contains("latitude=40.4&longitude=-3.7&") && !u.contains("40.41"))
+    }
+}

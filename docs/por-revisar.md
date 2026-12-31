@@ -33,3 +33,8 @@ Lo que se va acumulando para probarlo todo de una vez. Lo que esté bien se borr
 1. **Recordatorio:** «Posponer» y «Convertir en evento».
 2. **Evento:** «Copiar en» y «Convertir en recordatorio». En Hoy y en el calendario.
 3. **Repetidos:** si el mismo evento está en dos cuentas, se ve una vez.
+
+## El tiempo
+
+1. La primera vez, macOS pide permiso de ubicación. Con «No permitir», Hoy se queda sin el tiempo y lo demás funciona igual.
+2. En Hoy, a la derecha de «Mañana», «Tarde» y «Noche»: un icono y los grados. Al dejar el puntero encima, dice qué es.
