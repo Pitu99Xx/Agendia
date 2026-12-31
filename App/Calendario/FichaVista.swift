@@ -5,10 +5,13 @@ import SwiftUI
 struct FichaVista: View {
     @Bindable var agenda: Agenda
     var abierta = true
+    /// Las que se harán en el bloque que se está viendo.
+    var tareas: [Elemento] = []
+    var completar: (Elemento) -> Void = { _ in }
     @FocusState private var enTitulo: Bool
     @State private var panel: Panel?
 
-    private enum Panel { case empieza, termina, hasta, calendario }
+    private enum Panel { case empieza, termina, hasta, calendario, lugar }
 
     var body: some View {
         // Mientras se recoge ya no hay nada que editar: se sigue viendo lo último.
@@ -18,7 +21,7 @@ struct FichaVista: View {
                 HStack(spacing: 10) {
                     Capsule().fill(Color(e.coleccion.tinte)).frame(width: 4, height: 24)
                     TextField("Título", text: campo(\.titulo, "")).textFieldStyle(.plain).font(.system(size: 20, weight: .bold)).tracking(-0.3).disabled(!puede)
-                        .focused($enTitulo).onSubmit { agenda.cerrarFicha() }
+                        .focused($enTitulo).onSubmit { agenda.terminarFicha() }
                 }
                 .padding(.leading, 6).padding(.bottom, 7)
                 .entra(0, abierta)
@@ -30,13 +33,13 @@ struct FichaVista: View {
                     repeticion(e).entra(4, abierta)
                     avisos(e).entra(5, abierta)
                     calendario(e, puede).entra(6, abierta)
-                    Fila("mappin.and.ellipse", "Lugar") {
-                        TextField("Lugar", text: lugar, prompt: Text(verbatim: "")).textFieldStyle(.plain).multilineTextAlignment(.trailing)
-                            .overlay(alignment: .trailing) { if lugar.wrappedValue.isEmpty { Text("Añadir").foregroundStyle(.secondary).allowsHitTesting(false).accessibilityHidden(true) } }
-                    }
-                    .entra(7, abierta)
                 }
                 .disabled(!puede)
+                // Fuera del grupo: aunque el evento sea de otra persona, se puede ver dónde es y cómo llegar.
+                if puede || e.lugar != nil {
+                    LugarFila(lugar: campo(\.sitio, nil), abierta: Binding(get: { panel == .lugar }, set: { panel = $0 ? .lugar : nil }), puede: puede).entra(7, abierta)
+                }
+                if !tareas.isEmpty { TareasCaja(tareas: tareas, completar: completar).entra(8, abierta) }
                 if puede || e.notas != nil || !e.enlaces.isEmpty { NotasEvento(agenda: agenda, e: e).entra(8, abierta) }
                 if let nota = nota(e) {
                     Text(nota).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8).padding(.top, 3).entra(9, abierta)
@@ -60,7 +63,7 @@ struct FichaVista: View {
                 Button("Eliminar") { agenda.eliminar(original) }.buttonStyle(.peligro)
             }
             Spacer()
-            Button(nuevo ? "Crear" : "Listo") { agenda.cerrarFicha() }
+            Button(nuevo ? "Crear" : "Listo") { agenda.terminarFicha() }
                 .buttonStyle(.principal).disabled(nuevo && e.titulo.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         .padding(.top, 9)
@@ -159,10 +162,6 @@ struct FichaVista: View {
         Binding(get: { (agenda.edicion ?? agenda.fantasma)?[keyPath: ruta] ?? defecto }, set: { agenda.edicion?[keyPath: ruta] = $0 })
     }
 
-    private var lugar: Binding<String> {
-        Binding(get: { (agenda.edicion ?? agenda.fantasma)?.lugar ?? "" }, set: { agenda.edicion?.lugar = $0.isEmpty ? nil : $0 })
-    }
-
     private func aviso(_ i: Int) -> Binding<Int?> {
         Binding(get: { (agenda.edicion ?? agenda.fantasma).flatMap { $0.avisos.indices.contains(i) ? $0.avisos[i] : nil } }, set: { nuevo in
             guard var lista = agenda.edicion?.avisos else { return }
@@ -232,6 +231,24 @@ struct FichaVista: View {
                 agenda.edicion?.fin = cal.date(bySettingHour: 10, minute: 0, second: 0, of: dia)
             }
         })
+    }
+}
+
+private struct TareasCaja: View {
+    let tareas: [Elemento]
+    let completar: (Elemento) -> Void
+
+    var body: some View {
+        Caja(titulo: "Tareas") {
+            ForEach(tareas) { t in
+                HStack(spacing: 5) {
+                    Casilla(t, color: Color(t.coleccion.tinte)) { completar(t) }.padding(.leading, -5)
+                    Text(t.titulo).font(.system(size: 13.5, weight: .medium)).lineLimit(1).tachado(t.hecho)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 30)
+            }
+        }
     }
 }
 

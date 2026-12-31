@@ -22,7 +22,7 @@ final class Meteo {
             defer { ocupado = false }
             do {
                 if lugar.map({ $0.cuando.timeIntervalSinceNow < -3 * 3600 }) ?? true {
-                    if let d = await sitio.pedir() { lugar = (d, .now) }
+                    if let d = await sitio.pedir() { lugar = (d, .now); Sitios.cerca = d }
                 }
                 guard let d = lugar?.donde else { throw CancellationError() }
                 let (datos, r) = try await Self.red.data(from: Tiempo.direccion(latitud: d.latitude, longitud: d.longitude))

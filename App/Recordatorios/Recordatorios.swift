@@ -60,6 +60,8 @@ final class Recordatorios {
     /// Cambian para pedir a la vista que ponga el cursor en un sitio o lo quite.
     private(set) var pideTitulo = 0
     private(set) var cierra = 0
+    /// Se está viendo desde Hoy: sigue elegido aunque la lista que hay aquí no lo tenga.
+    @ObservationIgnored private var mirando = false
     /// Lo que se acaba de completar se queda un momento a la vista antes de volver a leer.
     @ObservationIgnored private(set) var calma = Date.distantPast
     @ObservationIgnored private var borrado: Borrado?
@@ -177,7 +179,7 @@ final class Recordatorios {
         }
         anadir("pie", .pie)
         lineas = l
-        if !l.contains(where: { $0.id == seleccion && $0.elemento != nil }) { tomar(l.first { $0.elemento != nil }?.id) }
+        if !mirando, !l.contains(where: { $0.id == seleccion && $0.elemento != nil }) { tomar(l.first { $0.elemento != nil }?.id) }
         alColocar()
     }
 
@@ -229,6 +231,20 @@ final class Recordatorios {
         }
     }
 
+    // MARK: Desde Hoy
+
+    /// Lo elige para verlo y cambiarlo fuera de aquí. Dice si sigue existiendo.
+    func mirar(_ id: String) -> Bool {
+        guardarYa()
+        guard vivo(id) != nil else { return false }
+        mirando = true
+        tomar(id)
+        return true
+    }
+    func dejarDeMirar() { guardarYa(); mirando = false }
+    /// Al volver a esta sección, lo elegido tiene que estar en lo que se ve.
+    func asentar() { if !mirando, !lineas.contains(where: { $0.id == seleccion }) { componer() } }
+
     private func tomar(_ id: String?) {
         seleccion = id
         edicion = vivo(id); original = edicion
@@ -247,7 +263,7 @@ final class Recordatorios {
     private func soltarTexto() { if conCursor { NSApp.keyWindow?.makeFirstResponder(nil) } }
 
     /// Un campo a medio escribir anota lo suyo al perder el cursor: hay que dejarle antes de cambiar de recordatorio.
-    private func alSoltarTexto(_ accion: @escaping @MainActor () -> Void) {
+    func alSoltarTexto(_ accion: @escaping @MainActor () -> Void) {
         guard conCursor else { return accion() }
         soltarTexto()
         trasPintar(accion)

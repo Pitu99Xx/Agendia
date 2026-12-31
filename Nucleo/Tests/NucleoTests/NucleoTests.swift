@@ -613,3 +613,29 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         #expect(u.contains("latitude=40.4&longitude=-3.7&") && !u.contains("40.41"))
     }
 }
+
+@Suite struct LugarTests {
+    @Test func nombreYDireccion() {
+        let l = Lugar(texto: "Hospital Central\nCalle Mayor 28, 2\n39001 Santander, España")
+        #expect(l.nombre == "Hospital Central" && l.direccion == "Calle Mayor 28, 2, 39001 Santander, España")
+        #expect(Lugar(texto: "Despacho 3").direccion == nil)
+        #expect(Lugar(nombre: "Museo", direccion: "Calle Mayor 1\n39001 Santander").texto == "Museo\nCalle Mayor 1, 39001 Santander")
+        #expect(Lugar(nombre: "Calle Mayor 1", direccion: "Calle Mayor 1, 39001 Santander").texto == "Calle Mayor 1, 39001 Santander")
+        #expect(Lugar(nombre: "Santander", direccion: "").texto == "Santander")
+    }
+
+    @Test func ruta() {
+        #expect(Lugar(texto: "Casa", punto: Punto(latitud: 43.46, longitud: -3.8)).ruta?.absoluteString == "maps://?daddr=43.46,-3.8")
+        #expect(Lugar(texto: "Museo\nCalle Mayor 1").ruta?.absoluteString == "maps://?daddr=Museo,%20Calle%20Mayor%201")
+        #expect(Lugar(texto: "").ruta == nil)
+    }
+
+    @Test func enElElemento() {
+        var e = Elemento(id: "a", tipo: .evento, titulo: "A", coleccion: Coleccion(id: "c", nombre: "C", cuenta: "", tipo: .calendario, tinte: Tinte(rojo: 0, verde: 0, azul: 0), editable: true))
+        let p = Punto(latitud: 1, longitud: 2)
+        e.sitio = Lugar(texto: "Casa", punto: p)
+        #expect(e.lugar == "Casa" && e.punto == p && e.copia(en: e.coleccion).punto == p)
+        e.sitio = nil
+        #expect(e.lugar == nil && e.punto == nil)
+    }
+}

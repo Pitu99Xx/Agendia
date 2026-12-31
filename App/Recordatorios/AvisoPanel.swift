@@ -2,35 +2,46 @@ import MapKit
 import Nucleo
 import SwiftUI
 
-/// Cuándo avisa un recordatorio: a una hora, al llegar a un sitio o al salir de él. Puede tener las dos cosas.
 struct AvisoPanel: View {
     let recordatorios: Recordatorios
     let e: Elemento
+    static let ancho = 400.0
+
+    var body: some View {
+        AvisoCuerpo(recordatorios: recordatorios, e: e, ancho: Self.ancho - 32).padding(16).frame(width: Self.ancho)
+            .background(Color.tarjeta.opacity(0.55), in: .rect(cornerRadius: 26))
+            .glassEffect(.regular, in: .rect(cornerRadius: 26))
+            .shadow(color: .black.opacity(0.18), radius: 30, y: 16)
+    }
+}
+
+/// Cuándo avisa un recordatorio: a una hora, al llegar a un sitio o al salir de él. Puede tener las dos cosas.
+struct AvisoCuerpo: View {
+    let recordatorios: Recordatorios
+    let e: Elemento
+    let ancho: Double
     @State private var porLugar: Bool
     @State private var texto = ""
     @State private var salen: [Sitio] = []
     @State private var buscando = false
     @State private var camara: MapCameraPosition
     @FocusState private var dentro: Bool
-    static let ancho = 400.0
+    private var estrecho: Bool { ancho < 340 }
 
     struct Sitio: Identifiable, Hashable { var id = UUID(); var lugar: AvisoLugar; var direccion: String }
 
-    init(recordatorios: Recordatorios, e: Elemento) {
-        self.recordatorios = recordatorios; self.e = e
+    init(recordatorios: Recordatorios, e: Elemento, ancho: Double) {
+        self.recordatorios = recordatorios; self.e = e; self.ancho = ancho
         _porLugar = State(initialValue: e.avisoLugar != nil)
         _camara = State(initialValue: Self.encuadre(e.avisoLugar))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Segmentos(opciones: [(false, "A una hora", 181), (true, "En un lugar", 181)], elegido: $porLugar.animation(.suave), plano: true, alto: 32)
+            Segmentos(opciones: [(false, "A una hora", (ancho - 6) / 2), (true, "En un lugar", (ancho - 6) / 2)], elegido: $porLugar.animation(.suave), plano: true, alto: 32)
             if porLugar { lugar.transition(.opacity) } else { hora.transition(.opacity) }
         }
-        .padding(16).frame(width: Self.ancho)
-        .background(Color.tarjeta.opacity(0.55), in: .rect(cornerRadius: 26))
-        .glassEffect(.regular, in: .rect(cornerRadius: 26))
-        .shadow(color: .black.opacity(0.18), radius: 30, y: 16)
+        .frame(width: ancho)
     }
 
     // MARK: A una hora
@@ -76,7 +87,7 @@ struct AvisoPanel: View {
             }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
-        .frame(minHeight: 110, maxHeight: 200).clipShape(.rect(cornerRadius: 16))
+        .frame(minHeight: estrecho ? 120 : 110, maxHeight: estrecho ? 120 : 200).clipShape(.rect(cornerRadius: 16))
         VStack(spacing: 1) {
             ForEach(sitios) { s in fila(s, actual).transition(.offset(y: 6).combined(with: .opacity)) }
             if sitios.isEmpty {
@@ -88,9 +99,11 @@ struct AvisoPanel: View {
         .onAppear { if actual == nil { trasPintar { dentro = true } } }
         .onChange(of: actual) { withAnimation(.amplio) { camara = Self.encuadre(actual) } }
         if let actual {
-            HStack(spacing: 10) {
+            // En la ficha de Hoy no caben al lado.
+            let forma = estrecho ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+            forma {
                 Segmentos(opciones: [(true, "Al llegar", 78), (false, "Al salir", 72)], elegido: Binding(get: { actual.alLlegar }, set: { v in recordatorios.editar { $0.avisoLugar?.alLlegar = v } }), plano: true)
-                Spacer(minLength: 0)
+                if !estrecho { Spacer(minLength: 0) }
                 Segmentos(opciones: AvisoLugar.radios.map { ($0, "\(Int($0)) m", 60) }, elegido: Binding(get: { AvisoLugar.radios.min { abs($0 - actual.radio) < abs($1 - actual.radio) }! }, set: { v in recordatorios.editar { $0.avisoLugar?.radio = v } }), plano: true)
             }
             .transition(.fila)

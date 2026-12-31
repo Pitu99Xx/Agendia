@@ -143,8 +143,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Agendia;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Agendia muestra tus eventos y guarda los cambios que haces en ellos.";
-				INFOPLIST_KEY_NSLocationUsageDescription = "Agendia enseña el tiempo de tu zona. Al servicio del tiempo solo le llega una posición aproximada, de unos diez kilómetros.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Agendia enseña el tiempo de tu zona. Al servicio del tiempo solo le llega una posición aproximada, de unos diez kilómetros.";
+				INFOPLIST_KEY_NSLocationUsageDescription = "Agendia enseña el tiempo de tu zona y busca antes los lugares que tienes cerca. Al servicio del tiempo solo le llega una posición aproximada, de unos diez kilómetros.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Agendia enseña el tiempo de tu zona y busca antes los lugares que tienes cerca. Al servicio del tiempo solo le llega una posición aproximada, de unos diez kilómetros.";
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Agendia muestra tus recordatorios y guarda los cambios que haces en ellos.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -173,8 +173,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Agendia;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Agendia muestra tus eventos y guarda los cambios que haces en ellos.";
-				INFOPLIST_KEY_NSLocationUsageDescription = "Agendia enseña el tiempo de tu zona. Al servicio del tiempo solo le llega una posición aproximada, de unos diez kilómetros.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Agendia enseña el tiempo de tu zona. Al servicio del tiempo solo le llega una posición aproximada, de unos diez kilómetros.";
+				INFOPLIST_KEY_NSLocationUsageDescription = "Agendia enseña el tiempo de tu zona y busca antes los lugares que tienes cerca. Al servicio del tiempo solo le llega una posición aproximada, de unos diez kilómetros.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Agendia enseña el tiempo de tu zona y busca antes los lugares que tienes cerca. Al servicio del tiempo solo le llega una posición aproximada, de unos diez kilómetros.";
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Agendia muestra tus recordatorios y guarda los cambios que haces en ellos.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

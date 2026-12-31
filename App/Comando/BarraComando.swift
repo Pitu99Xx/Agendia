@@ -23,7 +23,7 @@ struct BarraComando: View {
     var body: some View {
         GeometryReader { g in
             let m = Self.marco(modelo, g.size), sola = modelo.seccion != .hoy && modelo.seccion != .recordatorios
-            let oculta = modelo.comando != nil || modelo.seccion == .calendario && modelo.agenda.ficha != nil
+            let oculta = modelo.comando != nil || modelo.seccion == .calendario && modelo.agenda.ficha != nil || modelo.seccion == .hoy && modelo.detalle != nil
             ZStack(alignment: .topTrailing) {
                 Button { modelo.abrir(.buscar) } label: {
                     HStack(spacing: 12) {

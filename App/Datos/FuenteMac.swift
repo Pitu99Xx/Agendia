@@ -82,6 +82,7 @@ extension Elemento {
                   titulo: e.title ?? "Sin título", coleccion: Coleccion(e.calendar, .calendario),
                   inicio: e.startDate, fin: e.endDate, sinHora: e.isAllDay,
                   lugar: e.location.flatMap { $0.isEmpty ? nil : $0 }, enlace: e.url)
+        if let g = e.structuredLocation?.geoLocation?.coordinate { punto = Punto(latitud: g.latitude, longitud: g.longitude) }
         repetido = deSerie
         notas = e.hasNotes ? e.notes.flatMap { $0.isEmpty ? nil : $0 } : nil
         conInvitados = e.hasAttendees

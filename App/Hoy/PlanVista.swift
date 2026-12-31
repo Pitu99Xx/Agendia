@@ -24,6 +24,8 @@ struct BotonPlanificar: View {
 struct FichaSuelta: ViewModifier {
     let planificador: Planificador
     let e: Elemento
+    /// Si no se está planificando, un clic enseña sus detalles.
+    let detallar: () -> Void
     @State private var encima = false
 
     func body(content: Content) -> some View {
@@ -45,7 +47,7 @@ struct FichaSuelta: ViewModifier {
             .gesture(DragGesture(minimumDistance: 4, coordinateSpace: Planificador.espacio)
                 .onChanged { planificador.arrastrar(e, $0, desde: planificador.marcos[e.id] ?? .zero, enRejilla: false) }
                 .onEnded { _ in planificador.soltar() }, isEnabled: si && !e.hecho)
-            .onTapGesture { if si { planificador.colocar(e) } }
+            .onTapGesture { si ? planificador.colocar(e) : detallar() }
             .accessibilityAction(named: "Poner en el primer hueco") { if si { planificador.colocar(e) } }
     }
 }

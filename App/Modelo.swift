@@ -65,6 +65,7 @@ final class Modelo {
             // Lo que dura cada uno y su bloque pueden llegar de otro equipo.
             armar(.suave)
         }
+        agenda.alCambiar = { [weak self] in Task { await self?.cargarDia() } }
         planificador.modelo = self
         alarmas.completar = { [weak self] e in if !e.hecho { self?.completar(e) } }
     }
@@ -148,6 +149,8 @@ final class Modelo {
         guard nueva != seccion else { return }
         let orden = Seccion.allCases
         if seccion == .calendario { agenda.cerrarFicha() }
+        if seccion == .hoy { cerrarDetalle() }
+        if nueva == .recordatorios { recordatorios.asentar() }
         if seccion == .recordatorios { recordatorios.guardarYa() }
         sentidoSeccion = orden.firstIndex(of: nueva)! > orden.firstIndex(of: seccion)! ? 1 : -1
         llegadas[nueva] = (abs(llegadas[nueva] ?? 0) + 1) * sentidoSeccion
@@ -165,6 +168,7 @@ final class Modelo {
         let d = Calendar.current.startOfDay(for: d)
         let actual = pedida ?? fecha
         guard d != actual else { return }
+        cerrarDetalle()
         sentidoDia = d > actual ? 1 : -1
         planificador.alCambiarDeDia(d)
         pedida = d
@@ -175,6 +179,59 @@ final class Modelo {
         }
     }
     func pasarDia(_ n: Int) { ir(aDia: Calendar.current.date(byAdding: .day, value: n, to: pedida ?? fecha)!) }
+
+    // MARK: Detalles desde Hoy
+
+    /// El mismo elemento puede verse en dos sitios a la vez: la ficha nace del que se ha pulsado.
+    enum Sitio: String { case ahora, linea, suelto }
+    static func clave(_ e: Elemento, _ s: Sitio) -> String { "hoy|\(s.rawValue)|\(e.id)" }
+
+    private var apunte: (clave: String, id: String)?
+    /// Lo que se ve en la ficha es un recordatorio. Al cerrarse sigue valiendo, para que no cambie mientras se recoge.
+    private(set) var detalleDeRecordatorio = false
+    private var ultimoApunte: Elemento?
+
+    /// La ficha abierta en Hoy. Los eventos los lleva el calendario; los recordatorios, su sección.
+    var detalle: String? { apunte?.clave ?? agenda.ficha.flatMap { $0.hasPrefix("hoy|") ? $0 : nil } }
+    var recordatorioEnDetalle: Elemento? {
+        guard let apunte, let e = recordatorios.edicion, e.id == apunte.id else { return ultimoApunte }
+        return e
+    }
+
+    func detallar(_ e: Elemento, _ s: Sitio) {
+        guard detalle == nil, comando == nil else { return }
+        if e.tipo == .recordatorio {
+            guard recordatorios.mirar(e.id) else { return }
+            ultimoApunte = e
+            detalleDeRecordatorio = true
+            apunte = (Self.clave(e, s), e.id)
+        } else {
+            detalleDeRecordatorio = false
+            agenda.abrirFicha(e, en: Self.clave(e, s), eligiendo: false)
+        }
+    }
+
+    /// Cerrar guarda.
+    func cerrarDetalle() {
+        guard let apunte else { if detalle != nil { agenda.terminarFicha() }; return }
+        recordatorios.alSoltarTexto { [self] in
+            guard self.apunte?.clave == apunte.clave else { return }
+            recordatorios.guardarYa()
+            ultimoApunte = recordatorioEnDetalle
+            self.apunte = nil
+            recordatorios.dejarDeMirar()
+            // Se enseña ya cambiado, sin esperar a leerlo.
+            if let e = ultimoApunte { leido = leido.map { $0.id == e.id ? e : $0 }; armar(.suave) }
+            Task { await cargarDia() }
+        }
+    }
+
+    func eliminarDetalle(_ e: Elemento) {
+        ultimoApunte = e
+        apunte = nil
+        recordatorios.dejarDeMirar()
+        recordatorios.eliminar(e)
+    }
 
     func usarCuenta() {
         let u = cuenta.sesion?.usuario
@@ -192,6 +249,7 @@ final class Modelo {
 
     func abrir(_ c: Comando) {
         guard permisos.completos || fuente !== mac else { return }
+        cerrarDetalle()
         agenda.cerrarFicha()
         recordatorios.guardarYa()
         nacimiento.olvidar()

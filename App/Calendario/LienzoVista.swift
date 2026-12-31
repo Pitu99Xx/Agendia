@@ -458,7 +458,7 @@ struct PiezaVista: View {
                     if elevada || (alto > 38 && amplia) || (alto > 60 && pieza.columnas == 1) {
                         Text(rango).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
                     }
-                    if amplia, alto > 60, let lugar = pieza.elemento.lugar {
+                    if amplia, alto > 60, let lugar = pieza.elemento.sitio?.nombre {
                         Text(lugar).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }

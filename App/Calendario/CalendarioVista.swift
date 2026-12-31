@@ -2,7 +2,7 @@ import Nucleo
 import SwiftUI
 
 struct CalendarioVista: View {
-    @Bindable var agenda: Agenda
+    let agenda: Agenda
     let periodos: Periodos
     @Environment(\.accessibilityReduceMotion) private var quieto
 
@@ -28,14 +28,11 @@ struct CalendarioVista: View {
         }
         .padding(.horizontal, 28).padding(.top, 10)
         .overlayPreferenceValue(AnclaFicha.self) { ancla in
-            GeometryReader { g in FichaCapa(agenda: agenda, origen: ancla.map { g[$0] }, sitio: g.size) }
+            GeometryReader { g in
+                FichaCapa(ficha: { agenda.ficha }, origen: ancla.map { g[$0] }, sitio: g.size, cerrarla: agenda.terminarFicha) { FichaVista(agenda: agenda, abierta: $0) }
+            }
         }
         .overlay(alignment: .bottom) { AvisoVista(aviso: agenda.aviso, deshacer: agenda.deshacer).padding(.bottom, 24) }
-        .confirmationDialog(agenda.pregunta?.titulo ?? "", isPresented: Binding(get: { agenda.pregunta != nil }, set: { if !$0 { agenda.pregunta = nil } }),
-                            presenting: agenda.pregunta) { p in
-            ForEach(p.opciones) { o in Button(o.texto, role: o.destruye ? .destructive : nil, action: o.accion) }
-            Button("Cancelar", role: .cancel) { agenda.cancelarPregunta() }
-        } message: { Text($0.detalle) }
         .onAppear { agenda.recargar(); agenda.desliz.quieto = quieto }
         .onChange(of: quieto) { agenda.desliz.quieto = quieto }
     }
@@ -97,5 +94,19 @@ struct CalendarioVista: View {
             let n = periodos.lista.count { $0.desde <= alm.fechaFinal(c.mes.ano) && $0.hasta >= alm.fechaInicial(c.mes.ano) }
             return n == 0 ? "Arrastra sobre los días para pintar un periodo" : n == 1 ? "1 periodo" : "\(n) periodos"
         }
+    }
+}
+
+/// A qué días afecta un cambio, o si se avisa a los invitados. Sirve igual en Hoy y en el calendario.
+struct PreguntaAgenda: ViewModifier {
+    let agenda: Agenda
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(agenda.pregunta?.titulo ?? "", isPresented: Binding(get: { agenda.pregunta != nil }, set: { if !$0 { agenda.pregunta = nil } }),
+                                presenting: agenda.pregunta) { p in
+                ForEach(p.opciones) { o in Button(o.texto, role: o.destruye ? .destructive : nil, action: o.accion) }
+                Button("Cancelar", role: .cancel) { agenda.cancelarPregunta() }
+            } message: { Text($0.detalle) }
     }
 }

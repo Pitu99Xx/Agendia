@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Nucleo
 import Observation
@@ -57,7 +58,9 @@ final class Agenda {
     var pregunta: Pregunta?
     /// Cambia al pulsar Esc, para lo que se cierra y no es la ficha de un evento.
     private(set) var cierra = 0
-    func escapar() { edicion == nil ? (cierra += 1) : cerrarFicha() }
+    func escapar() { edicion == nil ? (cierra += 1) : terminarFicha() }
+    /// Para que Hoy se entere de lo que se cambia aquí.
+    @ObservationIgnored var alCambiar: () -> Void = {}
     private(set) var aviso: Aviso?
     private var ultimo: Aviso?
     private var elementos: [Elemento] = []
@@ -299,13 +302,22 @@ final class Agenda {
 
     // MARK: Ficha
 
-    func abrirFicha(_ e: Elemento, en id: String) {
+    /// Desde Hoy se abre sin elegirlo: allí no hay nada que señalar en el calendario.
+    func abrirFicha(_ e: Elemento, en id: String, eligiendo: Bool = true) {
         guard e.id != Self.idBorrador else { return }
         cerrarFicha()
-        seleccionar(e, en: id)
+        if eligiendo { seleccionar(e, en: id) }
         original = e
         edicion = e
         ficha = id
+    }
+
+    /// Una hora a medio escribir se anota al perder el cursor: hay que quitárselo antes de cerrar.
+    func terminarFicha() {
+        guard let v = NSApp.keyWindow, v.firstResponder is NSText else { return cerrarFicha() }
+        let id = ficha
+        v.makeFirstResponder(nil)
+        trasPintar { [self] in if ficha == id { cerrarFicha() } }
     }
 
     /// Cerrar guarda. Un evento nuevo sin título se descarta.
@@ -315,7 +327,7 @@ final class Agenda {
         fantasma = e
         ficha = nil; edicion = nil; original = nil
         e.titulo = e.titulo.trimmingCharacters(in: .whitespacesAndNewlines)
-        if e.lugar?.trimmingCharacters(in: .whitespaces).isEmpty == true { e.lugar = nil }
+        if e.lugar?.trimmingCharacters(in: .whitespaces).isEmpty == true { e.sitio = nil }
         if let antes {
             if e.titulo.isEmpty { e.titulo = antes.titulo }
             if !descartar { cambiar(antes, a: e) }
@@ -419,6 +431,7 @@ final class Agenda {
             do { try accion() } catch { avisar(error.localizedDescription) }
             recargar()
         }
+        alCambiar()
     }
 
     /// Un evento que reaparece animado puede no recibir clics hasta que la vista se refresca:

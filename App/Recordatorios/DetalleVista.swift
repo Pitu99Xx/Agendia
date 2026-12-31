@@ -1,63 +1,74 @@
 import Nucleo
 import SwiftUI
 
-/// Todo lo de un recordatorio. Lo que se cambia se guarda solo.
-/// Al elegir otro no se crea de nuevo, que se nota: cambia lo que dice y sus filas vuelven a entrar.
+/// El panel de la derecha en Recordatorios.
 struct DetalleVista: View {
     let modelo: Modelo
     let e: Elemento
     @Binding var avisando: Bool
+
+    var body: some View {
+        ScrollView { DetalleCampos(modelo: modelo, e: e, avisando: $avisando).padding(14).padding(.top, 6) }
+            .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
+            .clipShape(.rect(cornerRadius: 24))
+    }
+}
+
+/// Todo lo de un recordatorio. Lo que se cambia se guarda solo.
+/// Al elegir otro no se crea de nuevo, que se nota: cambia lo que dice y sus filas vuelven a entrar.
+struct DetalleCampos: View {
+    let modelo: Modelo
+    let e: Elemento
+    @Binding var avisando: Bool
+    /// En la ficha que se abre desde Hoy, si está abierta. Allí el aviso se elige dentro, y se cierra con «Listo».
+    var enFicha: Bool?
     @State private var panel: Panel?
     private enum Panel { case fecha, hasta }
 
     var body: some View {
         let r = modelo.recordatorios
-        ScrollView {
-            VStack(alignment: .leading, spacing: 7) {
-                TituloCampo(recordatorios: r, titulo: campo(\.titulo)).padding(.horizontal, 6).padding(.bottom, 7).llega(0, e.id)
-                Group {
-                    Fila("list.bullet", "Lista", menu: {
-                        Picker("Lista", selection: campo(\.coleccion)) { ForEach(r.listas.filter { $0.editable || $0.id == e.coleccion.id }) { Text($0.nombre).tag($0) } }.pickerStyle(.inline).labelsHidden()
-                    }) {
-                        HStack(spacing: 7) {
-                            Circle().fill(Color(e.coleccion.tinte)).frame(width: 9, height: 9)
-                            Text(e.coleccion.nombre).lineLimit(1)
-                        }
-                    }
-                    .llega(1, e.id)
-                    if case let s = r.apartados(de: e.coleccion), !s.isEmpty { SeccionCaja(recordatorios: r, e: e, secciones: s).transition(.fila).llega(2, e.id) }
-                    fecha(r).llega(2, e.id)
-                    if e.inicio != nil {
-                        hora(r).transition(.fila).llega(3, e.id)
-                    }
-                    aviso().llega(4, e.id)
-                    if !e.sinHora, !e.avisos.isEmpty { suena(r).transition(.fila).llega(4, e.id) }
-                    if e.inicio != nil {
-                        FilasRepeticion(repeticion: campo(\.repeticion), desde: e.inicio, propia: r.original?.repeticion.ritmo == .propia,
-                                        abierta: Binding(get: { panel == .hasta }, set: { panel = $0 ? .hasta : nil })).transition(.fila).llega(5, e.id)
-                    }
-                    Fila("flag", "Prioridad", menu: {
-                        Picker("Prioridad", selection: campo(\.prioridad)) { ForEach(Prioridad.allCases, id: \.self) { Text($0.nombre).tag($0) } }.pickerStyle(.inline).labelsHidden()
-                    }) { Text(e.prioridad.nombre).apagado(e.prioridad == .ninguna) }.llega(6, e.id)
-                    EtiquetasCaja(recordatorios: r, e: e).llega(7, e.id)
-                    SubtareasCaja(recordatorios: r, e: e).llega(7, e.id)
-                }
-                .disabled(!e.modificable)
-                // Fuera del grupo: aunque la lista no deje escribir, sus enlaces se abren.
-                NotasCaja(texto: Binding(get: { e.notas ?? "" }, set: { t in r.editar { $0.notas = t.isEmpty ? nil : t } }), enlaces: e.enlaces, editable: e.modificable).id(e.id).llega(8, e.id)
-                HStack {
-                    Button("Eliminar") { r.eliminar(e) }.buttonStyle(.peligro).disabled(!e.modificable)
-                    Spacer()
-                    if let c = e.completado, e.hecho {
-                        Text("Hecho: \(Cuando.texto(c, conHora: false, ahora: .now).lowercased())").font(.system(size: 12)).foregroundStyle(.secondary).padding(.trailing, 8)
+        VStack(alignment: .leading, spacing: 7) {
+            TituloCampo(recordatorios: r, titulo: campo(\.titulo)).padding(.horizontal, 6).padding(.bottom, 7).llega(0, e.id, enFicha)
+            Group {
+                Fila("list.bullet", "Lista", menu: {
+                    Picker("Lista", selection: campo(\.coleccion)) { ForEach(r.listas.filter { $0.editable || $0.id == e.coleccion.id }) { Text($0.nombre).tag($0) } }.pickerStyle(.inline).labelsHidden()
+                }) {
+                    HStack(spacing: 7) {
+                        Circle().fill(Color(e.coleccion.tinte)).frame(width: 9, height: 9)
+                        Text(e.coleccion.nombre).lineLimit(1)
                     }
                 }
-                .llega(9, e.id)
+                .llega(1, e.id, enFicha)
+                if case let s = r.apartados(de: e.coleccion), !s.isEmpty { SeccionCaja(recordatorios: r, e: e, secciones: s).transition(.fila).llega(2, e.id, enFicha) }
+                fecha(r).llega(2, e.id, enFicha)
+                if e.inicio != nil {
+                    hora(r).transition(.fila).llega(3, e.id, enFicha)
+                }
+                aviso().llega(4, e.id, enFicha)
+                if !e.sinHora, !e.avisos.isEmpty { suena(r).transition(.fila).llega(4, e.id, enFicha) }
+                if e.inicio != nil {
+                    FilasRepeticion(repeticion: campo(\.repeticion), desde: e.inicio, propia: r.original?.repeticion.ritmo == .propia,
+                                    abierta: Binding(get: { panel == .hasta }, set: { panel = $0 ? .hasta : nil })).transition(.fila).llega(5, e.id, enFicha)
+                }
+                Fila("flag", "Prioridad", menu: {
+                    Picker("Prioridad", selection: campo(\.prioridad)) { ForEach(Prioridad.allCases, id: \.self) { Text($0.nombre).tag($0) } }.pickerStyle(.inline).labelsHidden()
+                }) { Text(e.prioridad.nombre).apagado(e.prioridad == .ninguna) }.llega(6, e.id, enFicha)
+                EtiquetasCaja(recordatorios: r, e: e).llega(7, e.id, enFicha)
+                SubtareasCaja(recordatorios: r, e: e).llega(7, e.id, enFicha)
             }
-            .padding(14).padding(.top, 6)
+            .disabled(!e.modificable)
+            // Fuera del grupo: aunque la lista no deje escribir, sus enlaces se abren.
+            NotasCaja(texto: Binding(get: { e.notas ?? "" }, set: { t in r.editar { $0.notas = t.isEmpty ? nil : t } }), enlaces: e.enlaces, editable: e.modificable).id(e.id).llega(8, e.id, enFicha)
+            HStack {
+                Button("Eliminar") { enFicha == nil ? r.eliminar(e) : modelo.eliminarDetalle(e) }.buttonStyle(.peligro).disabled(!e.modificable)
+                Spacer()
+                if let c = e.completado, e.hecho {
+                    Text("Hecho: \(Cuando.texto(c, conHora: false, ahora: .now).lowercased())").font(.system(size: 12)).foregroundStyle(.secondary).padding(.trailing, 8)
+                }
+                if enFicha != nil { Button("Listo") { modelo.cerrarDetalle() }.buttonStyle(.principal) }
+            }
+            .llega(9, e.id, enFicha)
         }
-        .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
-        .clipShape(.rect(cornerRadius: 24))
         .onChange(of: e.id) { panel = nil }
     }
 
@@ -92,12 +103,14 @@ struct DetalleVista: View {
         } debajo: { EmptyView() }
     }
 
-    /// Abre al lado el panel en el que se elige la hora o el sitio.
+    /// Abre al lado, o dentro si es una ficha, dónde se elige la hora o el sitio.
     private func aviso() -> some View {
         let t = [e.avisos.first.map { Antelacion.texto($0, todoElDia: false) }, e.avisoLugar?.texto].compactMap { $0 }
-        return Fila(e.avisoLugar == nil ? "bell" : "mappin.and.ellipse", "Aviso", abierta: avisando, pulsar: { withAnimation(.amplio) { avisando.toggle() } }) {
+        return Fila(e.avisoLugar == nil ? "bell" : "mappin.and.ellipse", "Aviso", abierta: avisando, pulsar: { withAnimation(enFicha == nil ? .amplio : .suave) { avisando.toggle() } }) {
             Text(t.isEmpty ? "Ninguno" : t.joined(separator: " · ")).lineLimit(1).apagado(t.isEmpty)
-        } debajo: { EmptyView() }
+        } debajo: {
+            if enFicha != nil { AvisoCuerpo(recordatorios: modelo.recordatorios, e: e, ancho: 284).padding(.top, 2) }
+        }
     }
 
     private func suena(_ r: Recordatorios) -> some View {
@@ -192,5 +205,7 @@ private struct SubtareaFila: View {
 
 private extension View {
     /// Al elegir otro, sus filas entran por la derecha una detrás de otra.
-    func llega(_ turno: Int, _ id: String) -> some View { aparece(turno, escalon: 0.022, desde: CGSize(width: 14, height: 0), vez: id) }
+    @ViewBuilder func llega(_ turno: Int, _ id: String, _ enFicha: Bool?) -> some View {
+        if let enFicha { entra(turno, enFicha) } else { aparece(turno, escalon: 0.022, desde: CGSize(width: 14, height: 0), vez: id) }
+    }
 }

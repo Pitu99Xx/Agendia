@@ -37,7 +37,7 @@ extension FuenteMac {
         if !e.sinHora { nuevo.timeZone = e.zona.flatMap(TimeZone.init(identifier:)) }
         nuevo.startDate = e.inicio
         nuevo.endDate = e.fin
-        nuevo.location = e.lugar
+        nuevo.structuredLocation = e.sitio.map(Sitios.para)
         nuevo.notes = e.notas
         nuevo.url = e.enlace
         nuevo.recurrenceRules = e.repeticion.regla.map { [$0] }
@@ -50,7 +50,11 @@ extension FuenteMac {
         let ev = try buscar(original)
         if e.coleccion.id != original.coleccion.id { ev.calendar = try calendario(e.coleccion.id) }
         if e.titulo != original.titulo { ev.title = e.titulo }
-        if e.lugar != original.lugar { ev.location = e.lugar }
+        if e.sitio != original.sitio {
+            // El que tenía se recuerda entero, por si se deshace.
+            Sitios.recordar(ev.structuredLocation)
+            ev.structuredLocation = e.sitio.map(Sitios.para)
+        }
         if e.notas != original.notas { ev.notes = e.notas }
         if e.enlace != original.enlace { ev.url = e.enlace }
         if e.sinHora != original.sinHora { ev.isAllDay = e.sinHora }

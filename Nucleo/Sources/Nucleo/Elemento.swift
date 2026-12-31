@@ -65,6 +65,8 @@ public struct Elemento: Identifiable, Hashable, Sendable {
     public var sinHora: Bool
     public var hecho: Bool
     public var lugar: String?
+    /// Dónde está el lugar en el mapa, si se sabe.
+    public var punto: Punto?
     public var enlace: URL?
     /// Forma parte de una serie que se repite.
     public var repetido = false

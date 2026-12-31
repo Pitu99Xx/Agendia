@@ -23,6 +23,7 @@ struct Teclas: ViewModifier {
     private static func rueda(_ ev: NSEvent, _ modelo: Modelo) -> Bool {
         let agenda = modelo.agenda
         guard modelo.comando == nil else { return false }
+        if modelo.seccion == .hoy, modelo.detalle != nil { return false }
         if modelo.seccion == .hoy, ev.window?.attachedSheet == nil { return modelo.deslizDias.atender(ev) { modelo.pasarDia($0) } }
         guard modelo.seccion == .calendario, agenda.ficha == nil, agenda.pregunta == nil, ev.window?.attachedSheet == nil else { return false }
         return agenda.desliz.atender(ev)
@@ -36,6 +37,12 @@ struct Teclas: ViewModifier {
             if c == .buscar, ev.keyCode == 125 || ev.keyCode == 126 { modelo.mover(ev.keyCode == 125 ? 1 : -1); return true }
             guard ev.keyCode == 53 else { return false }
             modelo.cerrarComando()
+            return true
+        }
+        // Con los detalles abiertos en Hoy, las teclas son suyas; Esc los cierra.
+        if modelo.seccion == .hoy, modelo.detalle != nil {
+            guard ev.keyCode == 53 else { return false }
+            modelo.cerrarDetalle()
             return true
         }
         // Una «n» suelta crea, si no se está escribiendo.
@@ -92,11 +99,13 @@ struct Atajos: View {
     let modelo: Modelo
 
     var body: some View {
-        let agenda = modelo.agenda, enCalendario = modelo.seccion == .calendario, planifica = modelo.seccion == .hoy && modelo.planificador.activo
+        let agenda = modelo.agenda, planifica = modelo.seccion == .hoy && modelo.planificador.activo
+        // En Hoy también se cambian eventos: se deshace lo último que se ha anunciado.
+        let enCalendario = modelo.seccion == .calendario, deEvento = enCalendario || modelo.seccion == .hoy && agenda.aviso?.deshacer != nil
         Group {
             Button("Hoy") { enCalendario ? agenda.ir(a: Almanaque.hoy) : modelo.ir(aDia: .now) }.keyboardShortcut("t")
-            Button("Deshacer") { planifica ? modelo.planificador.deshacer() : enCalendario ? agenda.deshacer() : modelo.recordatorios.deshacer() }.keyboardShortcut("z")
-                .disabled(planifica ? !modelo.planificador.puedeDeshacer : enCalendario ? !agenda.puedeDeshacer || agenda.edicion != nil : !modelo.recordatorios.puedeDeshacer)
+            Button("Deshacer") { planifica ? modelo.planificador.deshacer() : deEvento ? agenda.deshacer() : modelo.recordatorios.deshacer() }.keyboardShortcut("z")
+                .disabled(planifica ? !modelo.planificador.puedeDeshacer : deEvento ? !agenda.puedeDeshacer || agenda.edicion != nil : !modelo.recordatorios.puedeDeshacer)
             Button("Crear") { modelo.abrir(.crear("")) }.keyboardShortcut("n")
             Button("Buscar") { modelo.abrir(.buscar) }.keyboardShortcut("k")
             Button("Anterior") { enCalendario ? agenda.avanzar(-1) : modelo.pasarDia(-7) }.keyboardShortcut(.leftArrow)

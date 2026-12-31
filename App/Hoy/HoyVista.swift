@@ -14,7 +14,7 @@ struct HoyVista: View {
                 VStack(alignment: .leading, spacing: 24) {
                     FechaVista(fecha: modelo.fecha, sentido: modelo.sentidoDia, libre: plan?.libre(ahora: reloj.date)).escalon(0)
                     if plan == nil, let actual = dia.ahora(reloj.date) {
-                        AhoraVista(elemento: actual, momento: reloj.date)
+                        AhoraVista(elemento: actual, momento: reloj.date).detallable(modelo, actual, .ahora)
                             .transition(.opacity.combined(with: .scale(scale: 0.97)))
                             .escalon(1)
                     }
@@ -41,9 +41,15 @@ struct HoyVista: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .overlay { VuelosVista(planificador: modelo.planificador) }
         .coordinateSpace(Planificador.espacio)
+        .overlayPreferenceValue(AnclaFicha.self) { ancla in
+            GeometryReader { g in
+                FichaCapa(ficha: { modelo.detalle }, origen: ancla.map { g[$0] }, sitio: g.size, radio: 17, izquierda: false, cerrarla: modelo.cerrarDetalle) { DetalleHoy(modelo: modelo, abierta: $0) }
+            }
+        }
         .animation(.suave, value: modelo.dia.conHora)
         .animation(.suave, value: modelo.dia.sinHora)
         .overlay(alignment: .bottom) { AvisoVista(aviso: modelo.recordatorios.aviso, deshacer: modelo.recordatorios.deshacer).padding(.bottom, 82) }
+        .overlay(alignment: .bottom) { AvisoVista(aviso: modelo.agenda.aviso, deshacer: modelo.agenda.deshacer).padding(.bottom, 82) }
         .task(id: modelo.fecha) { await modelo.cargarDia() }
     }
 
@@ -52,6 +58,33 @@ struct HoyVista: View {
         let s = Double(modelo.sentidoDia)
         return quieto ? .opacity : .asymmetric(insertion: .offset(x: x * s).combined(with: .opacity).animation(.suave.delay(0.05)),
                                                removal: .offset(x: -34 * s).combined(with: .opacity).animation(.easeOut(duration: 0.15)))
+    }
+}
+
+/// Los detalles de lo que se pulsa en Hoy: los mismos que en el calendario o en Recordatorios.
+private struct DetalleHoy: View {
+    let modelo: Modelo
+    let abierta: Bool
+    @State private var avisando = false
+
+    var body: some View {
+        if modelo.detalleDeRecordatorio {
+            if let e = modelo.recordatorioEnDetalle { DetalleCampos(modelo: modelo, e: e, avisando: $avisando, enFicha: abierta).padding(16) }
+        } else {
+            let agenda = modelo.agenda
+            FichaVista(agenda: agenda, abierta: abierta, tareas: (agenda.edicion ?? agenda.fantasma)?.bloque.flatMap { modelo.dia.tareas[$0] } ?? []) { modelo.completar($0) }
+        }
+    }
+}
+
+private extension View {
+    /// Solo lo lleva el que tiene la ficha abierta.
+    func ancla(_ m: Modelo, _ e: Elemento, _ s: Modelo.Sitio) -> some View {
+        background { if m.detalle == Modelo.clave(e, s) { Color.clear.anchorPreference(key: AnclaFicha.self, value: .bounds) { $0 } } }
+    }
+    func detallable(_ m: Modelo, _ e: Elemento, _ s: Modelo.Sitio) -> some View {
+        contentShape(.rect).onTapGesture { m.detallar(e, s) }.ancla(m, e, s)
+            .accessibilityAddTraits(.isButton).accessibilityAction { m.detallar(e, s) }
     }
 }
 
@@ -95,7 +128,7 @@ struct AhoraVista: View {
             }
             .font(.system(size: 13)).opacity(0.7)
             Text(elemento.titulo).font(.system(size: 22, weight: .semibold)).lineLimit(2)
-            Text([elemento.lugar, elemento.coleccion.nombreVisible].compactMap { $0 }.joined(separator: " · "))
+            Text([elemento.sitio?.nombre, elemento.coleccion.nombreVisible].compactMap { $0 }.joined(separator: " · "))
                 .font(.system(size: 13)).opacity(0.7).lineLimit(1)
             Capsule().fill(Color.ahoraTexto.opacity(0.22)).frame(height: 5)
                 .overlay {
@@ -150,7 +183,8 @@ struct SinHoraVista: View {
                                 }
                             }
                         }
-                        .modifier(FichaSuelta(planificador: planificador, e: e))
+                        .modifier(FichaSuelta(planificador: planificador, e: e) { modelo.detallar(e, .suelto) })
+                        .ancla(modelo, e, .suelto)
                         .contextMenu { if !si { MenuElemento(modelo: modelo, e: e) } }
                         .nace(e.id)
                         .transition(.opacity)
@@ -168,7 +202,7 @@ struct SinHoraVista: View {
                     }
                 }
             }
-            .scrollIndicators(.never)
+            .scrollIndicators(.never).scrollDisabled(modelo.detalle != nil)
             // Las fichas asoman por los lados para que el texto no se mueva de su sitio.
             .padding(.horizontal, -12)
         }
@@ -289,7 +323,7 @@ struct LineaVista: View {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: Planificador.espacio) } action: { planificador.rejilla = $0; if ancho != $0.width { ancho = $0.width } }
             .padding(.vertical, 6).padding(.horizontal, 2)
         }
-        .scrollIndicators(.never)
+        .scrollIndicators(.never).scrollDisabled(modelo.detalle != nil)
         .scrollPosition($posicion)
         .onChange(of: plan == nil) {
             // Con un día muy largo, la rejilla empieza cerca de la hora que es o, si no es hoy, a primera hora.
@@ -346,7 +380,7 @@ struct LineaVista: View {
                 Text(e.titulo).font(.system(size: 14, weight: .medium)).lineLimit(1)
                 Text("Todo el día").font(.system(size: 13)).foregroundStyle(.secondary)
             }
-            .padding(.leading, plan == nil ? 104 : Planificador.Medida.izquierda).frame(height: 18)
+            .frame(height: 18).detallable(modelo, e, .linea).padding(.leading, plan == nil ? 104 : Planificador.Medida.izquierda)
         case .parte(let p):
             HStack(spacing: 0) {
                 Text(p.nombre).font(.system(size: 14, weight: .semibold)).frame(width: 104, alignment: .leading)
@@ -429,7 +463,8 @@ struct FilaVista: View {
                 .gesture(DragGesture(minimumDistance: 4, coordinateSpace: Planificador.espacio)
                     .onChanged { planificador.arrastrar(e, $0, desde: planificador.marcos[p.id] ?? .zero, enRejilla: true) }
                     .onEnded { _ in planificador.soltar() }, isEnabled: lapiz)
-                .onTapGesture { if en { planificador.escribir(p.id) } else { abrir() } }
+                .onTapGesture { if en { planificador.escribir(p.id) } else { modelo.detallar(e, .linea) } }
+                .ancla(modelo, e, .linea)
                 .contextMenu { if en { menu(planificador) } else { MenuElemento(modelo: modelo, e: e) } }
                 .offset(x: m.minX)
             // El punto de color de la línea se estira y pasa a ser la barra de la ficha.
@@ -438,6 +473,7 @@ struct FilaVista: View {
         .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: alto, alignment: .topLeading)
         .opacity(planificador.ocultos.contains(p.id) ? 0 : planificador.arrastre?.id == p.id ? 0.25 : 1)
         .accessibilityElement(children: e.tipo == .evento && e.videollamada == nil ? .combine : .contain)
+        .accessibilityAction(named: "Ver detalles") { if !en { modelo.detallar(e, .linea) } }
     }
 
     private func reloj(_ e: Elemento) -> some View {
@@ -510,7 +546,10 @@ struct FilaVista: View {
                     .padding(.horizontal, en ? 0 : 10).frame(height: 24).background(tono.opacity(en ? 0 : 1), in: .capsule)
             }
             if !en, !p.tareas.isEmpty {
-                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).opacity(0.5).rotationEffect(.degrees(abierta ? 180 : 0)).transition(.opacity)
+                Button(action: abrir) {
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).opacity(0.5).rotationEffect(.degrees(abierta ? 180 : 0)).frame(width: 26, height: 30).contentShape(.rect)
+                }
+                .buttonStyle(.plain).padding(.horizontal, -7).accessibilityLabel(abierta ? "Ocultar tareas" : "Ver tareas").transition(.opacity)
             }
         }
     }
@@ -537,7 +576,7 @@ struct FilaVista: View {
     private func debajo(_ e: Elemento, _ en: Bool) -> String {
         if !p.tareas.isEmpty { return p.tareas.map(\.titulo).joined(separator: ", ") }
         if e.tipo == .bloque, en { return "Arrastra aquí varias tareas" }
-        return [e.coleccion.nombreVisible, e.lugar].compactMap { $0 }.joined(separator: " · ")
+        return [e.coleccion.nombreVisible, e.sitio?.nombre].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Para cambiar lo que dura.

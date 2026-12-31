@@ -8,7 +8,8 @@ struct CrearVista: View {
     @State private var tipo: Elemento.Tipo
     @State private var elegida: [Elemento.Tipo: Coleccion] = [:]
     @State private var eligiendo = false
-    @State private var lugar = ""
+    @State private var lugar: Lugar?
+    @State private var enLugar = false
     @State private var notas = ""
     /// Sin tocarlo, el que toca según lo escrito.
     @State private var aviso: Int??
@@ -112,10 +113,7 @@ struct CrearVista: View {
             } else {
                 Text("No hay ningún calendario en el que se pueda escribir.").foregroundStyle(.secondary)
             }
-            Fila("mappin.and.ellipse", "Lugar") {
-                TextField("Lugar", text: $lugar, prompt: Text(verbatim: "")).textFieldStyle(.plain).multilineTextAlignment(.trailing).onSubmit(crear)
-                    .overlay(alignment: .trailing) { if lugar.isEmpty { Text("Añadir").foregroundStyle(.secondary).allowsHitTesting(false).accessibilityHidden(true) } }
-            }
+            LugarFila(lugar: $lugar, abierta: $enLugar)
             filaAviso(p)
         } else {
             if let c = p.coleccion {

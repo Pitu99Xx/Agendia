@@ -25,6 +25,8 @@ struct Fila<Valor: View, Debajo: View, Opciones: View>: View {
     var debajo: Debajo?
     /// En lugar del icono y el nombre de la fila, el color y el nombre del calendario, con todo el ancho para ellos.
     var coleccion: Coleccion?
+    /// Lo mismo con un nombre y lo que lo explica debajo.
+    var doble: (nombre: String, detalle: String?)?
     @State private var encima = false
     @Environment(\.isEnabled) private var puede
 
@@ -53,6 +55,7 @@ struct Fila<Valor: View, Debajo: View, Opciones: View>: View {
     }
 
     func con(_ c: Coleccion) -> Self { var f = self; f.coleccion = c; return f }
+    func con(_ d: (String, String?)?) -> Self { var f = self; f.doble = d.map { (nombre: $0.0, detalle: $0.1) }; return f }
 
     private var linea: some View {
         HStack(spacing: 11) {
@@ -64,6 +67,14 @@ struct Fila<Valor: View, Debajo: View, Opciones: View>: View {
                     if !c.cuenta.isEmpty { Text(c.cuenta).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
                 }
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(titulo): \(c.nombreVisible), \(c.cuenta)")
+            } else if let d = doble {
+                Image(systemName: icono).font(.system(size: 14)).foregroundStyle(.secondary).frame(width: 18)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(d.nombre).fontWeight(.semibold).lineLimit(2)
+                    if let s = d.detalle { Text(s).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(2) }
+                }
+                .padding(.vertical, 9).fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .ignore).accessibilityLabel([titulo + ": " + d.nombre, d.detalle].compactMap { $0 }.joined(separator: ", "))
             } else {
                 Image(systemName: icono).font(.system(size: 14)).foregroundStyle(.secondary).frame(width: 18)
                 Text(titulo).foregroundStyle(.secondary).lineLimit(1).fixedSize()

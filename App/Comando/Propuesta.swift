@@ -11,7 +11,7 @@ struct Propuesta {
     var cambia = false
 
     /// `otra` elige todo el día en un evento sin hora, o lo contrario de `paraHoy` en un recordatorio sin día.
-    init(_ f: Frase, tipo: Elemento.Tipo, en c: Coleccion?, otra: Bool, paraHoy: Bool, lugar: String = "", notas: String = "", aviso: Int?? = nil) {
+    init(_ f: Frase, tipo: Elemento.Tipo, en c: Coleccion?, otra: Bool, paraHoy: Bool, lugar: Lugar? = nil, notas: String = "", aviso: Int?? = nil) {
         guard let c else { return }
         let cal = Calendar.current, ahora = Date.now, hoy = cal.startOfDay(for: ahora)
         coleccion = c
@@ -32,8 +32,7 @@ struct Propuesta {
             }
             let texto = [f.dia == nil ? nombre(dia) : nil, f.empieza != nil ? nil : otra ? "Todo el día" : "\(e.inicio!.hora) – \(e.fin!.hora)"].compactMap { $0 }
             supuesto = texto.isEmpty ? nil : texto.joined(separator: ", ")
-            let lugar = lugar.trimmingCharacters(in: .whitespaces)
-            e.lugar = lugar.isEmpty ? nil : lugar
+            e.sitio = lugar
             (e.notas, e.enlace) = Notas.separar(notas, antes: nil)
         } else {
             let sinDia = f.dia == nil && f.empieza == nil && f.ritmo == .nunca, paraHoy = paraHoy != otra
