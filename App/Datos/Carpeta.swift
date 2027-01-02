@@ -191,41 +191,41 @@ final class Carpeta {
     // MARK: Eliminar
 
     /// A la Papelera. Dice cuántos no se han podido llevar.
-    func tirar(_ nombres: [String]) async -> Int {
-        guard let url else { return nombres.count }
-        var fallan = 0
+    func tirar(_ nombres: [String]) -> Task<Int, Never> {
+        guard let url else { return Task { nombres.count } }
         tirando.formUnion(nombres)
         let t = Task { [anterior = turno] in
             await anterior?.value
             let r = await Task.detached { nombres.map { n in (n, Self.tirar(url.appending(path: n))) } }.value
             tirando.subtract(nombres)
-            guard self.url == url else { return }
+            guard self.url == url else { return 0 }
+            var fallan = 0
             for (n, x) in r { switch x { case .success(let u): tirados[n] = u; archivos?[n] = nil; case .failure: fallan += 1 } }
+            mirar()
+            return fallan
         }
-        turno = t
-        await t.value
-        mirar()
-        return fallan
+        turno = Task { _ = await t.value }
+        return t
     }
 
     /// Alguno se ha tirado, o se está tirando.
     func tirado(_ nombres: Set<String>) -> Bool { !tirando.isDisjoint(with: nombres) || tirados.keys.contains(where: nombres.contains) }
 
     /// Vuelven de la Papelera los que se necesiten otra vez. Dice cuáles no han podido.
-    func rescatar(_ nombres: Set<String>) async -> [String] {
-        guard let url else { return [] }
-        var faltan: [String] = []
+    func rescatar(_ nombres: Set<String>) -> Task<[String], Never> {
+        guard let url else { return Task { [] } }
         let t = Task { [anterior = turno] in
             await anterior?.value
             let suyos = tirados.filter { nombres.contains($0.key) }
-            guard !suyos.isEmpty, self.url == url else { return }
+            guard !suyos.isEmpty, self.url == url else { return [] }
+            var faltan: [String] = []
             let r = await Task.detached { suyos.map { n, u in (n, (try? FileManager.default.moveItem(at: u, to: url.appending(path: n))) != nil) } }.value
             for (n, si) in r { tirados[n] = nil; if !si { faltan.append(n) } }
             mirar()
+            return faltan
         }
-        turno = t
-        await t.value
-        return faltan
+        turno = Task { _ = await t.value }
+        return t
     }
 
     private nonisolated static func tirar(_ u: URL) -> Result<URL?, Error> {

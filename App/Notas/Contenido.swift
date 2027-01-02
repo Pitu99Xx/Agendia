@@ -172,13 +172,15 @@ extension Cuaderno {
 
     func tirar(_ a: [Adjunto]) {
         guard !a.isEmpty else { return }
-        Task { let n = await carpeta.tirar(a.map(\.archivo)); if n > 0 { avisar(Aviso(texto: n == 1 ? "Un archivo no se ha podido eliminar de la carpeta" : "\(n) archivos no se han podido eliminar de la carpeta")) } }
+        let t = carpeta.tirar(a.map(\.archivo))
+        Task { let n = await t.value; if n > 0 { avisar(Aviso(texto: n == 1 ? "Un archivo no se ha podido eliminar de la carpeta" : "\(n) archivos no se han podido eliminar de la carpeta")) } }
     }
     /// Lo que vuelve a la nota vuelve también a la carpeta.
     func rescatar(_ n: Nota) {
         let a = Set(n.bloques.compactMap { $0.adjunto?.archivo })
         guard carpeta.tirado(a) else { return }
-        Task { if let f = await carpeta.rescatar(a).first { avisar(Aviso(texto: "«\(f)» sigue en la Papelera: sácalo desde el Finder")) } }
+        let t = carpeta.rescatar(a)
+        Task { if let f = await t.value.first { avisar(Aviso(texto: "«\(f)» sigue en la Papelera: sácalo desde el Finder")) } }
     }
 
     func abrirArchivo(_ b: Bloque) { if let a = b.adjunto, let u = carpeta.lista(a.archivo) { NSWorkspace.shared.open(u) } else if let a = b.adjunto { carpeta.bajar(a.archivo) } }
