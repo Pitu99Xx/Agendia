@@ -179,7 +179,7 @@ private struct OpcionFila: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 11) {
-                Button(action: abrir) { Senal(p: p, o: o).frame(width: 18, height: 30).contentShape(.rect) }.buttonStyle(.plain).disabled(p.pasos).accessibilityLabel("Color de \(o.nombre)")
+                Button(action: abrir) { SenalOpcion(p: p, o: o).frame(width: 18, height: 30).contentShape(.rect) }.buttonStyle(.plain).disabled(p.pasos).accessibilityLabel("Color de \(o.nombre)")
                 TextField("Opción", text: $nombre).textFieldStyle(.plain).font(.system(size: 14, weight: .medium)).focused($dentro).onSubmit { dentro = false }
                 if encima { BotonQuitar("Eliminar la opción") { k.cambiar(base: base) { $0.cambiar(p.id) { $0.opciones.removeAll { $0.id == o.id } } } }.transition(.ficha) }
             }
@@ -233,7 +233,7 @@ private struct PanelOpciones: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(Array(salen.enumerated()), id: \.element.id) { i, o in
-                            fila(i) { Senal(p: p, o: o).frame(width: 18); Text(o.nombre).lineLimit(1) } detras: { Image(systemName: "checkmark").font(.system(size: 11.5, weight: .bold)).opacity(puestas.contains(o) ? 1 : 0) } accion: { elegir(o) }
+                            fila(i) { SenalOpcion(p: p, o: o).frame(width: 18); Text(o.nombre).lineLimit(1) } detras: { Image(systemName: "checkmark").font(.system(size: 11.5, weight: .bold)).opacity(puestas.contains(o) ? 1 : 0) } accion: { elegir(o) }
                                 .accessibilityAddTraits(puestas.contains(o) ? .isSelected : []).transition(.opacity)
                         }
                         if crear { fila(salen.count) { Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tint).frame(width: 18); Text("Crear «\(t)»").lineLimit(1) } detras: {} accion: { nueva(t) } }

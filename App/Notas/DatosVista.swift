@@ -34,7 +34,7 @@ extension Color {
 }
 
 /// La señal de una opción: su paso o su color.
-struct Senal: View {
+struct SenalOpcion: View {
     let p: Propiedad
     let o: Propiedad.Opcion
     var body: some View {
@@ -53,7 +53,7 @@ struct DatoVista: View {
     var body: some View {
         switch p.tipo {
         case .seleccion, .etiquetas:
-            HStack(spacing: 10) { ForEach(p.elegidas(d)) { o in HStack(spacing: 7) { Senal(p: p, o: o); Text(o.nombre).lineLimit(1) } } }
+            HStack(spacing: 10) { ForEach(p.elegidas(d)) { o in HStack(spacing: 7) { SenalOpcion(p: p, o: o); Text(o.nombre).lineLimit(1) } } }
         case .fecha: con("calendar", d?.dia.map { Cuaderno.fecha($0, larga: larga) } ?? "")
         case .casilla: con(d?.hecha == true ? "checkmark.square" : "square", p.nombre)
         case .enlace: con("link", Dato.corto(d?.escrito ?? ""))
@@ -104,7 +104,7 @@ struct ValorVista: View {
                     HStack(spacing: 0) {
                         if p.vacia(d) { Text("Vacío").foregroundStyle(.tertiary).opacity(enTabla && !encima ? 0 : 1) } else if enTabla { DatoVista(p: p, d: d) } else {
                             // En la página hay sitio para todas: pasan a otra línea.
-                            if p.tipo == .etiquetas { Flujo(hueco: 10) { ForEach(p.elegidas(d)) { o in HStack(spacing: 7) { Senal(p: p, o: o); Text(o.nombre) } } } } else { DatoVista(p: p, d: d, larga: true) }
+                            if p.tipo == .etiquetas { Flujo(hueco: 10) { ForEach(p.elegidas(d)) { o in HStack(spacing: 7) { SenalOpcion(p: p, o: o); Text(o.nombre) } } } } else { DatoVista(p: p, d: d, larga: true) }
                         }
                         Spacer(minLength: 0)
                     }

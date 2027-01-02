@@ -244,7 +244,7 @@ private struct TableroVista: View {
     private func columna(_ c: Base.Grupo, _ p: Propiedad) -> some View {
         VStack(alignment: .leading, spacing: Self.hueco) {
             HStack(spacing: 8) {
-                if let o = c.opcion { Senal(p: p, o: o) }
+                if let o = c.opcion { SenalOpcion(p: p, o: o) }
                 Text(c.opcion?.nombre ?? "Sin \(p.nombre.lowercased())").font(.system(size: 14, weight: .semibold)).lineLimit(1)
                 Spacer(minLength: 4)
                 Rueda("\(c.fichas.count)").font(.system(size: 13.5)).monospacedDigit().foregroundStyle(.secondary)
@@ -295,7 +295,7 @@ private struct TableroVista: View {
         if a.a != arrastre?.a || a.i != arrastre?.i { Toque.dia(); withAnimation(.vivo) { arrastre?.a = a.a; arrastre?.i = a.i } }
     }
     private func lejos(_ c: UUID, _ x: Double) -> Double { caja.columnas[c].map { x < $0.minX ? $0.minX - x : max(0, x - $0.maxX) } ?? .infinity }
-    private func alto(_ c: UUID, _ f: UUID) -> Double { caja.tarjetas[clave(c, f)]?.height ?? 80 }
+    private func alto(_ c: UUID, _ f: UUID) -> Double { Double(caja.tarjetas[clave(c, f)]?.height ?? 80) }
     private func arriba(_ c: UUID) -> Double { (caja.columnas[c]?.minY ?? 0) + 10 + Self.cima - 2 }
 
     /// Entre qué dos cae. Se cuenta con las alturas, y no con dónde están: mientras se apartan, eso cambia.
@@ -689,7 +689,7 @@ private struct Chapa: View {
         // El color de su etiqueta dice más que su estado.
         let c = b.propiedades.first { $0.tipo.conOpciones && !$0.pasos && !$0.elegidas(f.datos[$0.id]).isEmpty } ?? b.agrupables.first { !$0.elegidas(f.datos[$0.id]).isEmpty }
         HStack(spacing: 6) {
-            if let c, let o = c.elegidas(f.datos[c.id]).first { if c.pasos { Paso(avance: c.avance(o)).scaleEffect(0.78).frame(width: 11) } else { Senal(p: c, o: o) } }
+            if let c, let o = c.elegidas(f.datos[c.id]).first { if c.pasos { Paso(avance: c.avance(o)).scaleEffect(0.78).frame(width: 11) } else { SenalOpcion(p: c, o: o) } }
             Text(f.nombre).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).foregroundStyle(f.titulo.isEmpty ? .secondary : .primary)
         }
         .padding(.horizontal, 8).frame(minHeight: 25)
