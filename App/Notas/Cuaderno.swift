@@ -194,7 +194,7 @@ final class Cuaderno {
         guardarYa()
         if sinEstrenar(p), !paginas.lista.contains(where: { $0.id == p.id }) { ultima = p }
         nueva = nil; insercion = nil; vinculando = false; menuTabla = nil; panelBase = nil; elegidos = []; busca = nil
-        pagina = nil
+        pagina = nil; activo = nil
     }
 
     func cerrar(guardando: Bool = true) {

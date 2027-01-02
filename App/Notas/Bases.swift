@@ -64,11 +64,14 @@ extension Cuaderno {
     }
     /// Sin `inicio`, en blanco.
     func empezar(_ inicio: Base.Inicio?) {
+        // El título pasa a otro sitio: el de antes se suelta ahora, que luego ya no estará para decirlo.
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        salir(.titulo)
         cambiar(.suave) { n in
             n.base = inicio?.base ?? Base(empezada: true)
             if n.titulo.isEmpty, let inicio { n.titulo = inicio.nombre }
         }
-        if inicio == nil { pedir(.titulo) } else { NSApp.keyWindow?.makeFirstResponder(nil) }
+        if inicio == nil { pedir(.titulo) }
     }
 
     // MARK: Propiedades
