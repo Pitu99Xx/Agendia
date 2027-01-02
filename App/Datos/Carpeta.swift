@@ -194,7 +194,7 @@ final class Carpeta {
     func tirar(_ nombres: [String]) -> Task<Int, Never> {
         guard let url else { return Task { nombres.count } }
         tirando.formUnion(nombres)
-        let t = Task { [anterior = turno] in
+        let t = Task { [anterior = turno] () -> Int in
             await anterior?.value
             let r = await Task.detached { nombres.map { n in (n, Self.tirar(url.appending(path: n))) } }.value
             tirando.subtract(nombres)
@@ -213,8 +213,8 @@ final class Carpeta {
 
     /// Vuelven de la Papelera los que se necesiten otra vez. Dice cuáles no han podido.
     func rescatar(_ nombres: Set<String>) -> Task<[String], Never> {
-        guard let url else { return Task { [] } }
-        let t = Task { [anterior = turno] in
+        guard let url else { return Task { [String]() } }
+        let t = Task { [anterior = turno] () -> [String] in
             await anterior?.value
             let suyos = tirados.filter { nombres.contains($0.key) }
             guard !suyos.isEmpty, self.url == url else { return [] }

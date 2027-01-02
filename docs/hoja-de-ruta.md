@@ -97,7 +97,7 @@ Páginas al estilo de Notion que pueden ir sueltas o vinculadas a un evento o a 
 | Relaciones entre bases, fórmulas, importar desde Notion | Después, si las echas en falta |
 | Edición simultánea entre varias personas | Solo si algún día se distribuye |
 
-**Imágenes y archivos: en una carpeta de iCloud Drive** que se elige una vez. Se guarda una copia de cada archivo; el texto sigue en Firebase. Al borrar una nota, sus archivos se quedan en la carpeta. Se descartó Firebase para los archivos porque [exige su plan de pago por uso](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024), con tarjeta. Dibujado en la página «Fase 5» de los [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD).
+**Imágenes y archivos: en una carpeta de iCloud Drive** que se elige una vez. Se guarda una copia de cada archivo; el texto sigue en Firebase. Al borrar una imagen, un archivo o una nota que los tenga, se pregunta si se borran también de la carpeta; si dices que sí, van a la Papelera. No se pregunta por los que usa otra nota. Se descartó Firebase para los archivos porque [exige su plan de pago por uso](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024), con tarjeta. Dibujado en la página «Fase 5» de los [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD).
 
 ## Propuestas tras ver Anchor y Finalist
 
@@ -173,7 +173,7 @@ Crear, renombrar, cambiar de color y borrar listas (con «+» y clic derecho en 
 La parte más grande después del calendario, por eso va en tres entregas:
 
 - **5.1 Páginas:** editor por bloques, subpáginas, búsqueda y vínculos con eventos y recordatorios.
-- **5.2 Contenido:** tablas, plantillas, imágenes y archivos. **Programada en la 1.2, por revisar.**
+- **5.2 Contenido:** tablas, plantillas, imágenes y archivos. **Terminada en la 1.2.**
 - **5.3 Bases de datos:** propiedades, filtros y vistas de tablero, tabla, lista y calendario.
 
 **Se cierra cuando** preparas una reunión real desde su evento sin abrir otra app de notas.
