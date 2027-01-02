@@ -181,6 +181,8 @@ private struct PaginaCapa: View {
                 .allowsHitTesting(abierta && !tapada).accessibilityHidden(tapada)
             }
         }
+        // Si se vuelve a la base antes de que se haya puesto debajo, se pone ya.
+        .onChange(of: tapada) { if !tapada, let m = mia, visto != m, !deFicha, k.ultima?.id == m, k.previa?.madre == m { turno += 1; poner(m) } }
         .onChange(of: mia, initial: true) { _, id in if let id { abrir(id) } else { cerrar() } }
     }
 
@@ -205,7 +207,7 @@ private struct PaginaCapa: View {
             let este = turno
             Task {
                 try? await Task.sleep(for: .milliseconds(650))
-                if turno == este { sinAnimar { visto = id; desde = nil; abierta = true; dentro = true; apagada = false; llegado = true } }
+                if turno == este { poner(id) }
             }
             return
         }
@@ -225,9 +227,14 @@ private struct PaginaCapa: View {
         }
     }
 
+    /// Abierta del todo, sin movimiento: una ficha la tapa.
+    private func poner(_ id: UUID) { sinAnimar { visto = id; desde = nil; abierta = true; dentro = true; apagada = false; llegado = true } }
+
     private func cerrar() {
-        guard let v = visto else { return }
         turno += 1
+        guard let v = visto else { return }
+        // Desde una ficha a la portada: su base no se ha visto, así que tampoco se va.
+        if !deFicha, k.ultima?.id != v, k.ultima?.madre == v { return sinAnimar { visto = nil; abierta = false; dentro = false } }
         let este = turno
         NSApp.keyWindow?.makeFirstResponder(nil)
         // Vuelve a donde esté ahora su tarjeta, si se ve.
