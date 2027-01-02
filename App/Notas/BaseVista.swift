@@ -251,20 +251,25 @@ private struct TableroVista: View {
                 Rueda("\(c.fichas.count)").font(.system(size: 13.5)).monospacedDigit().foregroundStyle(.secondary)
             }
             .padding(.horizontal, 7).frame(height: Self.cima - Self.hueco - 2).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-            ForEach(c.fichas) { f in
-                let esta = arrastre?.ficha.id == f.id && arrastre?.a == c.id
-                TarjetaFicha(b: b, f: f, menos: p.id).opacity(esta ? 0 : 1)
-                    .background { if esta { RoundedRectangle(cornerRadius: 17).fill(Color.marca.opacity(0.7)) } }
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { caja.tarjetas[clave(c.id, f.id)] = $0 }
-                    .hueco(k, f.id, dx: 15, dy: 13, letra: 15).abreFicha(k, f)
-                    .transition(arrastre == nil ? .scale(scale: 0.92).combined(with: .opacity) : .identity)
-            }
+            // Una columna muy larga solo monta lo que se ve.
+            if c.fichas.count > 40 { LazyVStack(spacing: Self.hueco) { tarjetas(c, p) } } else { tarjetas(c, p) }
             NuevaFicha { k.crearFicha(en: n.id, opcion: c.id, desde: $0) }
         }
         .padding(10)
         .frame(minHeight: 420, alignment: .top)
         .background(Color.marca.opacity(arrastre?.a == c.id && arrastre?.suelto == false ? 0.75 : 0.45 * (luz == .dark ? 0.45 : 1)), in: .rect(cornerRadius: 24))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { caja.columnas[c.id] = $0 }
+    }
+
+    private func tarjetas(_ c: Base.Grupo, _ p: Propiedad) -> some View {
+        ForEach(c.fichas) { f in
+            let esta = arrastre?.ficha.id == f.id && arrastre?.a == c.id
+            TarjetaFicha(b: b, f: f, menos: p.id).opacity(esta ? 0 : 1)
+                .background { if esta { RoundedRectangle(cornerRadius: 17).fill(Color.marca.opacity(0.7)) } }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { caja.tarjetas[clave(c.id, f.id)] = $0 }
+                .hueco(k, f.id, dx: 15, dy: 13, letra: 15).abreFicha(k, f)
+                .transition(arrastre == nil ? .scale(scale: 0.92).combined(with: .opacity) : .identity)
+        }
     }
 
     /// Mientras se arrastra, la ficha ya está en su hueco nuevo.
