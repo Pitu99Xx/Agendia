@@ -160,6 +160,20 @@ struct PreguntaCarpeta: View {
     }
 }
 
+/// Al borrar lo que tiene archivos: si se van también de la carpeta.
+struct PreguntaArchivos: ViewModifier {
+    let k: Cuaderno
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(k.preguntaBorrar?.titulo ?? "", isPresented: Binding(get: { k.preguntaBorrar != nil }, set: { if !$0 { k.preguntaBorrar = nil } }), presenting: k.preguntaBorrar) { p in
+                Button(p.todo, role: .destructive) { p.hacer(p.archivos) }
+                Button(p.solo) { p.hacer([]) }
+                Button("Cancelar", role: .cancel) {}
+            } message: { Text($0.detalle) }
+    }
+}
+
 /// Lo que se ofrece en una página sin estrenar.
 struct PlantillasVista: View {
     let k: Cuaderno

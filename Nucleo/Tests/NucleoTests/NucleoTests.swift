@@ -738,6 +738,14 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         #expect(dice(b) == ["separador:", "texto:a", "archivo:", "texto:"])
     }
 
+    @Test func archivosQueSobran() {
+        let b = { (n: String) in Bloque(.archivo, adjunto: Adjunto(archivo: n)) }
+        let quedan = [Nota(titulo: "Otra", bloques: [b("comun.pdf")]), Nota(titulo: "Plantilla", bloques: [Bloque()], plantilla: true)]
+        // Lo que usa otra nota no sobra, y lo repetido cuenta una vez.
+        #expect(Adjunto.sobran([b("a.pdf"), Bloque(.texto, "x"), b("comun.pdf"), b("a.pdf"), b("b.png")], quedan: quedan).map(\.archivo) == ["a.pdf", "b.png"])
+        #expect(Adjunto.sobran([Bloque()], quedan: []).isEmpty)
+    }
+
     @Test func adjuntos() {
         let hay: Set = ["Acta.pdf", "Acta 2.pdf", "sin"]
         #expect(Adjunto.libre("Acta.pdf", hay.contains) == "Acta 3.pdf" && Adjunto.libre("sin", hay.contains) == "sin 2" && Adjunto.libre("a/b:c.txt", hay.contains) == "a-b-c.txt" && Adjunto.libre(" . ", hay.contains) == "Archivo")

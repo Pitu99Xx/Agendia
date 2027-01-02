@@ -98,7 +98,7 @@ private extension Teclas {
         if m == .command {
             switch ev.charactersIgnoringModifiers {
             case "c": k.copiar()
-            case "x": k.copiar(); k.eliminarElegidos()
+            case "x": k.copiar(); k.eliminarElegidos(cortando: true)
             case "a": k.elegirTodo()
             case "v": k.pegarDetras()
             default: return nil

@@ -72,7 +72,7 @@ struct BloqueVista: View {
         Button("Bajar") { k.mover([b.id], 1) }
         Button("Duplicar") { k.duplicar(bloque: b.id) }
         Divider()
-        Button("Eliminar", role: .destructive) { k.quitar(b.id) }
+        Button("Eliminar", role: .destructive) { k.quitar([b.id]) }
     }
 
     // MARK: Medidas

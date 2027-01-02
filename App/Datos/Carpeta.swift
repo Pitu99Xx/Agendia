@@ -17,6 +17,11 @@ final class Carpeta {
     @ObservationIgnored private var mirando = false
     @ObservationIgnored private var otraVez = false
     @ObservationIgnored private let vistas = NSCache<NSString, NSImage>()
+    /// Lo que se ha llevado a la Papelera desde que se abrió la app, por si se deshace.
+    @ObservationIgnored private var tirados: [String: URL] = [:]
+    @ObservationIgnored private var tirando: Set<String> = []
+    /// Tirar y devolver van en orden: se puede deshacer antes de que se haya terminado de tirar.
+    @ObservationIgnored private var turno: Task<Void, Never>?
     private static let clave = "carpetaDeArchivos"
 
     init() {
@@ -29,6 +34,7 @@ final class Carpeta {
 
     var nombre: String { url.map { FileManager.default.displayName(atPath: $0.path) } ?? "" }
     func ruta(_ archivo: String) -> URL? { url?.appending(path: archivo, directoryHint: .notDirectory) }
+    var enNube: Bool { url.map { u in Self.nube.map { u.standardizedFileURL.path.hasPrefix($0.standardizedFileURL.path) } ?? false } ?? false }
     /// Está, y se puede abrir ya.
     func lista(_ archivo: String) -> URL? { archivos?[archivo]?.estado == .esta ? ruta(archivo) : nil }
 
@@ -62,7 +68,7 @@ final class Carpeta {
 
     func usar(_ u: URL) {
         _ = u.startAccessingSecurityScopedResource()
-        url = u; archivos = nil; vistas.removeAllObjects()
+        url = u; archivos = nil; tirados = [:]; vistas.removeAllObjects()
         mirar()
     }
 
@@ -127,12 +133,12 @@ final class Carpeta {
     /// Copia el archivo a la carpeta. El original se queda donde estaba.
     func guardar(_ origen: URL) async throws -> Adjunto {
         guard let url else { throw CocoaError(.fileNoSuchFile) }
-        let r = try await Task.detached {
+        let r = try await Task.detached { [idos = tirando.union(tirados.keys)] in
             // Si ya está dentro, no hace falta otra copia.
             if origen.deletingLastPathComponent().standardizedFileURL == url.standardizedFileURL { return Self.adjunto(origen) }
             let si = origen.startAccessingSecurityScopedResource()
             defer { if si { origen.stopAccessingSecurityScopedResource() } }
-            let b = url.appending(path: Adjunto.libre(origen.lastPathComponent) { FileManager.default.fileExists(atPath: url.appending(path: $0).path) })
+            let b = url.appending(path: Adjunto.libre(origen.lastPathComponent) { idos.contains($0) || FileManager.default.fileExists(atPath: url.appending(path: $0).path) })
             try Self.copiar(origen, b)
             return Self.adjunto(b)
         }.value
@@ -143,8 +149,8 @@ final class Carpeta {
     /// Lo que se pega sin que sea un archivo, como una captura.
     func guardar(_ d: Data, nombre: String) async throws -> Adjunto {
         guard let url else { throw CocoaError(.fileNoSuchFile) }
-        let r = try await Task.detached {
-            let b = url.appending(path: Adjunto.libre(nombre) { FileManager.default.fileExists(atPath: url.appending(path: $0).path) })
+        let r = try await Task.detached { [idos = tirando.union(tirados.keys)] in
+            let b = url.appending(path: Adjunto.libre(nombre) { idos.contains($0) || FileManager.default.fileExists(atPath: url.appending(path: $0).path) })
             try Self.coordinar(b) { try d.write(to: $0) }
             return Self.adjunto(b)
         }.value
@@ -180,6 +186,56 @@ final class Carpeta {
         a.ancho = girada ? h : w; a.alto = girada ? w : h
         if a.ancho <= 400 { a.tamano = .pequena }
         return a
+    }
+
+    // MARK: Eliminar
+
+    /// A la Papelera. Dice cuántos no se han podido llevar.
+    func tirar(_ nombres: [String]) async -> Int {
+        guard let url else { return nombres.count }
+        var fallan = 0
+        tirando.formUnion(nombres)
+        let t = Task { [anterior = turno] in
+            await anterior?.value
+            let r = await Task.detached { nombres.map { n in (n, Self.tirar(url.appending(path: n))) } }.value
+            tirando.subtract(nombres)
+            guard self.url == url else { return }
+            for (n, x) in r { switch x { case .success(let u): tirados[n] = u; archivos?[n] = nil; case .failure: fallan += 1 } }
+        }
+        turno = t
+        await t.value
+        mirar()
+        return fallan
+    }
+
+    /// Alguno se ha tirado, o se está tirando.
+    func tirado(_ nombres: Set<String>) -> Bool { !tirando.isDisjoint(with: nombres) || tirados.keys.contains(where: nombres.contains) }
+
+    /// Vuelven de la Papelera los que se necesiten otra vez. Dice cuáles no han podido.
+    func rescatar(_ nombres: Set<String>) async -> [String] {
+        guard let url else { return [] }
+        var faltan: [String] = []
+        let t = Task { [anterior = turno] in
+            await anterior?.value
+            let suyos = tirados.filter { nombres.contains($0.key) }
+            guard !suyos.isEmpty, self.url == url else { return }
+            let r = await Task.detached { suyos.map { n, u in (n, (try? FileManager.default.moveItem(at: u, to: url.appending(path: n))) != nil) } }.value
+            for (n, si) in r { tirados[n] = nil; if !si { faltan.append(n) } }
+            mirar()
+        }
+        turno = t
+        await t.value
+        return faltan
+    }
+
+    private nonisolated static func tirar(_ u: URL) -> Result<URL?, Error> {
+        var e: NSError?, r: Result<URL?, Error> = .success(nil)
+        NSFileCoordinator().coordinate(writingItemAt: u, options: .forDeleting, error: &e) { x in
+            guard FileManager.default.fileExists(atPath: x.path) else { return }
+            var va: NSURL?
+            do { try FileManager.default.trashItem(at: x, resultingItemURL: &va); r = .success(va as URL?) } catch { r = .failure(error) }
+        }
+        return e.map { .failure($0) } ?? r
     }
 
     // MARK: Ver

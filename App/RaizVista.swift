@@ -50,6 +50,7 @@ struct DentroVista: View {
         .overlay { ComandoCapa(modelo: modelo) }
         .overlay { PreguntaCarpeta(k: modelo.cuaderno) }
         .modifier(PreguntaAgenda(agenda: modelo.agenda))
+        .modifier(PreguntaArchivos(k: modelo.cuaderno))
         .environment(modelo.nacimiento)
         .modifier(Teclas(modelo: modelo))
         .background { Atajos(modelo: modelo) }

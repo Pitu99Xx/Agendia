@@ -192,6 +192,12 @@ public struct Adjunto: Codable, Hashable, Sendable {
         return (a, a * r)
     }
 
+    /// Los archivos de `quitados` que no usa ninguna de las notas que quedan, sin repetir.
+    public static func sobran(_ quitados: [Bloque], quedan: [Nota]) -> [Adjunto] {
+        var vistos = Set(quedan.flatMap { $0.bloques.compactMap { $0.adjunto?.archivo } })
+        return quitados.compactMap(\.adjunto).filter { vistos.insert($0.archivo).inserted }
+    }
+
     /// El nombre libre más parecido: «Acta.pdf», «Acta 2.pdf»…
     public static func libre(_ nombre: String, _ ocupado: (String) -> Bool) -> String {
         var limpio = nombre.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").trimmingCharacters(in: .whitespacesAndNewlines)

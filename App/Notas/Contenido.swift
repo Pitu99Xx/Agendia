@@ -132,6 +132,55 @@ extension Cuaderno {
         if case .en = d, let b = pagina?.bloques, let i = b.lastIndex(where: { x in nuevos.contains { $0.id == x.id } }), b.indices.contains(i + 1), b[i + 1].clase.escribe { pedir(.bloque(b[i + 1].id), .principio) }
     }
 
+    // MARK: Borrarlos también de la carpeta
+
+    struct PreguntaBorrar {
+        var titulo: String, detalle: String, todo: String, solo: String
+        var archivos: [Adjunto]
+        /// Con los archivos que se borran de la carpeta.
+        var hacer: ([Adjunto]) -> Void
+    }
+
+    /// Si con esto se van archivos que no usa nadie más, antes se pregunta qué hacer con ellos.
+    func preguntar(_ quitados: [Bloque], quedan: [Nota], nota: String? = nil, _ hacer: @escaping ([Adjunto]) -> Void) {
+        let a = carpeta.url == nil ? [] : Adjunto.sobran(quitados, quedan: quedan).filter { x in carpeta.archivos.map { $0[x.archivo] != nil } ?? true }
+        guard let x = a.first else { return hacer([]) }
+        let donde = carpeta.enNube ? "iCloud Drive" : "la carpeta «\(carpeta.nombre)»"
+        let peso = Int64(a.reduce(0) { $0 + (carpeta.archivos?[$1.archivo]?.bytes ?? $1.bytes) }).formatted(.byteCount(style: .file))
+        let titulo = if let nota { "¿Eliminar «\(nota)»?" } else if quitados.count > 1 { "¿Eliminar lo elegido?" } else { x.ancho > 0 ? "¿Eliminar la imagen?" : "¿Eliminar el archivo?" }
+        let detalle = a.count == 1 ? "«\(x.archivo)» ocupa \(peso) en \(donde) y no se usa en ninguna otra nota." : "Sus \(a.count) archivos ocupan \(peso) en \(donde) y no se usan en ninguna otra nota."
+        preguntaBorrar = PreguntaBorrar(titulo: titulo, detalle: detalle + (a.count == 1 ? " Si lo eliminas, irá a la Papelera." : " Si los eliminas, irán a la Papelera."),
+                                        todo: "Eliminar también de \(donde)", solo: nota == nil ? "Solo de la nota" : "Solo la nota", archivos: a, hacer: hacer)
+    }
+
+    func quitar(_ ids: Set<UUID>) {
+        guard var p = pagina else { return }
+        let fuera = p.bloques.filter { ids.contains($0.id) }
+        p.bloques.removeAll { ids.contains($0.id) }
+        preguntar(fuera, quedan: (lista + plantillas).filter { $0.id != p.id } + [p]) { [self] a in
+            guard pagina?.id == p.id else { return }
+            let n = min(atras.count, 199)
+            eliminar(bloques: ids)
+            guard !a.isEmpty else { return }
+            avisar(Aviso(texto: a.count == 1 ? "«\(a[0].archivo)» está en la Papelera" : "\(a.count) archivos están en la Papelera", deshacer: { [self] in
+                guard pagina?.id == p.id else { return }
+                while atras.count > n { deshacer() }
+            }))
+            tirar(a)
+        }
+    }
+
+    func tirar(_ a: [Adjunto]) {
+        guard !a.isEmpty else { return }
+        Task { let n = await carpeta.tirar(a.map(\.archivo)); if n > 0 { avisar(Aviso(texto: n == 1 ? "Un archivo no se ha podido eliminar de la carpeta" : "\(n) archivos no se han podido eliminar de la carpeta")) } }
+    }
+    /// Lo que vuelve a la nota vuelve también a la carpeta.
+    func rescatar(_ n: Nota) {
+        let a = Set(n.bloques.compactMap { $0.adjunto?.archivo })
+        guard carpeta.tirado(a) else { return }
+        Task { if let f = await carpeta.rescatar(a).first { avisar(Aviso(texto: "«\(f)» sigue en la Papelera: sácalo desde el Finder")) } }
+    }
+
     func abrirArchivo(_ b: Bloque) { if let a = b.adjunto, let u = carpeta.lista(a.archivo) { NSWorkspace.shared.open(u) } else if let a = b.adjunto { carpeta.bajar(a.archivo) } }
     func ensenarEnFinder(_ a: Adjunto) { if let u = carpeta.ruta(a.archivo) { NSWorkspace.shared.activateFileViewerSelecting([u]) } }
     /// La barra espaciadora, con un archivo elegido.

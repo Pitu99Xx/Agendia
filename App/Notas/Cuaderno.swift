@@ -69,6 +69,8 @@ final class Cuaderno {
 
     /// El menú de una fila o de una columna.
     var menuTabla: MenuTabla?
+    /// Si lo que se borra de la nota se borra también de la carpeta.
+    var preguntaBorrar: PreguntaBorrar?
     /// Hace falta la carpeta y no se ha elegido.
     var preguntaCarpeta = false
     /// Lo que se hará en cuanto la haya.
@@ -240,11 +242,17 @@ final class Cuaderno {
         guard let n = nota(id) else { return }
         guardarYa()
         let ids = Rama.descendencia(id, en: lista), suyas = paginas.lista.filter { ids.contains($0.id) }
+        preguntar(suyas.flatMap(\.bloques), quedan: (lista + plantillas).filter { !ids.contains($0.id) }, nota: n.nombre) { [self] in eliminar(n, suyas, archivos: $0) }
+    }
+
+    private func eliminar(_ n: Nota, _ suyas: [Nota], archivos: [Adjunto]) {
+        let ids = Set(suyas.map(\.id) + [n.id])
         if let p = pagina, ids.contains(p.id) { cerrar(guardando: false) }
         suyas.forEach { paginas.borrar($0) }
         guard !suyas.isEmpty else { return }
         let m = suyas.count - 1
-        avisar(Aviso(texto: m == 0 ? "«\(n.nombre)» eliminada" : "«\(n.nombre)» eliminada, con \(m) \(m == 1 ? "subpágina" : "subpáginas")", deshacer: { [self] in suyas.forEach { paginas.guardar($0) } }))
+        avisar(Aviso(texto: m == 0 ? "«\(n.nombre)» eliminada" : "«\(n.nombre)» eliminada, con \(m) \(m == 1 ? "subpágina" : "subpáginas")", deshacer: { [self] in suyas.forEach { paginas.guardar($0); rescatar($0) } }))
+        tirar(archivos)
     }
 
     func duplicar(_ id: UUID) {
@@ -290,6 +298,7 @@ final class Cuaderno {
         if n.bloques.isEmpty { n.bloques = [Bloque()] }
         n.cambiada = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded())
         withAnimation(curva) { pagina = n; ultima = n; if campo == nil || campo == .titulo { componer() } }
+        if campo == nil { rescatar(n) }
         guardarLuego()
     }
 
@@ -305,6 +314,7 @@ final class Cuaderno {
         n.plegada = p.plegada; n.madre = p.madre
         n.cambiada = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded())
         withAnimation(.vivo) { pagina = n; ultima = n; componer() }
+        rescatar(n)
         if let f = x.foco { pedir(f.campo, f.punto) }
         guardarLuego()
     }
@@ -483,9 +493,13 @@ final class Cuaderno {
         elegir([id]); moverEleccion(n, alargando: true)
     }
 
-    func eliminarElegidos() {
-        guard let b = pagina?.bloques, let i = b.firstIndex(where: { elegidos.contains($0.id) }) else { return }
+    /// Lo que se corta es para pegarlo en otro sitio: no se pregunta por sus archivos.
+    func eliminarElegidos(cortando: Bool = false) {
         let ids = elegidos
+        if cortando { eliminar(bloques: ids) } else { quitar(ids) }
+    }
+    func eliminar(bloques ids: Set<UUID>) {
+        guard let b = pagina?.bloques, let i = b.firstIndex(where: { ids.contains($0.id) }) else { return }
         cambiar { $0.bloques.removeAll { ids.contains($0.id) } }
         elegidos = []
         if let q = pagina?.bloques { let j = min(max(i - 1, 0), q.count - 1); if q[j].clase.escribe { pedir(.bloque(q[j].id)) } }
@@ -506,7 +520,6 @@ final class Cuaderno {
     }
 
     func mover(_ ids: Set<UUID>, _ n: Int) { cambiar { $0.mover(ids, n) } }
-    func quitar(_ id: UUID) { cambiar { $0.bloques.removeAll { $0.id == id } } }
     func convertir(_ id: UUID, en c: Bloque.Clase) {
         cambiar { n in if let i = n.bloques.firstIndex(where: { $0.id == id }) { n.bloques[i].clase = c; if !c.anida { n.bloques[i].nivel = 0 }; n.bloques[i].hecha = false } }
     }
@@ -716,6 +729,7 @@ final class Cuaderno {
 
     /// De dentro hacia fuera: el menú, el texto, lo elegido y la página.
     func escapar() {
+        if preguntaBorrar != nil { preguntaBorrar = nil; return }
         if preguntaCarpeta { return responderCarpeta(false) }
         if menuTabla != nil { return cerrarMenuTabla() }
         if insercion != nil { if insercion?.paso != .menu, let b = insercion?.bloque { pedir(.bloque(b)) }; return cerrarBarra() }
