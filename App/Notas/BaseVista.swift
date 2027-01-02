@@ -193,6 +193,7 @@ private struct TableroVista: View {
     let b: Base
     let fichas: [Nota]
     let ancho: Double
+    @Environment(\.colorScheme) private var luz
     @State private var arrastre: Arrastre?
     @State private var caja = Caja()
 
@@ -262,7 +263,7 @@ private struct TableroVista: View {
         }
         .padding(10)
         .frame(minHeight: 420, alignment: .top)
-        .background(Color.marca.opacity(arrastre?.a == c.id && arrastre?.suelto == false ? 0.75 : 0.45), in: .rect(cornerRadius: 24))
+        .background(Color.marca.opacity(arrastre?.a == c.id && arrastre?.suelto == false ? 0.75 : 0.45 * (luz == .dark ? 0.45 : 1)), in: .rect(cornerRadius: 24))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { caja.columnas[c.id] = $0 }
     }
 

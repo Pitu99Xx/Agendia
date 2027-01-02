@@ -174,7 +174,7 @@ La parte más grande después del calendario, por eso va en tres entregas:
 
 - **5.1 Páginas:** editor por bloques, subpáginas, búsqueda y vínculos con eventos y recordatorios.
 - **5.2 Contenido:** tablas, plantillas, imágenes y archivos. **Terminada en la 1.2.**
-- **5.3 Bases de datos:** propiedades, filtros y vistas de tablero, tabla, lista y calendario. Dibujada en la página «Fase 5.3» de los bocetos, pendiente de aprobar. Cada ficha es una página de Notas con sus propiedades arriba.
+- **5.3 Bases de datos:** propiedades, filtros y vistas de tablero, tabla, lista y calendario. Cada ficha es una página de Notas con sus propiedades arriba. Programada en la 1.3, a falta de revisarla en el Mac.
 
 **Se cierra cuando** preparas una reunión real desde su evento sin abrir otra app de notas.
 
