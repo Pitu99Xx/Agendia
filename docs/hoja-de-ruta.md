@@ -128,6 +128,22 @@ Páginas al estilo de Notion que pueden ir sueltas o vinculadas a un evento o a 
 - **Muesca:** Apple no ofrece una forma oficial de usarla. Se hace con una ventana propia pegada a ella, así que se prueba antes de prometerla. Se enciende en Ajustes → Concentración; apagada, no ocupa la muesca (la puede usar otra app) y la cuenta atrás queda en la barra de menús.
 - **Periodos del año:** se guardan en Firebase; no aparecen en Calendario.
 
+## Propuestas tras ver Woday
+
+**Pendientes de que las valores.** Dibujadas en la página «Propuestas 2» de los [bocetos](https://claude.ai/artifact/LYQzDEY82M3D1LXtLYRByD). Las tres primeras las has pedido tú.
+
+| Boceto | Qué añade | Situación |
+|---|---|---|
+| 1 y 2 · Todo en el calendario | Recordatorios y fichas con fecha junto a los eventos; se completan, se mueven y se abren desde ahí. Se elige qué se ve | Pedida |
+| 3 · Crear arrastrando | Al soltar se elige Evento o Recordatorio; con ⌥ sale ya como recordatorio | Pedida |
+| 6 · Ajustes | Cuenta, General, Calendario, Recordatorios, Notas y Avisos. La concentración se añade en la fase 6 | Pedida |
+| 4 · Días a la vista y «Por planificar» | De 2 a 7 días, con o sin fin de semana; lo atrasado y lo que no tiene fecha, al lado, para arrastrarlo | Propuesta |
+| 5 · Agenda | Quinta vista del calendario: los próximos días en una lista, con todo junto | Propuesta |
+| 7 · Añadir varias cosas a la vez | En la entrada rápida, cada línea es una cosa y se ve en qué hueco del día cae | Propuesta |
+| 8 · Notas con icono y apartados que se pliegan | Un icono por página y un bloque que se abre y se cierra | Propuesta |
+
+**Lo que conviene saber:** Recordatorios no guarda duraciones. Si arrastras dos horas, la hora de inicio va al recordatorio y la duración se queda en Agendia; en el iPhone se verá solo la hora.
+
 ## Fases
 
 ### Fase 0 · Diseño (sin código)
@@ -174,9 +190,15 @@ La parte más grande después del calendario, por eso va en tres entregas:
 
 - **5.1 Páginas:** editor por bloques, subpáginas, búsqueda y vínculos con eventos y recordatorios.
 - **5.2 Contenido:** tablas, plantillas, imágenes y archivos. **Terminada en la 1.2.**
-- **5.3 Bases de datos:** propiedades, filtros y vistas de tablero, tabla, lista y calendario. Cada ficha es una página de Notas con sus propiedades arriba. Programada en la 1.3, a falta de revisarla en el Mac.
+- **5.3 Bases de datos:** propiedades, filtros y vistas de tablero, tabla, lista y calendario. Cada ficha es una página de Notas con sus propiedades arriba. **Terminada en la 1.3.**
 
 **Se cierra cuando** preparas una reunión real desde su evento sin abrir otra app de notas.
+
+### Fase 5.4 · Calendario completo y Ajustes
+
+Recordatorios y fichas en el calendario, crear recordatorios arrastrando y la sección de Ajustes, más lo que apruebes de las propuestas tras ver Woday. Va antes de la fase 6 porque la concentración necesita un sitio en Ajustes.
+
+**Se cierra cuando** el calendario enseña todo lo que tiene fecha y cerrar sesión ya no es lo único que se puede ajustar.
 
 ### Fase 6 · Funciones propias
 
