@@ -9,35 +9,37 @@ struct BarraLateral: View {
 
     var body: some View {
         let enCalendario = modelo.seccion == .calendario
-        ScrollView {
-            VStack(alignment: .leading, spacing: Self.separacion) {
-                VStack(spacing: Self.hueco) { ForEach(Seccion.allCases) { boton($0) } }
-                if enCalendario {
-                    CalendariosLista(agenda: modelo.agenda).transition(.identity)
-                } else if modelo.seccion == .notas {
-                    NotasBarra(modelo: modelo).transition(.identity)
-                } else {
-                    ListasBarra(modelo: modelo, edicion: $edicion).transition(.identity)
-                    EtiquetasBarra(modelo: modelo)
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Self.separacion) {
+                    VStack(spacing: Self.hueco) { ForEach(Seccion.allCases) { boton($0) } }
+                    if enCalendario {
+                        CalendariosLista(agenda: modelo.agenda).transition(.identity)
+                    } else if modelo.seccion == .notas {
+                        NotasBarra(modelo: modelo).transition(.identity)
+                    } else {
+                        ListasBarra(modelo: modelo, edicion: $edicion).transition(.identity)
+                        EtiquetasBarra(modelo: modelo)
+                    }
                 }
+                .background(alignment: .top) {
+                    let m = marca
+                    RoundedRectangle(cornerRadius: 12).fill(Color.marca).frame(height: m.alto)
+                        .gota(m.quien, x: 0.985, y: 1.22)
+                        .offset(y: m.y)
+                        .animation(.vivo, value: m.quien)
+                }
+                .padding(.horizontal, 10).padding(.top, 6)
             }
-            .background(alignment: .top) {
-                let m = marca
-                RoundedRectangle(cornerRadius: 12).fill(Color.marca).frame(height: m.alto)
-                    .gota(m.quien, x: 0.985, y: 1.22)
-                    .offset(y: m.y)
-                    .animation(.vivo, value: m.quien)
-            }
-            .padding(.horizontal, 10).padding(.top, 6)
-        }
-        .scrollIndicators(.never)
-        .safeAreaInset(edge: .bottom) {
+            .scrollIndicators(.never)
+            // Lo que no cabe se desvanece antes de llegar a la cuenta.
+            .mask { VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 18) }.ignoresSafeArea() }
             Menu(modelo.cuenta.sesion?.correo ?? "") {
                 Button(modelo.cuaderno.carpeta.url == nil ? "Elegir la carpeta de archivos…" : "Carpeta de archivos: \(modelo.cuaderno.carpeta.nombre)…") { modelo.cuaderno.cambiarCarpeta() }
                 Divider()
                 Button("Cerrar sesión") { modelo.cuenta.salir() }
             }
-            .menuStyle(.borderlessButton).foregroundStyle(.secondary).padding(14)
+            .menuStyle(.borderlessButton).foregroundStyle(.secondary).padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 14)
         }
     }
 

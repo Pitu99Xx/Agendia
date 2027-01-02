@@ -394,9 +394,10 @@ private struct TablaBase: View {
                     NuevaFicha { k.crearFicha(en: n.id, desde: $0) }.frame(width: m.nombre).padding(.leading, -10).padding(.top, 5)
                 } header: { cabecera(ps, m) }
             }
-            .frame(width: max(total, ancho), alignment: .leading).padding(.bottom, 90)
+            .frame(width: max(total, ancho), alignment: .leading).padding(.bottom, 90).padding(.horizontal, 10)
         }
-        .scrollIndicators(.never)
+        // Los fondos sobresalen un poco del texto: se les deja sitio para que no se corten.
+        .scrollIndicators(.never).padding(.horizontal, -10)
     }
 
     private func medidas(_ c: Int) -> (nombre: Double, otra: Double) {
@@ -416,7 +417,7 @@ private struct TablaBase: View {
             Cabeza(icono: "plus", texto: "", abierta: k.panelBase?.que == .nueva, orden: nil) { k.abrirPanel(.nueva, de: n.id, $0) }.help("Añadir una propiedad").accessibilityLabel("Añadir una propiedad")
             Spacer(minLength: 0)
         }
-        .frame(height: 38).background(Color.fondo)
+        .frame(height: 38).background { Color.fondo.padding(.horizontal, -10) }
         .overlay(alignment: .bottom) { Rectangle().fill(.primary.opacity(0.09)).frame(height: 1) }
     }
 
@@ -483,9 +484,9 @@ private struct ListaBase: View {
                 if fichas.isEmpty, !b.activos.isEmpty { Text("Ninguna ficha con esos filtros").font(.system(size: 15)).foregroundStyle(.secondary).padding(.vertical, 16).transition(.opacity) }
                 NuevaFicha { k.crearFicha(en: n.id, desde: $0) }.frame(width: 220).padding(.leading, -10).padding(.top, 5)
             }
-            .padding(.bottom, 90)
+            .padding(.bottom, 90).padding(.horizontal, 10)
         }
-        .scrollIndicators(.never)
+        .scrollIndicators(.never).padding(.horizontal, -10)
     }
 
     private struct Fila: View {
@@ -564,9 +565,9 @@ private struct CalendarioBase: View {
                     .clipShape(.rect(cornerRadius: 18)).overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(.primary.opacity(0.09)) }
                     if !sueltas.isEmpty || arrastre != nil { bandeja(sueltas).transition(.opacity) }
                 }
-                .padding(.bottom, 90)
+                .padding(.bottom, 90).padding(.horizontal, 10)
             }
-            .scrollIndicators(.never)
+            .scrollIndicators(.never).padding(.horizontal, -10)
             .simultaneousGesture(DragGesture(minimumDistance: 6, coordinateSpace: .global).onChanged(mover).onEnded { _ in soltar(p) })
             .overlay(alignment: .topLeading) {
                 if let a = arrastre {

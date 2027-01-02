@@ -116,7 +116,7 @@ struct LienzoVista: View, Equatable {
                     let ancho = Double(f.hasta - f.desde + 1) * m.columna - 5, a = arrastre?.id == f.id ? arrastre : nil
                     FranjaVista(texto: titulo(f.elemento), color: Color(f.elemento.coleccion.tinte), elegida: agenda.seleccion?.elemento.id == f.elemento.id, alto: 21)
                         // El nombre se queda a la vista aunque el evento empiece antes.
-                        .modifier(Pegado(desliz: agenda.desliz, tapado: m.margen - m.x(f.desde)))
+                        .modifier(Pegado(desliz: agenda.desliz, tapado: m.margen - m.x(f.desde), tope: ancho - 14))
                         .anclaDeFicha(agenda, id: f.id)
                         .frame(width: max(10, ancho), height: 21)
                         .nace(f.elemento.id, radio: 7)
@@ -413,7 +413,9 @@ private struct DiaVista: View, Equatable {
 private struct Pegado: ViewModifier {
     let desliz: Desliz
     let tapado: Double
-    func body(content: Content) -> some View { content.environment(\.sangria, max(0, tapado - desliz.x)) }
+    /// Con más que esto no cabría en su evento, y asomaría por el otro lado.
+    let tope: Double
+    func body(content: Content) -> some View { content.environment(\.sangria, max(0, min(tapado - desliz.x, tope))) }
 }
 
 private extension EnvironmentValues { @Entry var sangria = 0.0 }

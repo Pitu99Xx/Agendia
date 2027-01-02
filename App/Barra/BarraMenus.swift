@@ -10,8 +10,6 @@ final class BarraMenus {
     let modelo: Modelo
     /// Junto al icono. Un aviso ocupa su sitio un momento.
     private(set) var texto: String?
-    /// Cada vez que llega algo nuevo, el icono late.
-    private(set) var latido = 0
     private(set) var ahora = Date.now
     private(set) var abierta = false
     let rapido = Rapido()
@@ -56,32 +54,25 @@ final class BarraMenus {
     // MARK: El icono
 
     private func crearIcono() {
-        let c = NSStatusBar.system.statusItem(withLength: 28)
+        let c = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         guard let b = c.button else { return }
-        let v = Mudo(rootView: IconoVista(barra: self))
-        v.sizingOptions = []
-        v.frame = b.bounds; v.autoresizingMask = [.width, .height]
-        b.addSubview(v)
+        b.image = LogoBarra.imagen(); b.imagePosition = .imageLeading; b.imageHugsTitle = true
+        b.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
         b.target = self; b.action = #selector(pulsar)
         b.sendAction(on: [.leftMouseDown, .rightMouseDown])
         cosa = c
     }
-
-    /// El clic es del botón del sistema, no de lo dibujado encima.
-    private final class Mudo<C: View>: NSHostingView<C> { override func hitTest(_ p: NSPoint) -> NSView? { nil } }
 
     @objc private func pulsar() { panel == nil ? abrir() : cerrar() }
 
     private func poner() { if !diciendo { escribir(modelo.permisos.completos || modelo.fuente !== modelo.mac ? modelo.hoy.rotulo(ahora) : nil) } }
 
     private func escribir(_ t: String?) {
-        guard let c = cosa else { texto = t; return }
-        let letra = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
-        let ancho = t.map { ceil(($0 as NSString).size(withAttributes: [.font: letra]).width) + 7 } ?? 0
-        c.length = 18 + ancho + 12
-        c.button?.setAccessibilityLabel(["Agendia", t].compactMap { $0 }.joined(separator: ": "))
-        c.button?.toolTip = t == nil ? "Agendia" : nil
-        withAnimation(.suave) { texto = t }
+        defer { texto = t }
+        guard let b = cosa?.button else { return }
+        if b.title != t.map({ " " + $0 }) ?? "" { b.title = t.map { " " + $0 } ?? "" }
+        b.setAccessibilityLabel(["Agendia", t].compactMap { $0 }.joined(separator: ": "))
+        b.toolTip = t == nil ? "Agendia" : nil
     }
 
     /// Dónde está el icono, en la pantalla `p`. Si allí no se ve la barra de menús, no hay sitio al que ir.
@@ -133,9 +124,14 @@ final class BarraMenus {
         rapido.alternar()
     }
 
+    private func latir() {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        Task { for e in LogoBarra.latido { cosa?.button?.image = LogoBarra.imagen(e); try? await Task.sleep(for: .milliseconds(16)) } }
+    }
+
     /// Lo nuevo ha llegado al icono: late y lo dice.
     func recibir(_ aviso: String) {
-        latido += 1
+        latir()
         diciendo = true
         escribir(aviso)
         Task {
@@ -146,36 +142,29 @@ final class BarraMenus {
     }
 }
 
-private struct IconoVista: View {
-    let barra: BarraMenus
+/// El logo como una plantilla: el sistema le da el color de los demás iconos y lo apaga en las pantallas que no se usan.
+@MainActor private enum LogoBarra {
+    private static let lado = 18.0, dibujo = 14.0
+    /// Lo que se agranda al latir, cada sesentavo de segundo.
+    static let latido: [Double] = (1...32).map { i in
+        let t = Double(i) / 60
+        return t < 0.11 ? 1 + 0.24 * sin(t / 0.11 * .pi / 2) : 1 + 0.24 * exp(-9 * (t - 0.11)) * cos(11 * (t - 0.11))
+    } + [1]
 
-    var body: some View {
-        HStack(spacing: 7) {
-            LogoBarra().frame(width: 18, height: 18)
-                .keyframeAnimator(initialValue: 1.0, trigger: barra.latido) { v, e in v.scaleEffect(e) } keyframes: { _ in
-                    CubicKeyframe(1.35, duration: 0.13)
-                    SpringKeyframe(1, duration: 0.42, spring: Spring(response: 0.44, dampingRatio: 0.7))
-                }
-            if let t = barra.texto { Rueda(t).font(.system(size: 13, weight: .medium)).monospacedDigit().lineLimit(1).fixedSize().transition(.opacity) }
+    static func imagen(_ escala: Double = 1) -> NSImage {
+        let i = NSImage(size: NSSize(width: lado, height: lado), flipped: true) { _ in
+            let e = dibujo / 540 * escala
+            func barra(_ x: Double, _ y: Double, _ ancho: Double, _ alto: Double, _ a: Double) {
+                let r = NSRect(x: lado / 2 + (x - 523) * e, y: lado / 2 + (y - 512) * e, width: ancho * e, height: alto * e)
+                NSColor.black.withAlphaComponent(a).setFill()
+                NSBezierPath(roundedRect: r, xRadius: min(r.width, r.height) / 2, yRadius: min(r.width, r.height) / 2).fill()
+            }
+            barra(308, 242, 44, 540, 0.55); barra(452, 272, 250, 92, 0.55); barra(452, 660, 190, 92, 0.55)
+            barra(452, 452, 330, 120, 1); barra(264, 446, 132, 132, 1)
+            return true
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).padding(.leading, 6)
-        .accessibilityHidden(true)
-    }
-}
-
-/// El logo del color de la barra de menús, con el punto azul.
-private struct LogoBarra: View {
-    var body: some View {
-        Canvas { c, t in
-            c.scaleBy(x: t.width / 540, y: t.height / 540)
-            c.translateBy(x: -272, y: -242)
-            func barra(_ x: Double, _ y: Double, _ ancho: Double, _ alto: Double) -> Path { Path(roundedRect: CGRect(x: x, y: y, width: ancho, height: alto), cornerRadius: min(ancho, alto) / 2) }
-            c.fill(barra(310, 242, 40, 540), with: .color(.primary.opacity(0.5)))
-            c.fill(barra(452, 272, 250, 92), with: .color(.primary.opacity(0.5)))
-            c.fill(barra(452, 452, 330, 120), with: .color(.primary))
-            c.fill(barra(452, 660, 190, 92), with: .color(.primary.opacity(0.5)))
-            c.fill(barra(264, 446, 132, 132), with: .color(.accentColor))
-        }
+        i.isTemplate = true
+        return i
     }
 }
 
