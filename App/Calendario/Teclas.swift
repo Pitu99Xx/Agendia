@@ -94,7 +94,7 @@ private extension Teclas {
         }
         guard !(ev.window?.firstResponder is NSText) else { return nil }
         // Que una letra suelta no cree nada mientras se está en una página.
-        guard !k.elegidos.isEmpty else { return m.isEmpty && ev.charactersIgnoringModifiers == "n" ? false : nil }
+        guard !k.elegidos.isEmpty else { return m.isEmpty && ev.charactersIgnoringModifiers == "n" && k.pagina?.base?.empezada != true ? false : nil }
         if m == .command {
             switch ev.charactersIgnoringModifiers {
             case "c": k.copiar()
@@ -146,7 +146,7 @@ struct Atajos: View {
             Button("Deshacer") { enNotas ? (k.pagina == nil ? modelo.pulsarAviso() : k.deshacer()) : planifica ? modelo.planificador.deshacer() : deEvento ? agenda.deshacer() : modelo.recordatorios.deshacer() }.keyboardShortcut("z")
                 .disabled(enNotas ? k.pagina == nil && modelo.aviso?.deshacer == nil : planifica ? !modelo.planificador.puedeDeshacer : deEvento ? !agenda.puedeDeshacer || agenda.edicion != nil : !modelo.recordatorios.puedeDeshacer)
             Button("Rehacer") { k.rehacer() }.keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!enNotas || k.pagina == nil)
-            Button("Buscar en la página") { k.buscar(k.busca ?? "") }.keyboardShortcut("f").disabled(!enNotas || k.pagina == nil)
+            Button("Buscar en la página") { if k.pagina?.base != nil { modelo.abrir(.buscar) } else { k.buscar(k.busca ?? "") } }.keyboardShortcut("f").disabled(!enNotas || k.pagina == nil)
             Button("Crear") { modelo.crearLoSuyo() }.keyboardShortcut("n")
             Button("Buscar") { modelo.abrir(.buscar) }.keyboardShortcut("k")
             Button("Anterior") { enCalendario ? agenda.avanzar(-1) : modelo.pasarDia(-7) }.keyboardShortcut(.leftArrow).disabled(enNotas)

@@ -219,19 +219,27 @@ public struct Nota: Propio {
     private var modelo: Bool?
     /// No es una página más: sirve para empezar otras.
     public var plantilla: Bool { get { modelo == true } set { modelo = newValue ? true : nil } }
+    /// En vez de texto, tiene fichas.
+    public var base: Base?
+    private var valores: [UUID: Dato]?
+    /// Lo que tiene en cada propiedad de la base que la contiene.
+    public var datos: [UUID: Dato] { get { valores ?? [:] } set { let d = newValue.filter { !$0.value.vacio }; valores = d.isEmpty ? nil : d } }
 
-    public init(id: UUID = UUID(), titulo: String = "", madre: UUID? = nil, bloques: [Bloque] = [], vinculos: [Vinculo] = [], creada: Date = .now, cambiada: Date? = nil, plegada: Bool = false, plantilla: Bool = false) {
+    public init(id: UUID = UUID(), titulo: String = "", madre: UUID? = nil, bloques: [Bloque] = [], vinculos: [Vinculo] = [], creada: Date = .now, cambiada: Date? = nil, plegada: Bool = false, plantilla: Bool = false, base: Base? = nil, datos: [UUID: Dato] = [:]) {
         self.id = id; self.titulo = titulo; self.madre = madre; self.bloques = bloques; self.vinculos = vinculos
         // Al segundo, que es como se guarda: así lo leído es igual que lo escrito.
         self.creada = Date(timeIntervalSince1970: creada.timeIntervalSince1970.rounded())
         self.cambiada = Date(timeIntervalSince1970: (cambiada ?? creada).timeIntervalSince1970.rounded()); self.plegada = plegada
-        self.plantilla = plantilla
+        self.plantilla = plantilla; self.base = base; self.datos = datos
     }
 
     public var nombre: String { titulo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Sin título" : titulo }
     /// Los del título y los que están entre el texto.
     public var todosVinculos: [Vinculo] { vinculos + bloques.compactMap(\.vinculo) }
-    public var vacia: Bool { titulo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && vinculos.isEmpty && bloques.allSatisfy(\.vacio) }
+    public var vacia: Bool { base?.empezada != true && titulo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && vinculos.isEmpty && bloques.allSatisfy(\.vacio) }
+
+    /// Los archivos que usa, en el texto o en sus datos.
+    public var adjuntos: [Adjunto] { bloques.compactMap(\.adjunto) + datos.values.compactMap(\.adjunto) }
 
     /// Las primeras líneas, para la tarjeta.
     public var extracto: String {
@@ -244,7 +252,7 @@ public struct Nota: Propio {
         return s
     }
 
-    public func contiene(_ t: String) -> Bool { titulo.sencillo.contains(t) || bloques.contains { $0.textos.contains { $0.sencillo.contains(t) } } }
+    public func contiene(_ t: String) -> Bool { titulo.sencillo.contains(t) || bloques.contains { $0.textos.contains { $0.sencillo.contains(t) } } || datos.values.contains { [$0.texto, $0.adjunto?.archivo].contains { $0?.sencillo.contains(t) == true } } }
 
     /// Qué número le toca a cada elemento de una lista numerada.
     public static func numeros(_ b: [Bloque]) -> [UUID: Int] {
@@ -274,6 +282,8 @@ public struct Nota: Propio {
         if let madre { c["madre"] = ["stringValue": madre.uuidString] }
         if plegada { c["plegada"] = ["booleanValue": true] }
         if plantilla { c["plantilla"] = ["booleanValue": true] }
+        if let base { c["base"] = ["mapValue": ["fields": base.campos]] }
+        if let valores { c["datos"] = ["mapValue": ["fields": Dictionary(uniqueKeysWithValues: valores.map { ($0.key.uuidString, ["mapValue": ["fields": $0.value.campos]]) })]] }
         return c
     }
     public init?(id: UUID, campos c: [String: Valor]) {
@@ -281,7 +291,8 @@ public struct Nota: Propio {
         func lista<X>(_ k: String, _ f: ([String: Valor]) -> X?) -> [X] { (c[k]?.arrayValue?.values ?? []).compactMap { $0.mapValue?.fields.flatMap(f) } }
         let a = c["creada"]?.fecha ?? .distantPast
         self.init(id: id, titulo: t, madre: c["madre"]?.uuid, bloques: lista("bloques", Bloque.init), vinculos: lista("vinculos", Vinculo.init),
-                  creada: a, cambiada: c["cambiada"]?.fecha ?? a, plegada: c["plegada"]?.booleanValue ?? false, plantilla: c["plantilla"]?.booleanValue ?? false)
+                  creada: a, cambiada: c["cambiada"]?.fecha ?? a, plegada: c["plegada"]?.booleanValue ?? false, plantilla: c["plantilla"]?.booleanValue ?? false,
+                  base: c["base"]?.mapValue?.fields.map(Base.init), datos: Dictionary((c["datos"]?.mapValue?.fields ?? [:]).compactMap { k, v in UUID(uuidString: k).flatMap { id in v.mapValue?.fields.map { (id, Dato($0)) } } }) { a, _ in a })
     }
 }
 
@@ -407,6 +418,7 @@ public struct Rama: Identifiable, Hashable, Sendable {
     public var nivel: Int
     public var conHijas: Bool
     public var plegada: Bool
+    public var base = false
     public var id: UUID { nota }
 
     /// Las que se ven, en orden. Una página cuya madre ya no está, o que se contiene a sí misma, sale suelta.
@@ -423,7 +435,7 @@ public struct Rama: Identifiable, Hashable, Sendable {
         let hijas = Dictionary(grouping: todas.filter { !suelta($0) }) { $0.madre! }
         func bajar(_ n: Nota, _ nivel: Int) -> [Rama] {
             let h = (hijas[n.id] ?? []).sorted(by: Nota.antes)
-            return [Rama(nota: n.id, nombre: n.nombre, nivel: nivel, conHijas: !h.isEmpty, plegada: n.plegada)] + (n.plegada ? [] : h.flatMap { bajar($0, nivel + 1) })
+            return [Rama(nota: n.id, nombre: n.nombre, nivel: nivel, conHijas: !h.isEmpty, plegada: n.plegada, base: n.base != nil)] + (n.plegada ? [] : h.flatMap { bajar($0, nivel + 1) })
         }
         return todas.filter(suelta).sorted(by: Nota.antes).flatMap { bajar($0, 0) }
     }

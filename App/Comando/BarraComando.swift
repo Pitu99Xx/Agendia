@@ -23,7 +23,7 @@ struct BarraComando: View {
     var body: some View {
         GeometryReader { g in
             let m = Self.marco(modelo, g.size), sola = modelo.seccion != .hoy && modelo.seccion != .recordatorios
-            let oculta = modelo.comando != nil || modelo.seccion == .calendario && modelo.agenda.ficha != nil || modelo.seccion == .hoy && modelo.detalle != nil || modelo.seccion == .notas && modelo.cuaderno.pagina != nil
+            let oculta = modelo.comando != nil || modelo.seccion == .calendario && modelo.agenda.ficha != nil || modelo.seccion == .hoy && modelo.detalle != nil || modelo.seccion == .notas && modelo.cuaderno.pagina != nil && modelo.cuaderno.pagina?.base?.empezada != true
             ZStack(alignment: .topTrailing) {
                 Button { modelo.abrir(.buscar) } label: {
                     HStack(spacing: 12) {
@@ -40,7 +40,7 @@ struct BarraComando: View {
                     Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: sola ? 52 : 38, height: sola ? Self.alto : 38).background(.tint, in: .capsule).contentShape(.capsule)
                 }
-                .buttonStyle(Hundido()).help("⌘N").accessibilityLabel(modelo.seccion == .notas ? "Página nueva" : "Crear")
+                .buttonStyle(Hundido()).help("⌘N").accessibilityLabel(modelo.seccion != .notas ? "Crear" : modelo.cuaderno.pagina == nil ? "Página nueva" : "Ficha nueva")
                 .padding(.trailing, sola ? 0 : 6).padding(.top, sola ? 0 : 6)
                 .animation(quieto ? nil : .suave, value: sola)
             }

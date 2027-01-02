@@ -23,21 +23,33 @@ struct PaginaVista: View {
 
     var body: some View {
         // Al recogerse sigue siendo la que era.
-        let n = k.pagina?.id == id ? k.pagina! : k.ultima?.id == id ? k.ultima! : k.nota(id) ?? Nota(id: id)
+        let n = k.pagina?.id == id ? k.pagina! : k.ultima?.id == id ? k.ultima! : k.nota(id) ?? (k.previa?.id == id ? k.previa! : Nota(id: id))
+        ZStack {
+            if let b = n.base, b.empezada {
+                BaseVista(modelo: modelo, n: n, b: b, dentro: dentro, tituloQuieto: tituloQuieto, alMedirTitulo: alMedirTitulo).transition(.offset(y: 14).combined(with: .opacity))
+            } else { pagina(n).transition(.opacity) }
+            if k.pagina?.id == id { PanelesBase(k: k) }
+        }
+    }
+
+    private func pagina(_ n: Nota) -> some View {
         VStack(spacing: 0) {
             CaminoNota(modelo: modelo, n: n).entraEn(0, dentro)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    CampoNota(cuaderno: k, nota: id, campo: .titulo, texto: n.titulo, letra: Self.titulo, pista: n.plantilla ? "Nombre de la plantilla" : "Sin título", pistaFija: true, vez: k.foco?.vez ?? 0)
+                    CampoNota(cuaderno: k, nota: id, campo: .titulo, texto: n.titulo, letra: Self.titulo, pista: n.plantilla ? "Nombre de la plantilla" : n.base != nil ? "Base de datos sin título" : "Sin título", pistaFija: true, vez: k.foco?.vez ?? 0)
                         .opacity(tituloQuieto ? 1 : 0)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { alMedirTitulo($0) }
                     if n.plantilla {
                         Label("Plantilla. La verás al crear una página.", systemImage: "square.on.square.dashed").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                             .padding(.horizontal, 12).frame(height: 30).background(Color.marca.opacity(0.7), in: .capsule).padding(.top, 12).entraEn(1, dentro)
                     }
+                    if let b = k.baseDe(n) { DatosFicha(k: k, base: b, n: n).padding(.top, 14).entraEn(1, dentro) }
+                    if n.base != nil { BaseNueva(k: k).entraEn(2, dentro).transition(.opacity) } else {
                     ChipsNota(modelo: modelo, n: n).padding(.top, 12).padding(.bottom, 16).entraEn(1, dentro)
                     bloques(n)
                     if k.pagina?.id == id, k.enBlanco { PlantillasVista(k: k).entraEn(4, dentro).transition(.asymmetric(insertion: .opacity, removal: .scale(scale: 0.97, anchor: .top).combined(with: .opacity))) }
+                    }
                     Color.clear.frame(height: 260).contentShape(.rect).onTapGesture { k.seguir() }.accessibilityHidden(true)
                 }
                 .frame(width: Self.ancho).padding(.top, 14)
@@ -126,7 +138,7 @@ struct PaginaVista: View {
 private struct Caida: DropDelegate {
     let k: Cuaderno
     private var p: NSPasteboard { NSPasteboard(name: .drag) }
-    func validateDrop(info: DropInfo) -> Bool { k.pagina != nil && Portapapeles.trae(p) }
+    func validateDrop(info: DropInfo) -> Bool { k.pagina != nil && k.pagina?.base == nil && Portapapeles.trae(p) }
     func dropUpdated(info: DropInfo) -> DropProposal? { apuntar(); return DropProposal(operation: .copy) }
     func dropEntered(info: DropInfo) { apuntar() }
     func dropExited(info: DropInfo) { k.dejarDeApuntar() }
@@ -161,8 +173,8 @@ private struct CaminoNota: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            BotonCamino(icono: "chevron.left", texto: "Notas") { k.cerrar() }
-            ForEach(madres) { m in
+            if let b = k.baseDe(n) { BotonCamino(icono: "chevron.left", texto: b.nombre) { k.abrir(b.id) } } else { BotonCamino(icono: "chevron.left", texto: "Notas") { k.cerrar() } }
+            ForEach(k.esFicha(n) ? [] : madres) { m in
                 Text("/").foregroundStyle(.tertiary)
                 BotonCamino(texto: m.nombre) { k.abrir(m.id) }
             }
@@ -181,7 +193,7 @@ private struct CaminoNota: View {
 
     private var herramientas: some View {
         HStack(spacing: 2) {
-            if !n.plantilla { boton("link", "Vincular con un evento o recordatorio", k.vinculando) { withAnimation(.vivo) { k.vinculando.toggle() } } }
+            if !n.plantilla, n.base == nil { boton("link", "Vincular con un evento o recordatorio", k.vinculando) { withAnimation(.vivo) { k.vinculando.toggle() } } }
             boton("magnifyingglass", "Buscar en la página (⌘F)", k.busca != nil) { k.buscar(k.busca == nil ? "" : nil) }
             Menu { AccionesNota(cuaderno: k, n: n) } label: { Image(systemName: "ellipsis").font(.system(size: 14, weight: .semibold)).frame(width: 34, height: 32).contentShape(.capsule) }
                 .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain).fixedSize().accessibilityLabel("Más")
@@ -212,7 +224,7 @@ private struct CaminoNota: View {
     }
 }
 
-private struct BotonCamino: View {
+struct BotonCamino: View {
     var icono: String?
     let texto: String
     let accion: () -> Void
@@ -238,7 +250,7 @@ struct AccionesNota: View {
 
     var body: some View {
         if !n.plantilla {
-            Button("Subpágina nueva", systemImage: "doc.badge.plus") { cuaderno.crear(en: n.id) }
+            if n.base == nil { Button("Subpágina nueva", systemImage: "doc.badge.plus") { cuaderno.crear(en: n.id) } } else if n.base?.empezada == true { Button("Ficha nueva", systemImage: "plus") { cuaderno.crearFicha(en: n.id) } }
             Menu("Mover a", systemImage: "folder") {
                 Button("Fuera de otras páginas") { cuaderno.mover(n.id, a: nil) }.disabled(n.madre == nil)
                 Divider()
@@ -246,7 +258,7 @@ struct AccionesNota: View {
                 ForEach(cuaderno.lista.filter { !suyas.contains($0.id) }) { m in Button(m.nombre) { cuaderno.mover(n.id, a: m.id) }.disabled(n.madre == m.id) }
             }
             Button("Duplicar", systemImage: "plus.square.on.square") { cuaderno.duplicar(n.id) }
-            Button("Guardar como plantilla", systemImage: "square.on.square.dashed") { cuaderno.guardarComoPlantilla(n.id) }.disabled(n.vacia)
+            if n.base == nil { Button("Guardar como plantilla", systemImage: "square.on.square.dashed") { cuaderno.guardarComoPlantilla(n.id) }.disabled(n.vacia) }
             Divider()
         }
         Button("Eliminar", systemImage: "trash", role: .destructive) { cuaderno.eliminar(n.id) }

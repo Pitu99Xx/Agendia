@@ -195,7 +195,7 @@ private struct FilaPagina: View {
     var body: some View {
         let n = cuaderno.nota(id)
         HStack(spacing: 10) {
-            Image(systemName: "doc.text").font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary).frame(width: 20)
+            Image(systemName: n?.icono ?? "doc.text").font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary).frame(width: 20)
             Text(n?.nombre ?? "Página eliminada").font(.system(size: 16, weight: .medium)).foregroundStyle(n == nil ? .secondary : .primary).lineLimit(1)
             Spacer(minLength: 0)
         }

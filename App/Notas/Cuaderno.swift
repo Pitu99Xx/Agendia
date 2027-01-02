@@ -46,6 +46,15 @@ final class Cuaderno {
     private(set) var pagina: Nota?
     /// La última que se vio: al cerrarse se sigue viendo mientras se recoge.
     private(set) var ultima: Nota?
+    /// La de antes, que se aparta mientras llega la nueva.
+    private(set) var previa: Nota?
+    /// Las páginas que son bases de datos.
+    private(set) var bases: Set<UUID> = []
+    /// Lo que se está eligiendo de una base: sus propiedades, un dato o los filtros.
+    var panelBase: PanelBase?
+    @ObservationIgnored var panelCerrado: (que: PanelBase.Que, cuando: Date)?
+    /// Dónde está cada ficha en su base, y cómo es su título.
+    @ObservationIgnored var huecos: [UUID: Hueco] = [:]
     /// La tarjeta de la que nace la página.
     private(set) var origen: CGRect?
     private(set) var foco: Foco?
@@ -89,6 +98,8 @@ final class Cuaderno {
     @ObservationIgnored var externo: (Elemento) -> String? = { _ in nil }
     @ObservationIgnored var avisar: (Aviso) -> Void = { _ in }
     @ObservationIgnored private var nueva: UUID?
+    /// Con qué ha nacido la nueva: si solo tiene eso, no deja rastro.
+    @ObservationIgnored private var deNueva: [UUID: Dato] = [:]
     @ObservationIgnored private var guardado: Task<Void, Never>?
     @ObservationIgnored private var resolviendo: Task<Void, Never>?
     @ObservationIgnored private(set) var atras: [(nota: Nota, foco: Foco?)] = []
@@ -102,7 +113,7 @@ final class Cuaderno {
 
     func usar(usuario: String?, nube: Nube<Nota>?) {
         // Lo de otra persona no se guarda en la cuenta de esta.
-        guardado?.cancel(); pagina = nil; ultima = nil; nueva = nil; vivos = [:]
+        guardado?.cancel(); pagina = nil; ultima = nil; previa = nil; nueva = nil; panelBase = nil; vivos = [:]
         paginas.usar(usuario: usuario, nube: nube)
     }
 
@@ -129,6 +140,8 @@ final class Cuaderno {
         if p != plantillas { plantillas = p }
         t.removeAll(where: \.plantilla)
         if t != lista { lista = t }
+        let b = Set(t.filter { $0.base != nil }.map(\.id))
+        if b != bases { bases = b }
         let r = Rama.visibles(t)
         if r != ramas { ramas = r }
         var ya = Set<UUID>()
@@ -145,7 +158,8 @@ final class Cuaderno {
         let ya = muestra == .todas ? Set(paraHoy.map(\.id)) : []
         return lista.filter { n in
             guard !ya.contains(n.id) else { return false }
-            switch muestra { case .todas: return true; case .vinculadas: return !vinculosVivos(n).isEmpty; case .sueltas: return vinculosVivos(n).isEmpty }
+            // Las fichas están en su base.
+            switch muestra { case .todas: return !esFicha(n); case .vinculadas: return !vinculosVivos(n).isEmpty; case .sueltas: return !esFicha(n) && n.base == nil && vinculosVivos(n).isEmpty }
         }
         .sorted { ($0.cambiada, $1.id.uuidString) > ($1.cambiada, $0.id.uuidString) }
     }
@@ -167,7 +181,7 @@ final class Cuaderno {
     }
 
     private func poner(_ n: Nota, _ desde: CGRect?) {
-        origen = desde
+        origen = desde; previa = ultima
         pagina = conSitio(n); ultima = pagina
         atras = []; adelante = []; racha = nil
         carpeta.mirar()
@@ -178,26 +192,26 @@ final class Cuaderno {
     private func soltarPagina() {
         guard let p = pagina else { return }
         guardarYa()
-        if p.id == nueva, p.vacia, !paginas.lista.contains(where: { $0.id == p.id }) { ultima = p }
-        nueva = nil; insercion = nil; vinculando = false; menuTabla = nil; elegidos = []; busca = nil
+        if sinEstrenar(p), !paginas.lista.contains(where: { $0.id == p.id }) { ultima = p }
+        nueva = nil; insercion = nil; vinculando = false; menuTabla = nil; panelBase = nil; elegidos = []; busca = nil
         pagina = nil
     }
 
     func cerrar(guardando: Bool = true) {
         guard pagina != nil else { return }
-        if guardando { soltarPagina() } else { guardado?.cancel(); guardado = nil; pagina = nil; nueva = nil; insercion = nil; vinculando = false; menuTabla = nil; elegidos = []; busca = nil }
+        if guardando { soltarPagina() } else { guardado?.cancel(); guardado = nil; pagina = nil; nueva = nil; insercion = nil; vinculando = false; menuTabla = nil; panelBase = nil; elegidos = []; busca = nil }
         withAnimation(.vivo) { componer() }
     }
 
     /// La subpágina queda también como enlace al final de la que la contiene.
-    @discardableResult func crear(en madre: UUID? = nil, titulo: String = "", vinculo: Vinculo? = nil, desde: CGRect? = nil, abriendo: Bool = true, plantilla: Bool = false) -> UUID {
-        let n = Nota(titulo: titulo, madre: madre, vinculos: [vinculo].compactMap { $0 }, plantilla: plantilla)
+    @discardableResult func crear(en madre: UUID? = nil, titulo: String = "", vinculo: Vinculo? = nil, desde: CGRect? = nil, abriendo: Bool = true, plantilla: Bool = false, base: Base? = nil) -> UUID {
+        let n = Nota(titulo: titulo, madre: madre, vinculos: [vinculo].compactMap { $0 }, plegada: base != nil, plantilla: plantilla, base: base)
         if let madre {
             enlazar(n.id, en: madre)
             desplegar(madre)
         }
         if abriendo { soltarPagina() }
-        if madre != nil || vinculo != nil || !titulo.isEmpty { paginas.guardar(n) } else { nueva = n.id }
+        if madre != nil || vinculo != nil || !titulo.isEmpty { paginas.guardar(n) } else { nueva = n.id; deNueva = [:] }
         if abriendo {
             poner(n, desde)
             pedir(.titulo)
@@ -205,7 +219,52 @@ final class Cuaderno {
         return n.id
     }
 
+    private func sinEstrenar(_ p: Nota) -> Bool { p.id == nueva && p.vacia && p.datos == deNueva }
+
+    // MARK: Fichas de una base
+
+    func esFicha(_ n: Nota) -> Bool { n.madre.map(bases.contains) ?? false }
+    /// La base de la que es ficha.
+    func baseDe(_ n: Nota?) -> Nota? { n.flatMap { esFicha($0) ? nota($0.madre) : nil } }
+    /// Con una ficha abierta, su base sigue debajo.
+    var debajo: UUID? { baseDe(pagina)?.id }
+    func fichas(de id: UUID) -> [Nota] { lista.filter { $0.madre == id } }
+
+    func crearFicha(en id: UUID, opcion: UUID? = nil, dia: Int? = nil, desde: CGRect? = nil) {
+        guard let b = nota(id)?.base else { return }
+        let n = Nota(madre: id, datos: b.datosNuevos(opcion: opcion, dia: dia))
+        soltarPagina()
+        nueva = n.id; deNueva = n.datos
+        poner(n, desde)
+        pedir(.titulo)
+    }
+
+    /// Desde la base se cambian sus fichas sin abrirlas, y se deshace igual.
+    func cambiar(ficha id: UUID, _ curva: Animation? = .vivo, _ f: (inout Nota) -> Void) {
+        guard pagina?.id != id else { return cambiar(curva, f) }
+        guard let antes = nota(id) else { return }
+        var n = antes
+        f(&n)
+        guard n != antes else { return }
+        n.cambiada = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded())
+        if pagina != nil { atras.append((antes, nil)); adelante = []; racha = nil; if atras.count > 200 { atras.removeFirst() } }
+        paginas.guardar(n)
+        rescatar(n)
+    }
+    /// Cómo se mira (la vista, los filtros, el orden) no se deshace ni cuenta como un cambio de la página.
+    func cambiar(base id: UUID, mirando: Bool = false, _ curva: Animation? = .vivo, _ f: (inout Base) -> Void) {
+        guard mirando else { return cambiar(ficha: id, curva) { n in if var b = n.base { f(&b); n.base = b } } }
+        if pagina?.id == id {
+            guard var b = pagina?.base else { return }
+            f(&b)
+            withAnimation(curva) { pagina?.base = b; ultima = pagina; componer() }
+            guardarLuego()
+        } else if var n = nota(id), var b = n.base { f(&b); n.base = b; paginas.guardar(n) }
+    }
+
     private func enlazar(_ id: UUID, en madre: UUID) {
+        // En una base ya se ve: es una ficha.
+        guard nota(madre)?.base == nil else { return }
         if pagina?.id == madre {
             if pagina?.bloques.contains(where: { $0.pagina == id }) != true { cambiar { n in n = n.limpia; n.bloques.append(Bloque(.pagina, pagina: id)) } }
         } else if var m = nota(madre) {
@@ -214,7 +273,7 @@ final class Cuaderno {
         }
     }
 
-    private func desplegar(_ id: UUID) { if nota(id)?.plegada == true { plegar(id) } }
+    private func desplegar(_ id: UUID) { if let n = nota(id), n.plegada, n.base == nil { plegar(id) } }
 
     func plegar(_ id: UUID) {
         if pagina?.id == id { pagina?.plegada.toggle(); ultima = pagina }
@@ -234,7 +293,7 @@ final class Cuaderno {
     /// Al irse a otra sección o abrir un panel: guarda y suelta el cursor, pero la página sigue abierta.
     func dejar() {
         guardarYa()
-        insercion = nil; vinculando = false; menuTabla = nil
+        insercion = nil; vinculando = false; menuTabla = nil; panelBase = nil
         if activo != nil { NSApp.keyWindow?.makeFirstResponder(nil) }
     }
 
@@ -242,23 +301,35 @@ final class Cuaderno {
         guard let n = nota(id) else { return }
         guardarYa()
         let ids = Rama.descendencia(id, en: lista), suyas = paginas.lista.filter { ids.contains($0.id) }
-        preguntar(suyas.flatMap(\.bloques), quedan: (lista + plantillas).filter { !ids.contains($0.id) }, nota: n.nombre) { [self] in eliminar(n, suyas, archivos: $0) }
+        preguntar(suyas.flatMap(\.adjuntos), quedan: (lista + plantillas).filter { !ids.contains($0.id) }, nota: n.nombre) { [self] in eliminar(n, suyas, archivos: $0) }
     }
 
     private func eliminar(_ n: Nota, _ suyas: [Nota], archivos: [Adjunto]) {
-        let ids = Set(suyas.map(\.id) + [n.id])
-        if let p = pagina, ids.contains(p.id) { cerrar(guardando: false) }
+        let ids = Set(suyas.map(\.id) + [n.id]), suya = baseDe(n)
+        if let p = pagina, ids.contains(p.id) {
+            cerrar(guardando: false)
+            // De una ficha se vuelve a su base.
+            if let suya, !ids.contains(suya.id) { poner(suya, nil) }
+        }
         suyas.forEach { paginas.borrar($0) }
         guard !suyas.isEmpty else { return }
-        let m = suyas.count - 1
-        avisar(Aviso(texto: m == 0 ? "«\(n.nombre)» eliminada" : "«\(n.nombre)» eliminada, con \(m) \(m == 1 ? "subpágina" : "subpáginas")", deshacer: { [self] in suyas.forEach { paginas.guardar($0); rescatar($0) } }))
+        let m = suyas.count - 1, que = n.base != nil ? ("ficha", "fichas") : ("subpágina", "subpáginas")
+        avisar(Aviso(texto: m == 0 ? "«\(n.nombre)» eliminada" : "«\(n.nombre)» eliminada, con \(m) \(m == 1 ? que.0 : que.1)", deshacer: { [self] in suyas.forEach { paginas.guardar($0); rescatar($0) } }))
         tirar(archivos)
     }
 
     func duplicar(_ id: UUID) {
         guard let n = nota(id)?.limpia else { return }
         guardarYa()
-        paginas.guardar(Nota(titulo: n.nombre + " (copia)", madre: n.madre, bloques: n.bloques.map { var b = $0; b.id = UUID(); return b }))
+        func copia(_ n: Nota, _ titulo: String, _ madre: UUID?) -> Nota { Nota(titulo: titulo, madre: madre, bloques: n.bloques.map { var b = $0; b.id = UUID(); return b }, plegada: n.plegada, base: n.base, datos: n.datos) }
+        var nueva = copia(n, n.nombre + " (copia)", n.madre)
+        // Una base se copia con sus fichas, y siguen en el mismo orden.
+        if let b = n.base {
+            let f = b.aMano(fichas(de: id)).map { copia($0, $0.titulo, nueva.id) }
+            nueva.base?.puestos = f.map(\.id)
+            f.forEach { paginas.guardar($0) }
+        }
+        paginas.guardar(nueva)
     }
 
     // MARK: Guardar
@@ -273,7 +344,7 @@ final class Cuaderno {
 
     func guardarYa() {
         guardado?.cancel(); guardado = nil
-        guard let p = pagina, !(p.id == nueva && p.vacia) else { return }
+        guard let p = pagina, !sinEstrenar(p) else { return }
         let n = p.limpia
         var g = paginas.lista.first { $0.id == p.id }
         g?.cambiada = n.cambiada
@@ -308,10 +379,20 @@ final class Cuaderno {
 
     private func volver(_ de: inout [(nota: Nota, foco: Foco?)], _ a: inout [(nota: Nota, foco: Foco?)]) {
         guard let p = pagina, let x = de.popLast() else { return }
+        racha = nil; insercion = nil; menuTabla = nil; panelBase = nil; elegidos = []
+        if x.nota.id != p.id {
+            // Una ficha que se cambió desde su base, o al revés.
+            guard let hay = nota(x.nota.id) else { return }
+            a.append((hay, nil))
+            var n = x.nota
+            n.cambiada = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded())
+            paginas.guardar(n)
+            return rescatar(n)
+        }
         a.append((p, activo.map { Foco(campo: $0) }))
-        racha = nil; insercion = nil; menuTabla = nil; elegidos = []
         var n = x.nota
         n.plegada = p.plegada; n.madre = p.madre
+        if let b = p.base, b.empezada, n.base?.empezada == true { n.base?.vista = b.vista; n.base?.orden = b.orden; n.base?.alReves = b.alReves; n.base?.grupo = b.grupo; n.base?.dia = b.dia; n.base?.filtros = b.filtros }
         n.cambiada = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded())
         withAnimation(.vivo) { pagina = n; ultima = n; componer() }
         rescatar(n)
@@ -322,7 +403,7 @@ final class Cuaderno {
     func pedir(_ c: Campo, _ p: Foco.Punto = .final) { foco = Foco(campo: c, punto: p, vez: (foco?.vez ?? 0) + 1); pedido = .now; cola = [] }
     func enCamino(desde c: Campo) -> Bool { foco.map { $0.vez > atendido && $0.campo != c } == true && pedido.timeIntervalSinceNow > -0.4 }
     /// Lo dice el propio campo.
-    func entrar(_ c: Campo) { if activo != c { activo = c }; if !elegidos.isEmpty { elegidos = [] }; if menuTabla != nil { cerrarMenuTabla() } }
+    func entrar(_ c: Campo) { if activo != c { activo = c }; if !elegidos.isEmpty { elegidos = [] }; if panelBase != nil { cerrarPanelBase() }; if menuTabla != nil { cerrarMenuTabla() } }
     func salir(_ c: Campo) { if activo == c { activo = nil } }
 
     // MARK: Escribir
@@ -352,6 +433,8 @@ final class Cuaderno {
 
     /// Intro. Dice si se ha encargado.
     func intro(_ c: Campo, _ r: NSRange) -> Bool {
+        // Una base no tiene texto debajo del título.
+        if pagina?.base != nil { NSApp.keyWindow?.makeFirstResponder(nil); return true }
         guard case .bloque(let id) = c else {
             guard let b = pagina?.bloques.first else { return true }
             // Del título se pasa a la primera línea, o a una nueva si allí ya hay algo.
@@ -428,7 +511,7 @@ final class Cuaderno {
 
     /// Las flechas saltan de una línea a otra sin perder la columna.
     func saltar(_ c: Campo, _ n: Int, x: Double?) -> Bool {
-        guard let b = pagina?.bloques else { return false }
+        guard pagina?.base == nil, let b = pagina?.bloques else { return false }
         let i = c.dueno.flatMap { id in b.firstIndex { $0.id == id } } ?? -1
         var j = i + n
         while b.indices.contains(j), !b[j].clase.escribe, b[j].clase != .tabla { j += n }
@@ -459,7 +542,7 @@ final class Cuaderno {
 
     /// Pulsar debajo de lo escrito sigue escribiendo.
     func seguir() {
-        guard let u = pagina?.bloques.last else { return }
+        guard pagina?.base == nil, let u = pagina?.bloques.last else { return }
         if u.clase.escribe, u.texto.isEmpty { return pedir(.bloque(u.id)) }
         let nuevo = Bloque()
         cambiar(nil) { $0.bloques.append(nuevo) }
@@ -543,7 +626,7 @@ final class Cuaderno {
         Opcion(icono: "lightbulb", nombre: "Aviso", clase: .aviso, otros: "nota destacado"), Opcion(icono: "text.quote", nombre: "Cita", clase: .cita), Opcion(icono: "chevron.left.forwardslash.chevron.right", nombre: "Código", clase: .codigo),
         Opcion(icono: "tablecells", nombre: "Tabla", clase: .tabla, otros: "filas columnas cuadro"), Opcion(icono: "photo", nombre: "Imagen o archivo", clase: .archivo, otros: "foto adjunto pdf documento"),
         Opcion(icono: "minus", nombre: "Separador", clase: .separador, otros: "raya linea"), Opcion(icono: "calendar", nombre: "Evento o recordatorio", clase: .vinculo, otros: "vincular enlace"),
-        Opcion(icono: "doc.badge.plus", nombre: "Subpágina", clase: .pagina, otros: "pagina nueva"), Opcion(icono: "doc.text", nombre: "Enlace a otra página", clase: .pagina, otros: "vincular"),
+        Opcion(icono: "doc.badge.plus", nombre: "Subpágina", clase: .pagina, otros: "pagina nueva"), Opcion(icono: "rectangle.split.3x1", nombre: "Base de datos", clase: .pagina, otros: "fichas tablero proyectos bibliografia propiedades"), Opcion(icono: "doc.text", nombre: "Enlace a otra página", clase: .pagina, otros: "vincular"),
     ]
 
     var opciones: [Opcion] {
@@ -587,7 +670,7 @@ final class Cuaderno {
         }
         cerrarBarra()
         if o.clase == .pagina {
-            let m = pagina?.id, n = Nota(madre: m)
+            let m = pagina?.id, base = o.nombre == "Base de datos", n = Nota(madre: m, plegada: base, base: base ? Base() : nil)
             paginas.guardar(n)
             insertar(Bloque(.pagina, pagina: n.id), en: i.bloque)
             if let m { desplegar(m) }
@@ -731,13 +814,15 @@ final class Cuaderno {
     func escapar() {
         if preguntaBorrar != nil { preguntaBorrar = nil; return }
         if preguntaCarpeta { return responderCarpeta(false) }
+        if panelBase != nil { return cerrarPanelBase() }
         if menuTabla != nil { return cerrarMenuTabla() }
         if insercion != nil { if insercion?.paso != .menu, let b = insercion?.bloque { pedir(.bloque(b)) }; return cerrarBarra() }
         if vinculando { return withAnimation(.suave) { vinculando = false } }
         if busca != nil { return buscar(nil) }
         if let id = activo?.dueno { return elegir([id]) }
-        if activo == .titulo { NSApp.keyWindow?.makeFirstResponder(nil); return }
+        if activo == .titulo || NSApp.keyWindow?.firstResponder is NSText { NSApp.keyWindow?.makeFirstResponder(nil); return }
         if !elegidos.isEmpty { return withAnimation(.easeOut(duration: 0.12)) { elegidos = [] } }
+        if let b = debajo { return abrir(b) }
         cerrar()
     }
 }

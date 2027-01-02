@@ -8,7 +8,9 @@ struct NotasVista: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             PortadaNotas(modelo: modelo)
-            PaginaCapa(modelo: modelo)
+            PaginaCapa(modelo: modelo, deFicha: false)
+            // Una ficha se abre encima de su base, y al cerrarla vuelve a su sitio en ella.
+            PaginaCapa(modelo: modelo, deFicha: true)
         }
     }
 }
@@ -18,12 +20,12 @@ private struct PortadaNotas: View {
     private var k: Cuaderno { modelo.cuaderno }
 
     var body: some View {
-        let resto = k.resto, hoy = k.muestra == .todas ? k.paraHoy : []
+        let paginas = k.lista.count { !k.esFicha($0) }, resto = k.resto, hoy = k.muestra == .todas ? k.paraHoy : []
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Notas").font(.system(size: 28, weight: .bold)).tracking(-0.7)
-                    Rueda(k.lista.count == 1 ? "1 página" : "\(k.lista.count) páginas").font(.system(size: 14)).foregroundStyle(.secondary)
+                    Rueda(paginas == 1 ? "1 página" : "\(paginas) páginas").font(.system(size: 14)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if !k.lista.isEmpty {
@@ -104,11 +106,11 @@ private struct FilaNota: View {
     var body: some View {
         Button { cuaderno.abrir(n.id, desde: cuaderno.marcos[n.id]) } label: {
             HStack(spacing: 0) {
-                Image(systemName: "doc.text").font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary).frame(width: 30, alignment: .leading)
+                Image(systemName: n.icono).font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary).frame(width: 30, alignment: .leading)
                 Text(n.nombre).font(.system(size: 16, weight: .medium)).foregroundStyle(.primary).lineLimit(1)
                 Spacer(minLength: 16)
                 HStack(spacing: 7) {
-                    if let v = cuaderno.vinculosVivos(n).first, case let x = cuaderno.visto(v) {
+                    if n.base != nil { let f = cuaderno.fichas(de: n.id).count; Text(f == 1 ? "1 ficha" : "\(f) fichas") } else if let v = cuaderno.vinculosVivos(n).first, case let x = cuaderno.visto(v) {
                         Image(systemName: x.icono).font(.system(size: 13, weight: .medium))
                         Text(x.texto).lineLimit(1)
                     }
@@ -138,6 +140,7 @@ private struct FilaNota: View {
 /// La página se destapa desde la tarjeta mientras el título viaja a su sitio; al cerrarla vuelve a ella.
 private struct PaginaCapa: View {
     let modelo: Modelo
+    let deFicha: Bool
     @State private var visto: UUID?
     @State private var desde: CGRect?
     @State private var abierta = false
@@ -150,8 +153,11 @@ private struct PaginaCapa: View {
     @State private var turno = 0
     @Environment(\.accessibilityReduceMotion) private var quieto
     private var k: Cuaderno { modelo.cuaderno }
+    /// Lo que enseña esta capa: la ficha, o lo demás. Con una ficha abierta, lo demás es su base.
+    private var mia: UUID? { let b = k.debajo; return deFicha ? (b == nil ? nil : k.pagina?.id) : b ?? k.pagina?.id }
 
     var body: some View {
+        let tapada = !deFicha && k.debajo != nil
         GeometryReader { g in
             let o = g.frame(in: .global).origin, todo = CGRect(origin: .zero, size: g.size)
             if let visto {
@@ -172,18 +178,19 @@ private struct PaginaCapa: View {
                 }
                 .offset(x: origen == nil && !abierta && !quieto ? 26 : 0)
                 .opacity(apagada ? 0 : 1)
-                .allowsHitTesting(abierta)
+                .allowsHitTesting(abierta && !tapada).accessibilityHidden(tapada)
             }
         }
-        .onChange(of: k.pagina?.id, initial: true) { _, id in if let id { abrir(id) } else { cerrar() } }
+        .onChange(of: mia, initial: true) { _, id in if let id { abrir(id) } else { cerrar() } }
     }
 
     /// Un doble del título que sí se puede encoger.
     private func titulo(_ id: UUID, _ desde: CGRect, _ o: CGPoint) -> some View {
-        let n = k.pagina?.id == id ? k.pagina : k.ultima, fila = desde.height < 100
-        let a = CGPoint(x: desde.minX + (fila ? 30 : 18), y: desde.minY + (fila ? 11 : 16)), e = fila ? 0.4 : 0.45
+        let n = k.pagina?.id == id ? k.pagina : k.ultima?.id == id ? k.ultima : k.nota(id), fila = desde.height < 100, h = deFicha ? k.huecos[id] : nil
+        let grande = n?.base?.empezada == true ? BaseVista.titulo : PaginaVista.titulo
+        let a = CGPoint(x: desde.minX + (h?.dx ?? (fila ? 30 : 18)), y: desde.minY + (h?.dy ?? (fila ? 11 : 16))), e = (h?.letra ?? (fila ? 16 : 18)) / grande.tamano
         let m = marcoTitulo == .zero ? CGRect(x: a.x, y: a.y, width: PaginaVista.ancho, height: 48) : marcoTitulo
-        return Text(n?.nombre ?? "").font(.system(size: 40, weight: .bold)).tracking(-1.2).lineSpacing(1).lineLimit(abierta ? 3 : 1)
+        return Text(n?.nombre ?? "").font(.system(size: grande.tamano, weight: .bold)).tracking(grande.apretada).lineSpacing(1).lineLimit(abierta ? 3 : 1)
             .foregroundStyle(n?.titulo.isEmpty == false ? .primary : .tertiary)
             .frame(width: m.width, height: m.height, alignment: .topLeading)
             .scaleEffect(abierta ? 1 : e, anchor: .topLeading)
@@ -193,6 +200,15 @@ private struct PaginaCapa: View {
 
     private func abrir(_ id: UUID) {
         turno += 1
+        // La base de una ficha que se abre desde otro sitio se pone debajo cuando la ficha ya la tapa.
+        if k.pagina?.id != id {
+            let este = turno
+            Task {
+                try? await Task.sleep(for: .milliseconds(650))
+                if turno == este { sinAnimar { visto = id; desde = nil; abierta = true; dentro = true; apagada = false; llegado = true } }
+            }
+            return
+        }
         // De una página a otra: la nueva entra en el sitio de la anterior.
         if visto != nil, abierta {
             apagada = false; dentro = true; llegado = true; desde = nil
@@ -215,7 +231,8 @@ private struct PaginaCapa: View {
         let este = turno
         NSApp.keyWindow?.makeFirstResponder(nil)
         // Vuelve a donde esté ahora su tarjeta, si se ve.
-        let zona = modelo.zona, m = k.nota(v) == nil ? nil : k.marcos[v].flatMap { zona.contains(CGPoint(x: $0.midX, y: $0.midY)) ? $0 : nil }
+        let zona = modelo.zona, sitio = deFicha ? (k.pagina != nil && k.pagina?.id == k.nota(v)?.madre ? k.huecos[v]?.marco : nil) : k.marcos[v]
+        let m = k.nota(v) == nil ? nil : sitio.flatMap { zona.contains(CGPoint(x: $0.midX, y: $0.midY)) ? $0 : nil }
         guard let m, !quieto else {
             sinAnimar { desde = nil }
             withAnimation(.easeOut(duration: 0.17)) { abierta = false; apagada = true } completion: { if turno == este { visto = nil; dentro = false } }

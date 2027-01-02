@@ -45,8 +45,8 @@ struct BarraLateral: View {
     private var marca: (quien: String, y: Double, alto: Double) {
         let r = modelo.recordatorios, n = Double(Seccion.allCases.count)
         let paso = ListasBarra.alto + ListasBarra.hueco, cima = n * (Self.alto + Self.hueco) - Self.hueco + Self.separacion + ListasBarra.cabecera + ListasBarra.hueco
-        if modelo.seccion == .notas, let p = modelo.cuaderno.pagina, let i = modelo.cuaderno.ramas.firstIndex(where: { $0.nota == p.id }) {
-            return (p.id.uuidString, cima + Double(i) * paso, ListasBarra.alto)
+        if modelo.seccion == .notas, let p = modelo.cuaderno.enBarra, let i = modelo.cuaderno.ramas.firstIndex(where: { $0.nota == p }) {
+            return (p.uuidString, cima + Double(i) * paso, ListasBarra.alto)
         }
         if modelo.seccion == .recordatorios, case .filtro(let id) = r.vista, let i = r.filtros.lista.firstIndex(where: { $0.id == id }) {
             return (id.uuidString, cima + Double(i) * paso, ListasBarra.alto)

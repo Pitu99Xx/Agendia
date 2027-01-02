@@ -161,8 +161,8 @@ struct EligeNota: View {
     var body: some View {
         Buscador(pista: "Busca una página") { t in
             let s = t.trimmingCharacters(in: .whitespaces)
-            let salen = cuaderno.lista.filter { !menos.contains($0.id) && (s.isEmpty || $0.titulo.sencillo.contains(s.sencillo)) }.sorted { $0.cambiada > $1.cambiada }.prefix(5)
-            var l = salen.map { n in Buscador.Linea(id: n.id.uuidString, icono: "doc.text", texto: n.nombre, detalle: cuaderno.nota(n.madre)?.nombre ?? "") { elegir(n.id) } }
+            let salen = cuaderno.lista.filter { !menos.contains($0.id) && (nueva == nil || $0.base == nil) && (s.isEmpty || $0.titulo.sencillo.contains(s.sencillo)) }.sorted { $0.cambiada > $1.cambiada }.prefix(5)
+            var l = salen.map { n in Buscador.Linea(id: n.id.uuidString, icono: n.icono, texto: n.nombre, detalle: cuaderno.nota(n.madre)?.nombre ?? "") { elegir(n.id) } }
             if let nueva { l.append(Buscador.Linea(id: "nueva", icono: "plus", tinte: .accentColor, texto: s.isEmpty ? "Página nueva" : "Página nueva: «\(s)»") { nueva(s) }) }
             return l
         }

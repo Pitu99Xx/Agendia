@@ -65,7 +65,7 @@ struct BuscarVista: View {
         // Las que lo llevan en el título, antes que las que solo lo dicen dentro.
         let k = modelo.cuaderno, conTexto = k.lista.filter { $0.contiene(t) }, enTitulo = conTexto.filter { $0.titulo.sencillo.contains(t) }
         let no = (enTitulo + conTexto.filter { !enTitulo.contains($0) }).prefix(3).map { n in
-            Resultado(id: n.id.uuidString, icono: "doc.text", texto: n.nombre, detalle: k.nota(n.madre)?.nombre ?? "", nota: n.id)
+            Resultado(id: n.id.uuidString, icono: n.icono, texto: n.nombre, detalle: k.nota(n.madre)?.nombre ?? "", nota: n.id)
         }
         return [Grupo(id: "Eventos", filas: ev.map(fila)), Grupo(id: "Recordatorios", filas: re.map(fila)), Grupo(id: "Notas", filas: Array(no)),
                 Grupo(id: "Crear", filas: [Resultado(id: "nuevo", icono: "plus", texto: "Nuevo: «\(texto.trimmingCharacters(in: .whitespaces))»", detalle: "")])].filter { !$0.filas.isEmpty }

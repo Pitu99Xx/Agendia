@@ -63,7 +63,7 @@ extension Cuaderno {
     enum Destino { case en(UUID), antes(UUID?) }
 
     /// La primera vez hay que elegir la carpeta; lo que se iba a hacer espera.
-    private func conCarpeta(_ f: @escaping () -> Void) {
+    func conCarpeta(_ f: @escaping () -> Void) {
         if carpeta.url != nil { return f() }
         luego = f
         NSApp.keyWindow?.makeFirstResponder(nil)
@@ -80,7 +80,7 @@ extension Cuaderno {
     func cambiarCarpeta() {
         let antes = carpeta.url
         guard carpeta.elegir(), let antes else { return }
-        let usados = Set((lista + plantillas).flatMap { $0.bloques.compactMap { $0.adjunto?.archivo } })
+        let usados = Set((lista + plantillas).flatMap { $0.adjuntos.map(\.archivo) })
         Task { await carpeta.traer(usados, de: antes); avisar(Aviso(texto: "Tus archivos se guardan en «\(carpeta.nombre)»")) }
     }
 
@@ -95,7 +95,7 @@ extension Cuaderno {
 
     /// Copia lo que llega a la carpeta y lo pone en la página en la que se estaba.
     func meter(_ cosas: [Portapapeles.Cosa], _ d: Destino) {
-        guard !cosas.isEmpty, let nota = pagina?.id else { return }
+        guard !cosas.isEmpty, pagina?.base == nil, let nota = pagina?.id else { return }
         conCarpeta { [self] in
             Task {
                 let lento = Task { try await Task.sleep(for: .seconds(1)); avisar(Aviso(texto: "Copiando…")) }
@@ -142,22 +142,22 @@ extension Cuaderno {
     }
 
     /// Si con esto se van archivos que no usa nadie más, antes se pregunta qué hacer con ellos.
-    func preguntar(_ quitados: [Bloque], quedan: [Nota], nota: String? = nil, _ hacer: @escaping ([Adjunto]) -> Void) {
+    func preguntar(_ quitados: [Adjunto], quedan: [Nota], nota: String? = nil, varios: Bool = false, solo: String? = nil, _ hacer: @escaping ([Adjunto]) -> Void) {
         let a = carpeta.url == nil ? [] : Adjunto.sobran(quitados, quedan: quedan).filter { x in carpeta.archivos.map { $0[x.archivo] != nil } ?? true }
         guard let x = a.first else { return hacer([]) }
         let donde = carpeta.enNube ? "iCloud Drive" : "la carpeta «\(carpeta.nombre)»"
         let peso = Int64(a.reduce(0) { $0 + (carpeta.archivos?[$1.archivo]?.bytes ?? $1.bytes) }).formatted(.byteCount(style: .file))
-        let titulo = if let nota { "¿Eliminar «\(nota)»?" } else if quitados.count > 1 { "¿Eliminar lo elegido?" } else { x.ancho > 0 ? "¿Eliminar la imagen?" : "¿Eliminar el archivo?" }
+        let titulo = if let nota { "¿Eliminar «\(nota)»?" } else if varios { "¿Eliminar lo elegido?" } else { x.ancho > 0 ? "¿Eliminar la imagen?" : "¿Eliminar el archivo?" }
         let detalle = a.count == 1 ? "«\(x.archivo)» ocupa \(peso) en \(donde) y no se usa en ninguna otra nota." : "Sus \(a.count) archivos ocupan \(peso) en \(donde) y no se usan en ninguna otra nota."
         preguntaBorrar = PreguntaBorrar(titulo: titulo, detalle: detalle + (a.count == 1 ? " Si lo eliminas, irá a la Papelera." : " Si los eliminas, irán a la Papelera."),
-                                        todo: "Eliminar también de \(donde)", solo: nota == nil ? "Solo de la nota" : "Solo la nota", archivos: a, hacer: hacer)
+                                        todo: "Eliminar también de \(donde)", solo: solo ?? (nota == nil ? "Solo de la nota" : "Solo la nota"), archivos: a, hacer: hacer)
     }
 
     func quitar(_ ids: Set<UUID>) {
         guard var p = pagina else { return }
         let fuera = p.bloques.filter { ids.contains($0.id) }
         p.bloques.removeAll { ids.contains($0.id) }
-        preguntar(fuera, quedan: (lista + plantillas).filter { $0.id != p.id } + [p]) { [self] a in
+        preguntar(fuera.compactMap(\.adjunto), quedan: (lista + plantillas).filter { $0.id != p.id } + [p], varios: fuera.count > 1) { [self] a in
             guard pagina?.id == p.id else { return }
             let n = min(atras.count, 199)
             eliminar(bloques: ids)
@@ -177,7 +177,7 @@ extension Cuaderno {
     }
     /// Lo que vuelve a la nota vuelve también a la carpeta.
     func rescatar(_ n: Nota) {
-        let a = Set(n.bloques.compactMap { $0.adjunto?.archivo })
+        let a = Set(n.adjuntos.map(\.archivo))
         guard carpeta.tirado(a) else { return }
         let t = carpeta.rescatar(a)
         Task { if let f = await t.value.first { avisar(Aviso(texto: "«\(f)» sigue en la Papelera: sácalo desde el Finder")) } }
@@ -250,7 +250,7 @@ extension Cuaderno {
     // MARK: Plantillas
 
     /// Todavía no se ha escrito nada: se puede empezar con una plantilla.
-    var enBlanco: Bool { pagina.map { !$0.plantilla && $0.titulo.isEmpty && $0.bloques.allSatisfy(\.vacio) && insercion == nil } ?? false }
+    var enBlanco: Bool { pagina.map { !$0.plantilla && $0.base == nil && !esFicha($0) && $0.titulo.isEmpty && $0.bloques.allSatisfy(\.vacio) && insercion == nil } ?? false }
 
     func usar(_ p: Plantilla) {
         guard let id = pagina?.id else { return }

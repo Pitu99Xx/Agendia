@@ -17,10 +17,11 @@ struct NotasBarra: View {
                         .frame(width: 26, height: 26).background(Color.marca.opacity(encima ? 1 : 0), in: .circle).contentShape(.circle)
                 }
                 .buttonStyle(Hundido()).onHover { encima = $0 }.help("Página nueva").accessibilityLabel("Página nueva")
+                .contextMenu { Button("Página nueva", systemImage: "doc.badge.plus") { k.crear() }; Button("Base de datos nueva", systemImage: "rectangle.split.3x1") { k.crear(base: Base()) } }
             }
             .padding(.leading, 12).padding(.trailing, 5).frame(height: ListasBarra.cabecera).aparece(0)
             ForEach(Array(k.ramas.enumerated()), id: \.element.id) { i, r in
-                RamaFila(cuaderno: k, r: r, elegida: k.pagina?.id == r.nota).transition(.offset(y: -6).combined(with: .opacity)).aparece(i + 1)
+                RamaFila(cuaderno: k, r: r, elegida: k.enBarra == r.nota).transition(.offset(y: -6).combined(with: .opacity)).aparece(i + 1)
             }
         }
     }
@@ -42,7 +43,7 @@ private struct RamaFila: View {
             .buttonStyle(.plain).opacity(r.conHijas ? 1 : 0).disabled(!r.conHijas).accessibilityLabel(r.plegada ? "Desplegar" : "Recoger").accessibilityHidden(!r.conHijas)
             Button { cuaderno.abrir(r.nota) } label: {
                 HStack(spacing: 9) {
-                    Image(systemName: "doc.text").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                    Image(systemName: r.base ? "rectangle.split.3x1" : "doc.text").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                     Text(r.nombre).font(.system(size: 13.5, weight: elegida ? .semibold : .medium)).lineLimit(1)
                     Spacer(minLength: 0)
                 }

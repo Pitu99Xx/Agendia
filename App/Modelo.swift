@@ -283,7 +283,11 @@ final class Modelo {
     func crearLoSuyo() {
         guard seccion == .notas else { return abrir(.crear("")) }
         guard comando == nil else { return }
-        cuaderno.crear(desde: cuaderno.pagina == nil ? BarraComando.marco(self, zona.size).offsetBy(dx: zona.minX, dy: zona.minY) : nil)
+        let p = cuaderno.pagina, barra = BarraComando.marco(self, zona.size).offsetBy(dx: zona.minX, dy: zona.minY)
+        // En una base, y en sus fichas, lo nuevo es otra ficha.
+        if let p, p.base?.empezada == true { return cuaderno.crearFicha(en: p.id, desde: barra) }
+        if let b = cuaderno.baseDe(p) { return cuaderno.crearFicha(en: b.id) }
+        cuaderno.crear(desde: p == nil ? barra : nil)
     }
     func cerrarComando() { comando = nil }
 

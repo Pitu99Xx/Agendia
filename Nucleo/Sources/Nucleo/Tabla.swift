@@ -193,9 +193,9 @@ public struct Adjunto: Codable, Hashable, Sendable {
     }
 
     /// Los archivos de `quitados` que no usa ninguna de las notas que quedan, sin repetir.
-    public static func sobran(_ quitados: [Bloque], quedan: [Nota]) -> [Adjunto] {
-        var vistos = Set(quedan.flatMap { $0.bloques.compactMap { $0.adjunto?.archivo } })
-        return quitados.compactMap(\.adjunto).filter { vistos.insert($0.archivo).inserted }
+    public static func sobran(_ quitados: [Adjunto], quedan: [Nota]) -> [Adjunto] {
+        var vistos = Set(quedan.flatMap { $0.adjuntos.map(\.archivo) })
+        return quitados.filter { vistos.insert($0.archivo).inserted }
     }
 
     /// El nombre libre más parecido: «Acta.pdf», «Acta 2.pdf»…

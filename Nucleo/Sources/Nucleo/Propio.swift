@@ -6,6 +6,7 @@ public struct Valor: Decodable, Sendable {
     public struct Mapa: Decodable, Sendable { public var fields: [String: Valor]? }
     public var stringValue: String?
     public var integerValue: String?
+    public var doubleValue: Double?
     public var booleanValue: Bool?
     public var arrayValue: Lista?
     public var mapValue: Mapa?

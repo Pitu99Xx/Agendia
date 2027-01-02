@@ -742,8 +742,8 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         let b = { (n: String) in Bloque(.archivo, adjunto: Adjunto(archivo: n)) }
         let quedan = [Nota(titulo: "Otra", bloques: [b("comun.pdf")]), Nota(titulo: "Plantilla", bloques: [Bloque()], plantilla: true)]
         // Lo que usa otra nota no sobra, y lo repetido cuenta una vez.
-        #expect(Adjunto.sobran([b("a.pdf"), Bloque(.texto, "x"), b("comun.pdf"), b("a.pdf"), b("b.png")], quedan: quedan).map(\.archivo) == ["a.pdf", "b.png"])
-        #expect(Adjunto.sobran([Bloque()], quedan: []).isEmpty)
+        #expect(Adjunto.sobran([b("a.pdf"), Bloque(.texto, "x"), b("comun.pdf"), b("a.pdf"), b("b.png")].compactMap(\.adjunto), quedan: quedan).map(\.archivo) == ["a.pdf", "b.png"])
+        #expect(Adjunto.sobran([], quedan: []).isEmpty)
     }
 
     @Test func adjuntos() {
@@ -865,5 +865,115 @@ private func ev(_ t: String, _ a: Date, _ b: Date?, _ tipo: Elemento.Tipo = .eve
         #expect(v.es(r2) && !v.es(e))
         r2.titulo = "Otro"
         #expect(v.alDia(r2) && v.local == "nuevo" && v.titulo == "Otro" && !v.alDia(r2))
+    }
+}
+
+@Suite struct Bases {
+    let p = Base.inicios[0].base
+    private func f(_ t: String, _ e: Int? = nil, _ a: [Int] = [], _ dia: Int? = nil, creada: Double = 0) -> Nota {
+        var d: [UUID: Dato] = [:]
+        if let e { d[p.propiedades[0].id] = Dato(opciones: [p.propiedades[0].opciones[e].id]) }
+        if !a.isEmpty { d[p.propiedades[1].id] = Dato(opciones: a.map { p.propiedades[1].opciones[$0].id }) }
+        if let dia { d[p.propiedades[2].id] = Dato(dia: dia) }
+        return Nota(titulo: t, creada: Date(timeIntervalSince1970: creada), datos: d)
+    }
+    private func n(_ x: [Nota]) -> [String] { x.map(\.titulo) }
+
+    @Test func seOrdenan() {
+        let a = f("b10", 1, [], 9, creada: 1), b = f("b2", 0, [], 30, creada: 2), c = f("a", 2, [], nil, creada: 3), d = f("", nil, [], 4, creada: 4)
+        var x = p
+        #expect(n(x.ver([d, c, b, a])) == ["b10", "b2", "a", ""])
+        x.ordenar(.nombre)
+        #expect(n(x.ver([d, c, b, a])) == ["a", "b2", "b10", ""])
+        x.ordenar(.nombre)
+        #expect(x.alReves && n(x.ver([a, b, c, d])) == ["b10", "b2", "a", ""])
+        x.ordenar(.propiedad(p.propiedades[2].id))
+        #expect(!x.alReves && n(x.ver([a, b, c, d])) == ["", "b10", "b2", "a"])
+        x.alReves = true
+        #expect(n(x.ver([a, b, c, d])) == ["b2", "b10", "", "a"])
+        x.ordenar(.propiedad(p.propiedades[0].id))
+        #expect(n(x.ver([a, b, c, d])) == ["b2", "b10", "a", ""])
+        x.ordenar(.mano); x.colocar(c.id, antesDe: b.id, detrasDe: nil, todas: [a, b, c, d])
+        #expect(n(x.ver([a, b, c, d])) == ["b10", "a", "b2", ""])
+        x.colocar(a.id, antesDe: nil, detrasDe: b.id, todas: [a, b, c, d])
+        let e = f("nueva", creada: 9)
+        #expect(n(x.ver([e, a, b, c, d])) == ["a", "b2", "b10", "", "nueva"])
+    }
+
+    @Test func seFiltran() {
+        let a = f("a", 1, [0, 3], creada: 1), b = f("b", 0, [2], creada: 2), c = f("c", 1, creada: 3)
+        var x = p
+        let am = x.propiedades[1], es = x.propiedades[0]
+        x.alternar(am.opciones[3].id, en: am.id); x.alternar(am.opciones[2].id, en: am.id)
+        #expect(n(x.ver([a, b, c])) == ["a", "b"])
+        x.alternar(es.opciones[1].id, en: es.id)
+        #expect(n(x.ver([a, b, c])) == ["a"] && x.activos.count == 2)
+        #expect(x.datosNuevos()[am.id]?.opciones == [am.opciones[3].id] && x.cumple(Nota(datos: x.datosNuevos())))
+        x.alternar(es.opciones[1].id, en: es.id)
+        #expect(x.filtros[es.id] == nil)
+        // Un filtro de una opción que ya no existe no esconde nada.
+        x.cambiar(am.id) { $0.opciones.removeAll() }
+        #expect(x.filtros.isEmpty && x.ver([a, b, c]).count == 3)
+        let k = x.anadir(.casilla)
+        x.alternar(Base.no, en: k.id)
+        var h = c; h.datos[k.id] = Dato(hecha: true)
+        #expect(n(x.ver([a, h])) == ["a"])
+        x.alternar(Base.no, en: k.id); x.alternar(Base.si, en: k.id)
+        #expect(n(x.ver([a, h])) == ["c"] && x.datosNuevos()[k.id]?.hecha == true)
+    }
+
+    @Test func tablero() {
+        let a = f("a", 1, [0, 3]), b = f("b", 0, [2]), c = f("c")
+        var x = p
+        #expect(x.grupos([a, b]).map(\.fichas.count) == [1, 1, 0] && x.grupos([a, b, c]).last?.opcion == nil)
+        x.grupo = x.propiedades[1].id
+        #expect(x.grupos([a, b]).map(\.fichas.count) == [1, 0, 1, 1, 0])
+        let am = x.propiedades[1], o = am.opciones.map(\.id)
+        #expect(x.pasar(a.datos[am.id], am, de: o[0], a: o[4]).opciones == [o[4], o[3]] && x.pasar(a.datos[am.id], am, de: o[0], a: o[3]).opciones == [o[3]] && x.pasar(a.datos[am.id], am, de: o[0], a: nil).opciones.isEmpty)
+        let es = x.propiedades[0]
+        #expect(x.pasar(nil, es, de: nil, a: es.opciones[2].id).opciones == [es.opciones[2].id] && es.avance(es.opciones[0]) == 0 && es.avance(es.opciones[1]) == 1 && es.avance(es.opciones[2]) == 2)
+        x.alternar(o[3], en: am.id)
+        #expect(x.grupos([a, b]).map(\.fichas.count) == [1])
+        #expect(x.datosNuevos(opcion: o[1])[am.id]?.opciones == [o[1]] && x.datosNuevos(opcion: Base.no)[am.id] == nil && x.datosNuevos(dia: 77)[x.propiedades[2].id]?.dia == 77)
+    }
+
+    @Test func propiedades() {
+        var x = Base()
+        let a = x.anadir(.texto), b = x.anadir(.texto), e = x.anadir(.etiquetas)
+        #expect(b.nombre == "Texto 2" && x.columnas?.id == e.id && x.calendario == nil)
+        let u = x.opcion("Álgebra ", en: e.id), v = x.opcion("algebra", en: e.id), w = x.opcion("Otra", en: e.id)
+        #expect(u?.nombre == "Álgebra" && u == v && w?.color == 1 && x.opcion(" ", en: e.id) == nil)
+        x.ordenar(.propiedad(a.id)); x.grupo = e.id; x.alternar(w!.id, en: e.id)
+        x.quitar(a.id); x.quitar(e.id)
+        #expect(x.orden == .mano && x.grupo == nil && x.filtros.isEmpty && x.propiedades.count == 1)
+        // Al cambiar de tipo no se pierde lo escrito.
+        let d = Dato(texto: "2.027")
+        #expect(Propiedad("x", .numero).vacia(d) == false && d.valor == 2027 && Dato(numero: 2027).escrito == "2027" && Dato(numero: 12345.5).escrito == "12.345,5")
+        #expect(Dato.leer("12,50 €") == 12.5 && Dato.leer("1.234,5") == 1234.5 && Dato.leer("12.5") == 12.5 && Dato.leer("-3") == -3 && Dato.leer("nada") == nil && Dato.leer("1e5") == nil && Dato.leer("") == nil)
+        #expect(Dato.enlace("www.ugr.es/x")?.absoluteString == "https://www.ugr.es/x" && Dato.corto("https://www.ugr.es/x") == "ugr.es" && Dato.enlace("10.1000/xyz123")?.absoluteString == "https://doi.org/10.1000/xyz123" && Dato.corto("doi:10.1000/xyz123") == "10.1000/xyz123")
+        #expect(Dato.enlace("hola") == nil && Dato.enlace("file:///etc") == nil && Dato.enlace("dos palabras.es") == nil && Dato.corto("hola") == "hola")
+    }
+
+    @Test func vaYVuelve() throws {
+        var x = p
+        x.ordenar(.propiedad(x.propiedades[2].id)); x.alReves = true; x.grupo = x.propiedades[1].id; x.dia = x.propiedades[2].id; x.vista = .calendario
+        x.alternar(x.propiedades[1].opciones[0].id, en: x.propiedades[1].id); x.puestos = [UUID(), UUID()]; x.propiedades[1].oculta = true
+        let b = Nota(titulo: "Base", base: x)
+        var g = f("ficha", 1, [0, 2], 9500)
+        g.datos[UUID()] = Dato(texto: "t", numero: 2.5, hecha: true, adjunto: Adjunto(archivo: "x.pdf", bytes: 9))
+        g.datos[UUID()] = Dato()
+        #expect(g.datos.count == 4 && g.adjuntos.map(\.archivo) == ["x.pdf"] && g.contiene("x.pdf"))
+        for n in [b, g, Nota(titulo: "sin nada")] {
+            let cuerpo = try JSONSerialization.data(withJSONObject: ["documents": [["name": "a/b/\(n.id.uuidString)", "fields": n.campos]]])
+            let l = try Nota.leer(cuerpo).lista
+            #expect(l == [n])
+            #expect(try JSONDecoder().decode(Nota.self, from: JSONEncoder().encode(n)) == n)
+        }
+        #expect(Nota(base: Base()).vacia && !Nota(base: x).vacia)
+        // Una página guardada antes de que hubiera bases.
+        var viejo = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Nota(titulo: "Vieja"))) as! [String: Any]
+        viejo["base"] = nil; viejo["valores"] = nil
+        #expect(try JSONDecoder().decode(Nota.self, from: JSONSerialization.data(withJSONObject: viejo)).titulo == "Vieja")
+        #expect(Base.inicios.map(\.nombre) == ["Proyectos", "Bibliografía", "Congresos", "Lecturas", "Compras"] && Base.inicios.allSatisfy(\.base.empezada))
     }
 }

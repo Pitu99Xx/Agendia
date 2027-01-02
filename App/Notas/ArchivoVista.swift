@@ -183,7 +183,7 @@ struct PlantillasVista: View {
             Text("O empieza con una plantilla").font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 12) {
                 ForEach(k.plantillas.map(Plantilla.init) + Plantilla.hechas) { p in
-                    Ficha(icono: p.icono, nombre: p.nombre, detalle: p.detalle.isEmpty ? "Escrita por ti" : p.detalle) { k.usar(p) }
+                    Comienzo(icono: p.icono, nombre: p.nombre, detalle: p.detalle.isEmpty ? "Escrita por ti" : p.detalle) { k.usar(p) }
                         .contextMenu {
                             if let id = p.nota {
                                 Button("Editar", systemImage: "pencil") { k.abrir(id) }
@@ -192,35 +192,37 @@ struct PlantillasVista: View {
                         }
                         .transition(.ficha)
                 }
-                Ficha(icono: "plus", nombre: "Plantilla nueva", detalle: "Escríbela una vez y úsala siempre", nueva: true) { k.crear(plantilla: true) }
+                Comienzo(icono: "rectangle.split.3x1", nombre: "Base de datos", detalle: "Fichas en tablero, tabla, lista o calendario") { k.hacerBase() }
+                Comienzo(icono: "plus", nombre: "Plantilla nueva", detalle: "Escríbela una vez y úsala siempre", nueva: true) { k.crear(plantilla: true) }
             }
         }
         .padding(.top, 52)
     }
+}
 
-    private struct Ficha: View {
-        let icono: String
-        let nombre: String
-        let detalle: String
-        var nueva = false
-        let accion: () -> Void
-        @State private var encima = false
+/// Una tarjeta con la que empezar algo.
+struct Comienzo: View {
+    let icono: String
+    let nombre: String
+    let detalle: String
+    var nueva = false
+    let accion: () -> Void
+    @State private var encima = false
 
-        var body: some View {
-            Button(action: accion) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Image(systemName: icono).font(.system(size: 17, weight: .medium)).foregroundStyle(nueva ? .secondary : .primary).frame(height: 20).padding(.bottom, 6)
-                    Text(nombre).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                    Text(detalle).font(.system(size: 13)).lineSpacing(1).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
-                }
-                .padding(16).frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
-                .background { if !nueva { RoundedRectangle(cornerRadius: 18).fill(Color.tarjeta) } }
-                .overlay { if nueva { RoundedRectangle(cornerRadius: 18).strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) } else { RoundedRectangle(cornerRadius: 18).strokeBorder(.primary.opacity(0.06)) } }
-                .shadow(color: .black.opacity(nueva ? 0 : encima ? 0.12 : 0.06), radius: encima ? 11 : 2, y: encima ? 8 : 1)
-                .contentShape(.rect)
+    var body: some View {
+        Button(action: accion) {
+            VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: icono).font(.system(size: 17, weight: .medium)).foregroundStyle(nueva ? .secondary : .primary).frame(height: 20).padding(.bottom, 6)
+                Text(nombre).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                Text(detalle).font(.system(size: 13)).lineSpacing(1).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
             }
-            .buttonStyle(.plain).offset(y: encima && !nueva ? -2 : 0)
-            .onHover { encima = $0 }.animation(.vivo, value: encima)
+            .padding(16).frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
+            .background { if !nueva { RoundedRectangle(cornerRadius: 18).fill(Color.tarjeta) } }
+            .overlay { if nueva { RoundedRectangle(cornerRadius: 18).strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) } else { RoundedRectangle(cornerRadius: 18).strokeBorder(.primary.opacity(0.06)) } }
+            .shadow(color: .black.opacity(nueva ? 0 : encima ? 0.12 : 0.06), radius: encima ? 11 : 2, y: encima ? 8 : 1)
+            .contentShape(.rect)
         }
+        .buttonStyle(.plain).offset(y: encima && !nueva ? -2 : 0)
+        .onHover { encima = $0 }.animation(.vivo, value: encima)
     }
 }
